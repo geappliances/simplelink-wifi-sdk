@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2025, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2020-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -96,7 +96,7 @@ and verifying digital signatures.
     modules: (inst) => {
         let forcedModules = ["Board", "Power", "CryptoBoard"];
 
-        if (deviceId.match(/CC27/) || deviceId.match(/CC35/)) {
+        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC35/)) {
             /* HSM library requires Key Store module */
             forcedModules.push("CryptoKeyKeyStore_PSA");
         }

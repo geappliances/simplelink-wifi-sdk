@@ -17,14 +17,16 @@
             ],
             "windows": {
             "env": {
-                "CC35XX_PORT": "COM13", 
-                "IS_RUN_ACTIVE_MODE": "FALSE",
+                "CC35XX_PORT": "COM9", 
+                "IS_RUN_ACTIVE_MODE": "False",
+                "CALIBRATOR_CMD": "None",
                 }
             },
             "linux": {
                 "env": {
                     "CC35XX_PORT": "/dev/ttyACM1",
                     "IS_RUN_ACTIVE_MODE": "FALSE",
+                    "CALIBRATOR_CMD": "None",
                 }
             }
         },
@@ -41,12 +43,16 @@
             ],
             "windows": {
             "env": {
-                    "CC35XX_PORT": "COM13",
+                    "CC35XX_PORT": "COM9",
+                    "IS_USE_ANTI_CLOGGING": "FALSE",
+                    "CALIBRATOR_CMD": "None",
                 }
             },
             "linux": {
                 "env": {
                     "CC35XX_PORT": "/dev/ttyACM1",
+                    "IS_USE_ANTI_CLOGGING": "FALSE",
+                    "CALIBRATOR_CMD": "None",
                 }
             }
         }

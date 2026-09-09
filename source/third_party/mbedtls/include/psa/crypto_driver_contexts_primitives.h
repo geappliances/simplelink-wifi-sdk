@@ -21,8 +21,14 @@
 #ifndef PSA_CRYPTO_DRIVER_CONTEXTS_PRIMITIVES_H
 #define PSA_CRYPTO_DRIVER_CONTEXTS_PRIMITIVES_H
 
-#include <ti/drivers/psa/ti_psa_crypto_cipher.h>
-#include <ti/drivers/psa/ti_psa_crypto_hash.h>
+/* TI-MBEDTLS: Include only the type definitions from TI driver headers. The
+ * full headers (ti_psa_crypto_cipher.h, ti_psa_crypto_hash.h) include
+ * psa/crypto.h for function declarations that use psa_cipher_operation_t etc.,
+ * which creates a circular dependency when included from within crypto.h's own
+ * include chain. The _types.h headers provide only struct definitions.
+ */
+#include <ti/drivers/psa/ti_psa_crypto_cipher_types.h>
+#include <ti/drivers/psa/ti_psa_crypto_hash_types.h>
 
 #include "psa/crypto_driver_common.h"
 

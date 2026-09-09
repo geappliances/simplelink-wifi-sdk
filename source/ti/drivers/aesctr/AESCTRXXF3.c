@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026, Texas Instruments Incorporated
+ * Copyright (c) 2021-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -54,11 +54,12 @@
     #include DeviceFamily_constructPath(inc/hw_ints.h)
 #endif
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC23XX) && (ENABLE_KEY_STORAGE == 1))
-    #error "Key storage is not supported for CC23XX"
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) && (ENABLE_KEY_STORAGE == 1))
+    #error "Key storage is not supported for CC23X0"
 #endif
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     #if (ENABLE_KEY_STORAGE == 1)
         /* These includes must come before hsmddk/include/Integration/Adapter_PSA includes */
         #include <ti/drivers/cryptoutils/cryptokey/CryptoKeyKeyStore_PSA.h>
@@ -66,6 +67,10 @@
     #endif
     /* Using LPF3 driver implementation for WFF3, since the HSM IP is the same. */
     #include <ti/drivers/cryptoutils/hsm/HSMXXF3.h>
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+        #include <ti/drivers/xmem/XMEMWFF3.h>
+        #include <ti/drivers/utils/Math.h>
+    #endif
     #include <third_party/hsmddk/include/Integration/Adapter_DriverInit/incl/api_driver_init.h>
     #include <third_party/hsmddk/include/Integration/Adapter_VEX/incl/adapter_vex.h>
     #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/adapter_psa_exchangetoken.h>
@@ -97,7 +102,8 @@
  *    ADRCHB = TXT0
  *    TRGCHB = WRTXT3
  */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define AESCTRXXF3_DMA_CONFIG                                                                            \
         ((uint32_t)AES_DMA_ADRCHA_TXTX0 | (uint32_t)AES_DMA_TRGCHA_AESDONE | (uint32_t)AES_DMA_ADRCHB_TXT0 | \
          (uint32_t)AES_DMA_TRGCHB_WRTXT3)
@@ -121,7 +127,8 @@
  *    ADRCHB = TXT0
  *    TRGCHB = WRTXT3
  */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define AESCTRXXF3_GATE_CHA_DMA_CONFIG (AESCTRXXF3_DMA_CONFIG | (uint32_t)AES_DMA_DONEACT_GATE_TRGAES_ON_CHA)
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
 /* Not used for CC35XX. */
@@ -139,7 +146,8 @@ static int_fast16_t AESCTRXXF3_startOperation(AESCTR_Handle handle, bool isOneSt
 static int_fast16_t AESCTRXXF3_waitForResult(AESCTR_Handle handle);
 #endif
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 static int_fast16_t AESCTRXXF3HSM_oneStepOperation(AESCTR_Handle handle,
                                                    AESCTR_OneStepOperation *operation,
                                                    AESCTR_OperationType operationType);
@@ -149,7 +157,9 @@ static int_fast16_t AESCTRXXF3HSM_processOneStepOperation(AESCTR_Handle handle);
 int_fast16_t AESCTRXXF3HSM_addData(AESCTR_Handle handle, AESCTR_SegmentedOperation *operation);
 
 int_fast16_t AESCTRXXF3HSM_finalize(AESCTR_Handle handle, AESCTR_SegmentedOperation *operation);
+    #if (ENABLE_KEY_STORAGE == 1)
 static int_fast16_t AESCTRXXF3HSM_freeAllAssets(AESCTR_Handle handle);
+    #endif
 #endif
 
 /*
@@ -235,7 +245,8 @@ static void AESCTRXXF3_hwiFxn(uintptr_t arg0)
  */
 void AESCTR_init(void)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     HSMXXF3_constructRTOSObjects();
 #endif
 #if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
@@ -264,7 +275,8 @@ AESCTR_Handle AESCTR_construct(AESCTR_Config *config, const AESCTR_Params *param
     }
 #endif
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     /* Initialize and boot HSM */
     if (HSMXXF3_init() != HSMXXF3_STATUS_SUCCESS)
     {
@@ -350,7 +362,8 @@ int_fast16_t AESCTR_oneStepEncrypt(AESCTR_Handle handle, AESCTR_OneStepOperation
     }
     else
 #endif
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         if (operationStruct->key->encoding == CryptoKey_PLAINTEXT_HSM ||
             operationStruct->key->encoding == CryptoKey_KEYSTORE_HSM)
     {
@@ -379,7 +392,8 @@ int_fast16_t AESCTR_oneStepDecrypt(AESCTR_Handle handle, AESCTR_OneStepOperation
     }
     else
 #endif
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         if ((operationStruct->key->encoding == CryptoKey_PLAINTEXT_HSM) ||
             (operationStruct->key->encoding == CryptoKey_KEYSTORE_HSM))
     {
@@ -793,7 +807,8 @@ int_fast16_t AESCTR_addData(AESCTR_Handle handle, AESCTR_SegmentedOperation *ope
     AESCTRXXF3_Object *object = AESCTRXXF3_getObject(handle);
     int_fast16_t status       = AESCTR_STATUS_ERROR;
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (object->common.key.encoding == CryptoKey_PLAINTEXT_HSM || object->common.key.encoding == CryptoKey_KEYSTORE_HSM)
     {
         return AESCTRXXF3HSM_addData(handle, operation);
@@ -873,7 +888,8 @@ int_fast16_t AESCTR_finalize(AESCTR_Handle handle, AESCTR_SegmentedOperation *op
     AESCTRXXF3_Object *object = AESCTRXXF3_getObject(handle);
     int_fast16_t status       = AESCTR_STATUS_ERROR;
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (object->common.key.encoding == CryptoKey_PLAINTEXT_HSM || object->common.key.encoding == CryptoKey_KEYSTORE_HSM)
     {
         return AESCTRXXF3HSM_finalize(handle, operation);
@@ -997,7 +1013,8 @@ static int_fast16_t AESCTRXXF3_setupSegmentedOperation(AESCTRXXF3_Object *object
     }
     else
 #endif
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         if (key->encoding == CryptoKey_PLAINTEXT_HSM || key->encoding == CryptoKey_KEYSTORE_HSM)
     {
         /* A segmented operation may have been started but not finalized yet */
@@ -1043,7 +1060,8 @@ int_fast16_t AESCTR_setupEncrypt(AESCTR_Handle handle, const CryptoKey *key, con
     AESCTRXXF3_Object *object = AESCTRXXF3_getObject(handle);
     DebugP_assert(object);
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     /* If the HSM IP and/or HSMSAL failed to boot then we cannot perform any HSM-related operation */
     if (((key->encoding == CryptoKey_PLAINTEXT_HSM) || (key->encoding == CryptoKey_KEYSTORE_HSM)) &&
         (object->hsmStatus != HSMXXF3_STATUS_SUCCESS))
@@ -1071,7 +1089,8 @@ int_fast16_t AESCTR_setupDecrypt(AESCTR_Handle handle, const CryptoKey *key, con
     AESCTRXXF3_Object *object = AESCTRXXF3_getObject(handle);
     DebugP_assert(object);
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     /* If the HSM IP and/or HSMSAL failed to boot then we cannot perform any HSM-related operation */
     if (((key->encoding == CryptoKey_PLAINTEXT_HSM) || (key->encoding == CryptoKey_KEYSTORE_HSM)) &&
         (object->hsmStatus != HSMXXF3_STATUS_SUCCESS))
@@ -1106,7 +1125,8 @@ int_fast16_t AESCTR_cancelOperation(AESCTR_Handle handle)
      * Do not execute the callback as it would have been executed already
      * when the operation completed.
      */
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (((object->common.key.encoding & CRYPTOKEY_HSM) == 0) && (!object->common.operationInProgress))
 #else
     if (!object->common.operationInProgress)
@@ -1129,7 +1149,8 @@ int_fast16_t AESCTR_cancelOperation(AESCTR_Handle handle)
     object->common.returnStatus = AESCTR_STATUS_CANCELED;
 #endif
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if ((object->common.key.encoding & CRYPTOKEY_HSM))
     {
         /* Since the HSM cannot cancel an in-progress token, we must wait for the result to allow for
@@ -1143,7 +1164,9 @@ int_fast16_t AESCTR_cancelOperation(AESCTR_Handle handle)
          * this is successful, we should continue on to attempt cancellation of
          * the operation.
          */
+    #if (ENABLE_KEY_STORAGE == 1)
         (void)AESCTRXXF3HSM_freeAllAssets(handle);
+    #endif
     }
 #endif
 
@@ -1160,7 +1183,8 @@ int_fast16_t AESCTR_cancelOperation(AESCTR_Handle handle)
     return AESCTR_STATUS_SUCCESS;
 }
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 /*
  *  ======== AESCTRXXF3HSM_oneStepOperation ========
  */
@@ -1207,9 +1231,82 @@ static int_fast16_t AESCTRXXF3HSM_oneStepOperation(AESCTR_Handle handle,
 
     AESCTRXXF3_initCounter(object, &operation->initialCounter[0]);
 
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+
+    /* It is currently not possible to write back data to PSRAM in callback mode */
+    if (XMEMWFF3_isAddrExternal((uintptr_t)object->output) &&
+        (object->common.returnBehavior == AES_RETURN_BEHAVIOR_CALLBACK))
+    {
+        return AESCTR_STATUS_FEATURE_NOT_SUPPORTED;
+    }
+
+    /* Calculate maximum chunk size, based on input/output locations and
+     * input/output bounce buffer sizes. If the input address is in internal
+     * memory, the input bounce buffer size is irrelevant, and is set to maximum
+     * for the calculation, and the same logic applies to the output.
+     * If either sizes get set to 0, the operation can not be completed, and an
+     * error is returned.
+     */
+    size_t inputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->input) ? HSMXXF3_inputBounce.size : SIZE_MAX;
+
+    size_t outputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->output) ? HSMXXF3_outputBounce.size : SIZE_MAX;
+
+    if (inputBounceSize == 0 || outputBounceSize == 0)
+    {
+        return AESCBC_STATUS_ERROR;
+    }
+
+    size_t minBounceSize = Math_MIN(inputBounceSize, outputBounceSize);
+
+    /* Round down to the nearest AES block boundary so every chunk submitted to
+     * the HSM is a valid block-aligned length.
+     */
+    size_t maxChunkSize = minBounceSize & ~(AES_BLOCK_SIZE - 1U);
+
+    /* If input or output is in PSRAM and exceeds the bounce slot, split into
+     * block-aligned chunks. The counter for the next chunk is updated by
+     * processOneStepOperation post-processing and stored in object->counter,
+     * so continuity is maintained automatically across chunks.
+     */
+    if ((object->inputLength > maxChunkSize) &&
+        (XMEMWFF3_isAddrExternal((uintptr_t)object->input) || XMEMWFF3_isAddrExternal((uintptr_t)object->output)))
+    {
+        if (object->common.returnBehavior == AES_RETURN_BEHAVIOR_CALLBACK)
+        {
+            return AESCTR_STATUS_FEATURE_NOT_SUPPORTED;
+        }
+
+        uint8_t *chunkInput   = (uint8_t *)operation->input;
+        uint8_t *chunkOutput  = operation->output;
+        size_t remainingBytes = operation->inputLength;
+
+        while (remainingBytes > 0U)
+        {
+            int_fast16_t chunkStatus;
+            size_t chunkSize = (remainingBytes > maxChunkSize) ? maxChunkSize : remainingBytes;
+
+            object->input       = chunkInput;
+            object->output      = chunkOutput;
+            object->inputLength = chunkSize;
+
+            chunkStatus = AESCTRXXF3HSM_processOneStepOperation(handle);
+            if (chunkStatus != AESCTR_STATUS_SUCCESS)
+            {
+                return chunkStatus;
+            }
+
+            chunkInput += chunkSize;
+            chunkOutput += chunkSize;
+            remainingBytes -= chunkSize;
+        }
+        return AESCTR_STATUS_SUCCESS;
+    }
+    #endif
+
     return AESCTRXXF3HSM_processOneStepOperation(handle);
 }
 
+    #if (ENABLE_KEY_STORAGE == 1)
 /*
  *  ======== AESCTRXXF3HSM_freeAllAssets ========
  */
@@ -1242,6 +1339,7 @@ static int_fast16_t AESCTRXXF3HSM_freeAllAssets(AESCTR_Handle handle)
 
     return status;
 }
+    #endif
 
 /*
  *  ======== AESCTRXXF3HSM_OneStepOperationPostProcessing ========
@@ -1267,10 +1365,12 @@ static inline void AESCTRXXF3HSM_OneStepOperationPostProcessing(uintptr_t arg0)
     /* Free all assets. This includes key-related asset and state-related asset
      * (temporary asset).
      */
+    #if (ENABLE_KEY_STORAGE == 1)
     if (AESCTRXXF3HSM_freeAllAssets(handle) != AESCTR_STATUS_SUCCESS)
     {
         status = AESCTR_STATUS_ERROR;
     }
+    #endif
 
     object->common.returnStatus = status;
 
@@ -1444,6 +1544,68 @@ int_fast16_t AESCTRXXF3HSM_addData(AESCTR_Handle handle, AESCTR_SegmentedOperati
     object->output      = operation->output;
     object->inputLength = operation->inputLength;
 
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    /* When input or output is in PSRAM and exceeds the bounce slot, split into
+     * block-aligned chunks. The counter for the next chunk is updated by
+     * processOneStepOperation post-processing and stored in object->counter,
+     * so continuity is maintained automatically across chunks.
+     */
+
+    /* Calculate maximum chunk size, based on input/output locations and
+     * input/output bounce buffer sizes. If the input address is in internal
+     * memory, the input bounce buffer size is irrelevant, and is set to maximum
+     * for the calculation, and the same logic applies to the output.
+     * If either sizes get set to 0, the operation can not be completed, and an
+     * error is returned.
+     */
+    size_t inputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->input) ? HSMXXF3_inputBounce.size : SIZE_MAX;
+
+    size_t outputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->output) ? HSMXXF3_outputBounce.size : SIZE_MAX;
+
+    if (inputBounceSize == 0 || outputBounceSize == 0)
+    {
+        return AESCBC_STATUS_ERROR;
+    }
+
+    size_t minBounceSize = Math_MIN(inputBounceSize, outputBounceSize);
+
+    size_t maxChunkSize = minBounceSize & ~(AES_BLOCK_SIZE - 1U);
+
+    if ((object->inputLength > maxChunkSize) &&
+        (XMEMWFF3_isAddrExternal((uintptr_t)object->input) || XMEMWFF3_isAddrExternal((uintptr_t)object->output)))
+    {
+        if (object->common.returnBehavior == AES_RETURN_BEHAVIOR_CALLBACK)
+        {
+            return AESCTR_STATUS_FEATURE_NOT_SUPPORTED;
+        }
+
+        uint8_t *chunkInput   = (uint8_t *)operation->input;
+        uint8_t *chunkOutput  = operation->output;
+        size_t remainingBytes = operation->inputLength;
+
+        while (remainingBytes > 0U)
+        {
+            int_fast16_t chunkStatus;
+            size_t chunkSize = (remainingBytes > maxChunkSize) ? maxChunkSize : remainingBytes;
+
+            object->input       = chunkInput;
+            object->output      = chunkOutput;
+            object->inputLength = chunkSize;
+
+            chunkStatus = AESCTRXXF3HSM_processOneStepOperation(handle);
+            if (chunkStatus != AESCTR_STATUS_SUCCESS)
+            {
+                return chunkStatus;
+            }
+
+            chunkInput += chunkSize;
+            chunkOutput += chunkSize;
+            remainingBytes -= chunkSize;
+        }
+        return AESCTR_STATUS_SUCCESS;
+    }
+    #endif
+
     return AESCTRXXF3HSM_processOneStepOperation(handle);
 }
 
@@ -1493,7 +1655,78 @@ int_fast16_t AESCTRXXF3HSM_finalize(AESCTR_Handle handle, AESCTR_SegmentedOperat
         object->output      = operation->output;
         object->inputLength = operation->inputLength;
 
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+        /* When input or output is in PSRAM and exceeds the bounce slot, split into
+         * block-aligned chunks. The counter for the next chunk is updated by
+         * processOneStepOperation post-processing and stored in object->counter,
+         * so continuity is maintained automatically across chunks.
+         */
+
+        /* Calculate maximum chunk size, based on input/output locations and
+         * input/output bounce buffer sizes. If the input address is in internal
+         * memory, the input bounce buffer size is irrelevant, and is set to maximum
+         * for the calculation, and the same logic applies to the output.
+         * If either sizes get set to 0, the operation can not be completed, and an
+         * error is returned.
+         */
+        size_t inputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->input) ? HSMXXF3_inputBounce.size
+                                                                                   : SIZE_MAX;
+
+        size_t outputBounceSize = XMEMWFF3_isAddrExternal((uintptr_t)object->output) ? HSMXXF3_outputBounce.size
+                                                                                     : SIZE_MAX;
+
+        if (inputBounceSize == 0 || outputBounceSize == 0)
+        {
+            return AESCBC_STATUS_ERROR;
+        }
+
+        size_t minBounceSize = Math_MIN(inputBounceSize, outputBounceSize);
+
+        size_t maxChunkSize = minBounceSize & ~(AES_BLOCK_SIZE - 1U);
+
+        if ((object->inputLength > maxChunkSize) &&
+            (XMEMWFF3_isAddrExternal((uintptr_t)object->input) || XMEMWFF3_isAddrExternal((uintptr_t)object->output)))
+        {
+            if (object->common.returnBehavior == AES_RETURN_BEHAVIOR_CALLBACK)
+            {
+                status = AESCTR_STATUS_FEATURE_NOT_SUPPORTED;
+            }
+            else
+            {
+                uint8_t *chunkInput   = (uint8_t *)operation->input;
+                uint8_t *chunkOutput  = operation->output;
+                size_t remainingBytes = operation->inputLength;
+
+                status = AESCTR_STATUS_SUCCESS;
+                while (remainingBytes > 0U)
+                {
+                    int_fast16_t chunkStatus;
+                    size_t chunkSize = (remainingBytes > maxChunkSize) ? maxChunkSize : remainingBytes;
+
+                    object->input       = chunkInput;
+                    object->output      = chunkOutput;
+                    object->inputLength = chunkSize;
+
+                    chunkStatus = AESCTRXXF3HSM_processOneStepOperation(handle);
+                    if (chunkStatus != AESCTR_STATUS_SUCCESS)
+                    {
+                        status = chunkStatus;
+                        break;
+                    }
+
+                    chunkInput += chunkSize;
+                    chunkOutput += chunkSize;
+                    remainingBytes -= chunkSize;
+                }
+            }
+        }
+        else
+        {
+            status = AESCTRXXF3HSM_processOneStepOperation(handle);
+        }
+    #else
         status = AESCTRXXF3HSM_processOneStepOperation(handle);
+    #endif
     }
     else /* Operation was finalized without additional data to process */
     {
@@ -1517,5 +1750,6 @@ int_fast16_t AESCTRXXF3HSM_finalize(AESCTR_Handle handle, AESCTR_SegmentedOperat
     return status;
 }
 
-#endif /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)) \
+#endif /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
+        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))                                                     \
         */

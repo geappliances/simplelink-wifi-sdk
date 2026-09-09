@@ -31,11 +31,14 @@ endmacro()
 ####################################################################################
 
 find_package("DriversLPF3" REQUIRED)
+find_package("DriverlibCC23X1R10" REQUIRED)
+find_package("DriversLPF3" REQUIRED)
 find_package("DriverlibCC27XXX10" REQUIRED)
 find_package("DriversLPF3" REQUIRED)
 find_package("DriverlibCC27XXX20" REQUIRED)
 find_package("DriversLPF3" REQUIRED)
 
+include("${CMAKE_CURRENT_LIST_DIR}/ThirdPartyHSMDDKLibLPF3M0PTargets.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/ThirdPartyHSMDDKLibLPF3M33FTargets.cmake")
 
 check_required_components(ThirdPartyHSMDDKLibLPF3)

@@ -93,6 +93,7 @@ icmp_input(struct pbuf *p, struct netif *inp)
 
   iphdr_in = ip4_current_header();
   hlen = IPH_HL_BYTES(iphdr_in);
+
   if (hlen < IP_HLEN) {
     LWIP_DEBUGF(ICMP_DEBUG, ("icmp_input: short IP header (%"S16_F" bytes) received\n", hlen));
     goto lenerr;

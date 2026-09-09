@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2023, Texas Instruments Incorporated
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -42,5 +42,8 @@ if (system.getRTOS() === "nortos") {
     }
     else if (device.match(/CC27/)) {
         system.getScript("cc27xx/release/nortos_release.syscfg.js");
+    }
+    else if (device.match(/CC35/)) {
+        system.getScript("cc35xx/release/nortos_release.syscfg.js");
     }
 }

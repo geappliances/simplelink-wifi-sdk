@@ -14,45 +14,34 @@
 # OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 # SOFTWARE.
 
-# Texss Instruments 2023-2024
+# Texas Instruments
 
 try:
     from .cc35xx_command_helper import CC35xx_CommandHelper as CommandHelper
 except ImportError:
     from .command_helper import CommandHelper
-from .shared_enums import CommandOperation, DebugLogLevel, BssIdentifierBand, QuickTrackRequestTLV, WpsDeviceRole
 from .command_interpreter import CommandInterpreter
-from .command import Command
-from datetime import datetime
-from Commands.dut_logger import DutLogger, LogCategory
 import os
-from datetime import datetime
+
 
 if not CommandHelper.device._is_uart_connect:
     CommandHelper.device.connect_serial(os.environ["CC35XX_PORT"])
     CommandHelper.device.wlan_start()
     CommandHelper.device.wlan_ap_role_up(ssid="test", sec_type="OPEN", 
-                                         key="", channel='1', sta_limit="2", regulatory_domain="US", 
+                                         key="", channel='1', sta_limit="8", regulatory_domain="US", 
                                          hiddenAP=False, sae_pwe='0', transition_disable='0')
+    CommandHelper.device.enable_menu_passthrough()
 
-# import cc3xxx
-# CC3XXX = cc3xxx.dev
-# CC3XXX.start(os.environ["CC3XXX_PORT"], os.environ["CC3XXX_SERIAL_NUM"])
-# CC3XXX._wlan_client.enablePrintReportEvent(2)
-# #print(CC3XXX.wlan_get_fw_phy_versions())
-# #print(CC3XXX.wlan_get_uppermac_version())
-
+AP_STATIC_IP = "192.168.87.65"
 command_interpreter_obj = CommandInterpreter()
-
 chosen_ssid = ""
+
 
 class CC35xx_ApCommandHelper:
     store_test_artifcats = False
 
     @staticmethod
     def ap_start_up():
-        """Starts the hostapd service on the AP."""
-
         return None, None
 
     @staticmethod
@@ -66,19 +55,7 @@ class CC35xx_ApCommandHelper:
 
     @staticmethod
     def get_ap_if_status(if_name):
-        hostapd_cli_status, _ = CommandHelper.run_shell_command(
-            "sudo hostapd_cli -i {} status".format(if_name)
-        )
-        interface_freq = command_interpreter_obj.apply_cmd_regex(
-            Command.GET_FREQ, hostapd_cli_status
-        )
-        interface_ssid = command_interpreter_obj.apply_cmd_regex(
-            Command.GET_AP_SSID, hostapd_cli_status
-        )
-        mac_addr = command_interpreter_obj.apply_cmd_regex(
-            Command.GET_AP_DUT_MAC_ADDR, hostapd_cli_status
-        )
-        return interface_freq, interface_ssid, mac_addr
+        raise NotImplementedError
 
     @staticmethod
     def get_center_freq_idx(chan, width: int = 1):
@@ -119,25 +96,6 @@ class CC35xx_ApCommandHelper:
         else:
             return False
 
-    '''
-    @staticmethod
-    def store_bss_identifiers(bss_identifier: int, ssid: str, interface_name):
-        global bss_identifiers
-        bss_identifiers[bss_identifier] = (ssid, interface_name)
-
-    @staticmethod
-    def get_bss_identifier_details(identifier: int):
-        global bss_identifiers
-        if identifier in bss_identifiers:
-            return bss_identifiers[identifier]
-        return None, None
-
-    @staticmethod
-    def get_bss_identifiers():
-        global bss_identifiers
-        return bss_identifiers
-    '''
-
     @staticmethod
     def send_ap_disconnect(address):
         CommandHelper.device.wlan_ap_disconnect_sta(address)
@@ -153,39 +111,11 @@ class CC35xx_ApCommandHelper:
     @staticmethod
     def set_ap_param(param_str, value):
         raise NotImplementedError
-        if_name = CommandHelper.get_interface_name()
-
-        return  command_interpreter_obj.execute(
-            Command.SET_AP_PARAM.value,
-            [if_name, param_str, value],
-        )
 
     @staticmethod
     def get_wsc_cred():
         global chosen_ssid
-        # Get SSID, key_mgmt and Passphrase from config file
-        key_list = ["ssid=", "wpa_passphrase=", "wpa_key_mgmt="]
         return [chosen_ssid,"12345678","WPA-PSK"],None
-        config_list = []
-        file_path = "/etc/hostapd/{}".format(hostapd_config_files[0])
-        with open(file_path, "r") as config_f:
-            config =config_f.read()
-            for key in key_list:
-                index = config.find(key)
-                if index == -1:
-                    DutLogger.log(LogCategory.INFO, "Cannot find the setting: {}".format(key))
-                    config_list.append("")
-                else:
-                    index += len(key)
-                    if config[index] == '\"':
-                        #  the format aaaaa="xxxxxxxx"
-                        index += 1
-                        end = config[index:].find('\"')
-                    else:
-                        # the format bbbbb=yyyyyyyy
-                        end = config[index:].find('\n')
-                    config_list.append(config[index:index+end])
-        return config_list, None
 
     @staticmethod
     def ap_start_wps(pin_code):
@@ -211,23 +141,13 @@ class CC35xx_ApCommandHelper:
 
         wps_er_support = config_enums.get("wps_er_support")
 
-        # CC3XXX.wlan_ap_set_config(chosen_ssid,"WPA-PSK","12345678",channel,0,2,"US",False)
         CommandHelper.device.wlan_ap_role_up(ssid=chosen_ssid, sec_type="WPA-PSK", key="12345678",
-                                             channel=channel, sta_limit="2", regulatory_domain="US", hiddenAP=False)
+                                             channel=channel, sta_limit="8", regulatory_domain="US", hiddenAP=False)
 
         if (wps_er_support == '1'):
             CommandHelper.device.wlan_ap_set_wps_pin("12345670", 0)
         return None, None
-        __class__.ap_stop()
-        config_only = config_enums.pop("wsc_config_only", None)
-        ApCommandHelper.assign_interface_and_config_file_name(config_enums)
-        __class__.create_hostapd_config(config_enums, False)
-        if config_only is not None:
-            return "Configure wsc ap successfully. (Configure only)", None
-        
-        __class__.ap_start_up()
-        return "Confiugre and start wsc ap successfully. (Configure and start)", None
-
+       
     @staticmethod
     def get_wsc_pin():
         CommandHelper.device.wlan_ap_wps("PIN", "12345670")
@@ -253,8 +173,6 @@ class CC35xx_ApCommandHelper:
             raise Exception("Invalid security")
 
         if sec_type is not None:
-            # if sec_type == "NONE":
-            #     sec_type = "OPEN"
             if sec_type == "WPA-PSK" and config.get("wpa", "") != "2":
                 sec_type = "WPA-PSK"
             elif sec_type == "WPA-PSK" and config.get("wpa", "") == "2":
@@ -290,9 +208,15 @@ class CC35xx_ApCommandHelper:
                                              sec_type=sec_type, 
                                              key=key, 
                                              channel=channel, 
-                                             sta_limit="2", 
+                                             sta_limit="8", 
                                              regulatory_domain=country_code, 
                                              hiddenAP=False, 
                                              sae_pwe=sae_pwe, 
                                              transition_disable=transition_disable)
+        CommandHelper.device.wlan_ap_set_static_ip(AP_STATIC_IP,"255.255.255.0",'.'.join(AP_STATIC_IP.split('.')[:-1] + ['1']))
+
+        is_calibrator_cmd = "calibrator" in os.environ["CALIBRATOR_CMD"]
+        if is_calibrator_cmd:
+            raise NotImplementedError
+        
         return None, None

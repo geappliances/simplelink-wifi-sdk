@@ -9,7 +9,7 @@ AR = "$(TICLANG_ARMCOMPILER)/bin/tiarmar"
 
 TICLANG_M33F_CFLAGS = $(POSIX_INCS_TICLANG) \
 	-mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
-	-g -Oz
+	-g -Ofast
 
 CFLAGS_HSM = $(INCS_HSM) $(TICLANG_M33F_CFLAGS)
 

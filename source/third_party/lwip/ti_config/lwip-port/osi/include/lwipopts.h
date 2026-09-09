@@ -40,7 +40,13 @@
 #else /* LWIP_OPTTEST_FILE */
 
 #define LWIP_IPV4                  1
-#define LWIP_IPV6                  0
+#define LWIP_IPV6                  1
+#define LWIP_IPV6_ND               1
+#define LWIP_IPV6_AUTOCONFIG       1
+
+#ifdef CC33XX
+   #define LWIP_PROVIDE_ERRNO         1
+#endif // CC33XX
 
 #define NO_SYS                     0
 #define LWIP_SOCKET                (NO_SYS==0)
@@ -131,7 +137,7 @@
 
 /* MEM_SIZE: the size of the heap memory. If the application will send
 a lot of data that needs to be copied, this should be set high. */
-#define MEM_SIZE              60000
+#define MEM_SIZE              80000  /* TI: Optimized for both single-stream and 4-stream configurations */
 
 /* Debug checks - will impact throughput if enabled */
 #define MEM_OVERFLOW_CHECK       (0)
@@ -143,9 +149,9 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define MEMP_NUM_PBUF           96
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define MEMP_NUM_PBUF           24  
+#define MEMP_NUM_PBUF           48  /* TI: Increased to support PBUF_POOL_SIZE of 320 */
 #else
-#define MEMP_NUM_PBUF           64  
+#define MEMP_NUM_PBUF           128  /* TI: Increased for single stream optimal performance */
 #endif
 /* MEMP_NUM_RAW_PCB: the number of UDP protocol control blocks. One
    per active RAW "connection". */
@@ -180,26 +186,50 @@ a lot of data that needs to be copied, this should be set high. */
 #endif
 /* MEMP_NUM_TCP_SEG: the number of simultaneously queued TCP
    segments. */
-#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)   
+#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define MEMP_NUM_TCP_SEG        16
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define MEMP_NUM_TCP_SEG        36  
+#define MEMP_NUM_TCP_SEG        320  /* TI: Increased to support advertised window of 80 MSS per stream (80*4=320) */
 #else
-#define MEMP_NUM_TCP_SEG        56  
+#define MEMP_NUM_TCP_SEG        128  /* TI: Supports TX queue (128) for single-stream optimal performance */
 #endif
-/* MEMP_NUM_SYS_TIMEOUT: the number of simulateously active
-   timeouts. */
-#define MEMP_NUM_SYS_TIMEOUT    17
+/* MEMP_NUM_SYS_TIMEOUT: the number of simultaneously active timeouts.
+ *
+ * 11 cyclic timers are permanently allocated at runtime (one entry each),
+ * sourced from lwip_cyclic_timers[] in timeouts.c:
+ *
+ *   Timer            Enabled by
+ *   ---------------  -------------------------------------------------
+ *   tcp_tmr          LWIP_TCP
+ *   ip_reass_tmr     IP_REASSEMBLY
+ *   etharp_tmr       LWIP_ARP
+ *   dhcp_coarse_tmr  LWIP_DHCP
+ *   dhcp_fine_tmr    LWIP_DHCP
+ *   autoip_tmr       LWIP_AUTOIP
+ *   igmp_tmr         LWIP_IGMP
+ *   dns_tmr          LWIP_DNS
+ *   nd6_tmr          LWIP_IPV6 (always active, even for IPv4-only connections)
+ *   ip6_reass_tmr    LWIP_IPV6
+ *   mld6_tmr         LWIP_IPV6
+ *
+ * On top of this 11-entry baseline, dynamic protocol activity allocates
+ * additional entries while a request is in flight: ARP retries, DNS queries,
+ * MDNS probe/announce sequences (mdns.c uses one-shot sys_timeout calls, not
+ * a cyclic timer), and DHCP retransmits each add 1-3 entries. Set to 24 to
+ * absorb up to ~13 simultaneous dynamic allocations on top of the baseline
+ * without exhausting the pool.
+ */
+#define MEMP_NUM_SYS_TIMEOUT    24
 
 /* The following four are used only with the sequential API and can be
    set to 0 if the application only will use the raw API. */
 /* MEMP_NUM_NETBUF: the number of struct netbufs. */
-#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)   
+#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define MEMP_NUM_NETBUF         16
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define MEMP_NUM_NETBUF         32  
+#define MEMP_NUM_NETBUF         12  /* TI: Extremely reduced to limit UDP RX buffering and force balance with TX */
 #else
-#define MEMP_NUM_NETBUF         32  
+#define MEMP_NUM_NETBUF         48  /* TI: Increased for better single-stream UDP performance */
 #endif
 /* MEMP_NUM_NETCONN: the number of struct netconns. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)   
@@ -221,13 +251,22 @@ a lot of data that needs to be copied, this should be set high. */
 
 /* ---------- Pbuf options ---------- */
 /* PBUF_POOL_SIZE: the number of buffers in the pbuf pool. */
-#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)   
+#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define PBUF_POOL_SIZE          96
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define PBUF_POOL_SIZE          28  
+#define PBUF_POOL_SIZE          320  /* TI: Increased further to eliminate pbuf exhaustion during TCP bursts */
 #else
-#define PBUF_POOL_SIZE          128  
+#define PBUF_POOL_SIZE          240  /* TI: Supports TX queue (128) + RX window (72) + margin for single-stream */
 #endif
+
+/* nd6 queuing: packets sent to an INCOMPLETE neighbor (NS sent, NA not yet
+ * received) are held in this queue. Once the queue is full, any additional
+ * packets sent before the NA arrives are dropped. With MEMP_NUM_ND6_QUEUE=1
+ * only one packet is held; the iperf TX loop backs off via the
+ * neighbor_unresolved flag so the pool is not exhausted while waiting.
+ * The queued packet is delivered when the NA arrives. */
+#define LWIP_ND6_QUEUEING           1
+#define MEMP_NUM_ND6_QUEUE          1
 
 /* PBUF_POOL_BUFSIZE: the size of each pbuf in the pbuf pool. */
 #define ETH_PAD_SIZE                    0
@@ -280,9 +319,9 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define TCP_SND_BUF             (TCP_MSS * 2)
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define TCP_SND_BUF             (TCP_MSS * 6)
+#define TCP_SND_BUF             (TCP_MSS * 20)  /* TI: Increased to match TCP_WND for better ACK transmission */
 #else
-#define TCP_SND_BUF             (TCP_MSS * 20)
+#define TCP_SND_BUF             (TCP_MSS * 32)
 #endif
 
 /* TCP sender buffer space (pbufs). This must be at least = 2 *
@@ -307,17 +346,20 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define TCP_WND                 (1 * TCP_MSS)
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define TCP_WND                 (2 * TCP_MSS)
+#define TCP_WND                 (20 * TCP_MSS)  /* TI: Increased from 16 to improve TCP RX throughput - with scaling advertises 467KB */
 #else
-#define TCP_WND                 (20 * TCP_MSS) 
+#define TCP_WND                 (32 * TCP_MSS)  /* TI: Increased to maximize single-stream RX throughput - with scaling advertises 748KB */
 #endif
 
+/* TCP window update threshold - send window update when this much space available */
+#define TCP_WND_UPDATE_THRESHOLD  (TCP_WND / 2)  /* TI: Update window more aggressively for better throughput */
+
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
-#define LWIP_WND_SCALE          0  
+#define LWIP_WND_SCALE          0
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define LWIP_WND_SCALE          0  
+#define LWIP_WND_SCALE          1  /* TI: Enabled window scaling for better TCP performance */
 #else
-#define LWIP_WND_SCALE          1  
+#define LWIP_WND_SCALE          1
 #endif
 
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
@@ -325,7 +367,7 @@ a lot of data that needs to be copied, this should be set high. */
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
 #define TCP_RCV_SCALE           4
 #else
-#define TCP_RCV_SCALE           2
+#define TCP_RCV_SCALE           4  /* TI: Increased from 2 to allow advertising larger windows (24*16=384 MSS) for optimal single-stream RX */
 #endif
 
 
@@ -383,7 +425,11 @@ a lot of data that needs to be copied, this should be set high. */
 #define LWIP_UDPLITE            LWIP_UDP
 #define UDP_TTL                 255
 
+#if defined(SUPPORT_4_STREAMS_CONCURRENTLY)
+#define DEFAULT_UDP_RECVMBOX_SIZE 6  /* TI: Extremely limited to force strong UDP RX back-pressure and balance with TX */
+#else
 #define DEFAULT_UDP_RECVMBOX_SIZE (MEMP_NUM_TCP_SEG)
+#endif
 
 /* ---------- RAW options ---------- */
 #define LWIP_RAW                1
@@ -468,7 +514,7 @@ void sys_unlock_tcpip_core(void);
 #define LWIP_NETIF_REMOVE_CALLBACK      1
 
 /* TCP thread priority level*/
-#define TCPIP_THREAD_PRIO				10
+#define TCPIP_THREAD_PRIO				7
 
 /* Thread priority of any other thread created using the stack functions */
 #define DEFAULT_THREAD_PRIO				1

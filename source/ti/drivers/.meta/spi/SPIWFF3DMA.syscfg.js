@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -67,6 +67,11 @@ let devSpecific = {
         boardc: "/ti/drivers/spi/SPIWFF3DMA.Board.c.xdt",
         boardh: "/ti/drivers/spi/SPI.Board.h.xdt"
     },
+
+    /* Board_init() priority to guarantee that SPI is initialized after the DMA
+     * module (initPriority: 3).
+     */
+    initPriority : 4,
 
     /* PIN instances */
     moduleInstances: moduleInstances,

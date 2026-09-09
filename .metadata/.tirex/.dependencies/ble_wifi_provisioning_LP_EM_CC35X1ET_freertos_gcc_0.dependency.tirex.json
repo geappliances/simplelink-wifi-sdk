@@ -18,6 +18,13 @@
             "+../../lwip_iperf_tcp_server.c -> lwip_iperf_tcp_server.c",
             "+../../lwip_iperf_udp_client.c -> lwip_iperf_udp_client.c",
             "+../../lwip_iperf_udp_server.c -> lwip_iperf_udp_server.c",
+            "+../../tls_iperf_client.c -> tls_iperf_client.c",
+            "+../../tls_iperf_client.h -> tls_iperf_client.h",
+            "+../../tls_iperf_server.c -> tls_iperf_server.c",
+            "+../../tls_iperf_server.h -> tls_iperf_server.h",
+            "+../../tls_iperf_ca_cert.h -> tls_iperf_ca_cert.h",
+            "+../../tls_iperf_server_cert.h -> tls_iperf_server_cert.h",
+            "+../../tls_iperf_server_key.h -> tls_iperf_server_key.h",
             "+../../network_lwip.c -> network_lwip.c",
             "+../../network_mbedtls.c -> network_mbedtls.c",
             "+../../network_lwip.h -> network_lwip.h",
@@ -25,8 +32,6 @@
             "+../../date_time_service.h -> date_time_service.h",
             "+../../nimble_host_provisioning.c -> nimble_host_provisioning.c",
             "+../../nimble_host_provisioning.h -> nimble_host_provisioning.h",
-            "+../../socket_examples.c -> socket_examples.c",
-            "+../../socket_examples.h -> socket_examples.h",
             "+../../network_terminal.h -> network_terminal.h",
             "+../../nimble_host.h -> nimble_host.h",
             "+../../client_certificate.h -> client_certificate.h",
@@ -49,8 +54,10 @@
             "+../../adaptation/syslog.c -> adaptation/syslog.c",
             "+../main_freertos.c -> main_freertos.c",
             "+../ble_wifi_provisioning.syscfg -> ble_wifi_provisioning.syscfg",
-            "+../../syscalls_stubs.c -> syscalls_stubs.c",
-            "+linker_GNU.lds -> linker_GNU.lds"
+            "+../../syscall_stubs.c -> syscall_stubs.c",
+            "+../../syscall_stubs_specific.c -> syscall_stubs_specific.c",
+            "+linker_GNU.lds -> linker_GNU.lds",
+            "+../../stdlib_override.c -> stdlib_override.c"
         ]
     }
 ]

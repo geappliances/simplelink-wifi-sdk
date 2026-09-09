@@ -3,7 +3,7 @@
         "metadataVersion": "3.1.0",
         "id": "com.ti.SIMPLELINK_WIFI_SDK_WIFI-UPPERMAC_MODULE",
         "name": "TI WiFi Stack",
-        "version": "10.10.01.08",
+        "version": "10.20.00.39",
         "type": "software",
         "devices": [
             "CC3500E",
@@ -17,7 +17,7 @@
         "description": "TI WiFi Stack",
         "moduleOf": {
             "packageId": "com.ti.SIMPLELINK_WIFI_SDK",
-            "semver": "10.10.1"
+            "semver": "10.20.0"
         }
     }
 ]

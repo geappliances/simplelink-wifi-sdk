@@ -161,6 +161,9 @@ INCS_GENERAL = -I../../../../include \
 			   -I../../../../ti/configs \
 			   -I../../../../ti/port \
 
+# For development outside of an SDK context: If using the LPF3 SDK for the
+# SDK_INSTALL_DIR change -DDeviceFamily_CC35XX to an LPF3 device family
+
 INCS_HSM = $(INCS_GENERAL) \
 		   -DMBEDTLS_CONFIG_FILE='"config-hsm.h"' \
 		   -DMBEDTLS_PSA_CRYPTO_CONFIG_FILE='"config-psa-crypto-hsm.h"' \

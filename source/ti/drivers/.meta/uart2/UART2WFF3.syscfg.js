@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -61,6 +61,36 @@ let intPriority = Common.newIntPri()[0];
 intPriority.name = "interruptPriority";
 intPriority.displayName = "Interrupt Priority";
 intPriority.description = "UART peripheral interrupt priority";
+
+/* Updated by onModuleChanged when Mem_cfg loads. */
+let psramPresent = false;
+
+/*
+ *  ======== onChangeExternalMemory ========
+ *  Show/hide buffer size and PSRAM fields based on memory type availability
+ *  and user selections.
+ */
+function onChangeExternalMemory(inst, ui)
+{
+    ui.usePsramWithUART.hidden = !psramPresent;
+
+    let needInput = inst.usePsramWithUART || inst.useFlashWithUART;
+    let needOutput      = psramPresent && inst.usePsramWithUART;
+    ui.TXBounceSize.hidden  = !needInput;
+    ui.RXBounceSize.hidden = !needOutput;
+}
+
+/*
+ *  ======== onModuleChanged ========
+ *  Track PSRAM presence from Mem_cfg and refresh UI visibility.
+ */
+function onModuleChanged(inst, depInst, moduleName)
+{
+    if (moduleName === "/ti/memoryconfig/MemoryConfigurator/Mem_cfg") {
+        psramPresent = depInst && (depInst.psram_type !== "NO_PSRAM");
+        onChangeExternalMemory(inst, inst.$uiState);
+    }
+}
 
 /*
  *  ======== devSpecific ========
@@ -128,8 +158,75 @@ let devSpecific = {
             description: "Concatenate RX and TX FIFO into a single 16-byte TX FIFO",
             default: false,
             hidden: true
+        },
+        {
+            displayName : "External Memory Bounce Buffers",
+            description : "Internal-RAM buffers used to relay data between external " +
+                        "memory and the UART, which cannot access PSRAM or external " +
+                        "flash directly.",
+            collapsed   : false,
+            config: [
+                {
+                    name        : "usePsramWithUART",
+                    displayName : "Use PSRAM With UART2 Driver",
+                    description : "Allocates input and output buffers" +
+                                "for UART2 transactions where data buffers reside in PSRAM.",
+                    longDescription :
+                        "Enable when buffers residing in PSRAM may be passed" +
+                        "to the UART instance. Generates input and" +
+                        "output bounce buffers. The output buffer is only " +
+                        "needed for PSRAM since writing results back to external " +
+                        "flash is not supported.",
+                    default  : true,
+                    hidden   : true,
+                    onChange : onChangeExternalMemory
+                },
+                {
+                    name        : "useFlashWithUART",
+                    displayName : "Use Flash With UART2 Driver",
+                    description : "Allocates input buffer for UART2 " +
+                                "operations on data in external flash. Output to " +
+                                "external flash is not supported.",
+                    longDescription :
+                        "Enable when buffers residing in flash may be passed" +
+                        "to the UART instance. Generates an input buffer." +
+                        "If PSRAM is also enabled the same buffer is shared.",
+                    default  : true,
+                    onChange : onChangeExternalMemory
+                },
+                {
+                    name        : "TXBounceSize",
+                    displayName : "Input Bounce Buffer Size (Bytes)",
+                    description : "Size of the buffer used to stage input data from " +
+                                "external memory (PSRAM or flash) into internal RAM.",
+                    longDescription :
+                        "This length determines the longest transaction that can be" +
+                        "performed from from external memory. If transmitting data from" +
+                        "either PSRAM or FLASH with size longer than this, the operation" +
+                        "will fail.",
+                    default : 1024,
+                    hidden  : true
+                },
+                {
+                    name        : "RXBounceSize",
+                    displayName : "Output Bounce Buffer Size (Bytes)",
+                    description : "Size of the buffer the UART driver writes output data into " +
+                                "before the driver copies it back to PSRAM.",
+                    longDescription :
+                        "Only used for PSRAM output; external flash output is not " +
+                        "supported. This length determines the longest transaction that" +
+                        "can be read into a buffer in PSRAM.",
+                    default : 1024,
+                    hidden  : true
+                }
+            ]
         }
     ],
+
+    /* Board_init() priority to guarantee that UART2 is initialized after the
+     * DMA module (initPriority: 3).
+     */
+    initPriority : 4,
 
     /* override generic pin requirements */
     pinmuxRequirements: pinmuxRequirements,
@@ -145,7 +242,17 @@ let devSpecific = {
     /* override generic filterHardware with ours */
     filterHardware: filterHardware,
 
-    _getPinResources: _getPinResources
+    _getPinResources: _getPinResources,
+    moduleStatic: {
+        modules: Common.autoForceModules(["/ti/memoryconfig/MemoryConfigurator/Mem_cfg"])
+    },
+
+        dependencies: {
+            modules: {
+                "/ti/memoryconfig/MemoryConfigurator/Mem_cfg": ["psram_type"]
+            },
+            onModuleChanged: onModuleChanged
+        }
 };
 
 /*
@@ -359,6 +466,12 @@ function extend(base) {
 
     /* concatenate device-specific configs */
     result.config = base.config.concat(devSpecific.config);
+
+    /* merge base module and devSpecific attributes */
+    result.moduleStatic = Object.assign({},
+        base.moduleStatic,
+        devSpecific.moduleStatic
+    );
 
     return (result);
 }

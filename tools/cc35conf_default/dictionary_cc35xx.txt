@@ -7,6 +7,7 @@ ListenInterval                          core.listen_interval
 WakeUpEvent                             core.wake_up_event
 ApMaxNumStations                        mac.ApMaxNumStations
 MaxRxAmpduLen                           core.max_rx_ampdu_len
+Enable5Ghz                              core.enable_5ghz
 EnableBle                               core.enable_ble
 DisableLogger                           core.disable_logger
 MixedModeSupport                        core.mixed_mode_support

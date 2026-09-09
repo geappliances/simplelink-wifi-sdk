@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026, Texas Instruments Incorporated
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -110,7 +110,7 @@ const uint8_t sysTimerResolutionShift[SYSTIMER_CHANNEL_COUNT] = {
 /*
  *  ======== PowerWFF3_sleepPolicy ========
  */
-void PowerWFF3_sleepPolicy()
+void PowerWFF3_sleepPolicy(void)
 {
 #if (configUSE_TICKLESS_IDLE != 0)
     eSleepModeStatus eSleep;
@@ -403,7 +403,8 @@ void PowerWFF3_sleepPolicy()
              * We need to wait both for RUN to be set and SYNCUP to go low. Any
              * other register state will cause undefined behaviour.
              */
-            while (HWREG(SYSTIM_BASE + SYSTIM_O_STA) != SYSTIM_STA_VAL_RUN) {}
+            while ((HWREG(SYSTIM_BASE + SYSTIM_O_STA) & (SYSTIM_STA_VAL_M | SYSTIM_STA_SYNCUP_M)) != SYSTIM_STA_VAL_RUN)
+            {}
 
             /* Restore SysTimer timeouts */
             memcpy((void *)(SYSTIM_BASE + SYSTIM_O_CH0CCSR), sysTimerTimeouts, sizeof(sysTimerTimeouts));
@@ -550,7 +551,7 @@ void PowerWFF3_sleepPolicy()
 /*
  *  ======== PowerWFF3_schedulerDisable ========
  */
-void PowerWFF3_schedulerDisable()
+void PowerWFF3_schedulerDisable(void)
 {
     vTaskSuspendAll();
 }
@@ -558,7 +559,7 @@ void PowerWFF3_schedulerDisable()
 /*
  *  ======== PowerWFF3_schedulerRestore ========
  */
-void PowerWFF3_schedulerRestore()
+void PowerWFF3_schedulerRestore(void)
 {
     xTaskResumeAll();
 }

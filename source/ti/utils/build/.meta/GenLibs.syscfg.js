@@ -425,6 +425,7 @@ function getDeviceIsa(devId = null)
         case /CC26.3/.test(devId):
         case /CC27/.test(devId):
         case /CC35/.test(devId):
+        case /CC37/.test(devId):
             isa = "m33f";
             break;
         case /CC23/.test(devId):

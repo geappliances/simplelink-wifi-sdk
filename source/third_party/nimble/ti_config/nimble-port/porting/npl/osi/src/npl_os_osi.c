@@ -347,13 +347,7 @@ ble_npl_sem_release(struct ble_npl_sem *sem)
 uint16_t
 ble_npl_sem_get_count(struct ble_npl_sem *sem)
 {
-
-    OsiReturnVal_e rc = OSI_OK;
-
-    if (!sem) {
-        return BLE_NPL_INVALID_PARAM;
-    }
-
+    assert(sem);
     return osi_SemaphoreObjGetCount(&(sem->semaphoreObj));
 }
 

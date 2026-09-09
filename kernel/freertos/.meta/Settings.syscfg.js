@@ -209,6 +209,50 @@ let deviceSettingsTable = {
         ],
         iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
     },
+    "cc37xx": {
+        defaultHeapSize: 0x8000,
+        defaultCpuFrequency: 240000000,
+        defaultIdleSleepTicks: 2,
+        /* The CM33 port does not have optimised task selection */
+        defaultPortTaskSelection: 0,
+        defaultMaxInterruptPriority: 1,
+        defaultNvicPriBits: 3,
+        defaultFpuEnabled: true,
+        defaultInterruptCount: 69,
+        defaultSvCallHandler: "SVC_Handler",
+        defaultPendSvHandler: "PendSV_Handler",
+        defaultSysTickHandler: "SysTick_Handler",
+        gccPortableFiles: [
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/port.c",
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/portasm.c"
+        ],
+        iarPortableFiles: [
+            "../portable/IAR/ARM_CM33_NTZ/non_secure/port.c"
+        ],
+        iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
+    },
+    "cc37xx_tfm": {
+        defaultHeapSize: 0x8000,
+        defaultCpuFrequency: 240000000,
+        defaultIdleSleepTicks: 2,
+        /* The CM33 port does not have optimised task selection */
+        defaultPortTaskSelection: 0,
+        defaultMaxInterruptPriority: 2,
+        defaultNvicPriBits: 3,
+        defaultFpuEnabled: true,
+        defaultInterruptCount: 69,
+        defaultSvCallHandler: "SVC_Handler",
+        defaultPendSvHandler: "PendSV_Handler",
+        defaultSysTickHandler: "SysTick_Handler",
+        gccPortableFiles: [
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/port.c",
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/portasm.c"
+        ],
+        iarPortableFiles: [
+            "../portable/IAR/ARM_CM33_NTZ/non_secure/port.c"
+        ],
+        iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
+    },
     "cc27xx": {
         defaultHeapSize: 0x8000,
         defaultCpuFrequency: 96000000,
@@ -329,6 +373,23 @@ function getDeviceSettings(tfmEnabled)
             deviceSettings.defaultCpuFrequency = 80000000;
         }
     }
+    else if (deviceId.match(/CC37.*/)) {
+        /* CC37XX. Choose between a TFM-enabled or TFM-disabled
+        * configuration
+        */
+        if (tfmEnabled) {
+            deviceSettings = deviceSettingsTable.cc37xx_tfm;
+        }
+        else {
+            deviceSettings = deviceSettingsTable.cc37xx;
+        }
+
+        /* Adjust CPU frequency if FPGA is used */
+        if (isFPGA)
+        {
+            deviceSettings.defaultCpuFrequency = 80000000;
+        }
+    }
     else if (deviceId.match(/CC27.*/)) {
         /* CC27XX. Choose between a TFM-enabled or TFM-disabled
         * configuration
@@ -352,7 +413,7 @@ function getDeviceSettings(tfmEnabled)
         /* Adjust CPU frequency if FPGA is used */
         if (isFPGA)
         {
-            deviceSettings.defaultCpuFrequency = 24000000;
+            deviceSettings.defaultCpuFrequency = 12000000;
         }
     }
     return deviceSettings;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -52,6 +52,8 @@ let devSpecific = {
         boardh : "/ti/drivers/gpio/GPIO.Board.h.xdt"
     },
 
+    validatePinmux: validatePinmux,
+
     _getPinResources: _getPinResources,
     _getDefaultName: _getDefaultName,
     _getDefaultAttrs: _getDefaultAttrs,
@@ -102,7 +104,32 @@ function _getDefaultName(dioNumber)
 /* istanbul ignore next */
 function _getDefaultAttrs(dioNumber)
 {
+    if (dioNumber === _packagePinToDio("52")) {
+        return "GPIO_CFG_PULL_DOWN_INTERNAL";
+    }
     return "GPIOWFF3_DO_NOT_CONFIG";
+}
+
+/*
+ *  ======== _packagePinToDio ========
+ *  Return the DIO number for the given package pin name, or throw an error if
+ *  the pin has no Wi-Fi GPIO mux option.
+ */
+/* istanbul ignore next */
+function _packagePinToDio(packagePinName)
+{
+    let devPin = system.deviceData.devicePins[packagePinName];
+    let dioPin = -1;
+
+    if (devPin) {
+        dioPin = _pinToDio(undefined, devPin);
+    }
+
+    if (dioPin == -1) {
+        throw new Error(`Invalid pin: ${packagePinName}`);
+    }
+
+    return dioPin;
 }
 
 /*
@@ -198,6 +225,39 @@ function pinmuxRequirements(inst, $super)
     let result = $super.pinmuxRequirements ? $super.pinmuxRequirements(inst) : [];
     return (result);
 }
+
+/*
+ *  ======== validatePinmux ========
+ *  Validate this instance's pinmux
+ *
+ *  @param inst       - GPIO instance to be validated
+ *  @param validation - object to hold detected validation issues
+ */
+function validatePinmux(inst, validation)
+{
+    let pinSolution = system.modules["/ti/drivers/GPIO"].getPinSolutionForInst(inst);
+
+    /* Only issue the warning for boards other than the TI Launchpad */
+    let isCustomBoard = (system.deviceData.board === undefined) || !(system.deviceData.board.name.match(/LP_EM_CC35/));
+
+    let isCC355xE = system.deviceData.device.match(/CC355.E/);
+
+    /* If custom board and CC355xE, give a warning for Pin 52 and 53. The pins should
+     * be left as DNC, and pin 52 should always be configured with an internal pull-down.
+     */
+    if (isCustomBoard && isCC355xE &&
+        ((pinSolution.packagePinName == "52") || (pinSolution.packagePinName == "53")))
+    {
+        let pinField = (inst.alternativeMux === "None") ? "gpioPin" : "pinPeripheral";
+
+        Common.logWarning(validation, inst, pinField,
+            "Refer to design guidelines and restrictions for pin \"" + pinSolution.packagePinName + 
+            "\" in the CC355xE datasheet"
+        );
+    }
+
+}
+
 
 /*
  *  ======== extend ========

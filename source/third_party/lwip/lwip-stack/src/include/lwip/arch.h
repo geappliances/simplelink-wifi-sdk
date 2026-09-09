@@ -73,14 +73,15 @@
 #endif
 
 extern int Report(const char *pcFormat,...);
+extern int ReportWithTime(const char *pcFormat,...);
 
 /** Platform specific diagnostic output.\n
  * Note the default implementation pulls in printf, which may
- * in turn pull in a lot of standard libary code. In resource-constrained 
+ * in turn pull in a lot of standard libary code. In resource-constrained
  * systems, this should be defined to something less resource-consuming.
  */
 #ifndef LWIP_PLATFORM_DIAG
-#define LWIP_PLATFORM_DIAG(x) do {Report("\n\r"); Report x;} while(0)
+#define LWIP_PLATFORM_DIAG(x) do {ReportWithTime x;} while(0)
 // #define LWIP_PLATFORM_DIAG(x) do {printf x;} while(0)
 #include <stdio.h>
 #include <stdlib.h>

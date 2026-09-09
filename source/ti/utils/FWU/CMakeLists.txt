@@ -22,6 +22,7 @@ set(${TARGET_NAME}_INCLUDES
     #external includes
     ${CORESDK_WFF3}/source
     ${CORESDK_WFF3}/source/ti/drivers/xmem/
+    ${CORESDK_WFF3}/source/ti/drivers/power/
 
     $<TARGET_PROPERTY:wifi_host_driver,INCLUDE_DIRECTORIES>
     $<TARGET_PROPERTY:wifi_platform_cc35xx,INCLUDE_DIRECTORIES>

@@ -17,6 +17,7 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/plat/wlan_irq_adapt.c    
     
     ${CMAKE_CURRENT_LIST_DIR}/plat/hif.c
+    ${CMAKE_CURRENT_LIST_DIR}/plat/tls_iperf_mbedtls.c
     $<$<BOOL:CRYPTO_MBEDTLS>:
     ${CMAKE_CURRENT_LIST_DIR}/plat/tls_mbedtls.c
     ${CMAKE_CURRENT_LIST_DIR}/plat/crypto_mbedtls.c>
@@ -64,7 +65,6 @@ set (${TARGET_NAME}_COMPILER_FLAGS
 )
 
 set (${TARGET_NAME}_DEFINITIONS 
-    DeviceFamily_CC35XX
     MBEDTLS_CONFIG_FILE="config-hsm.h" 
     MBEDTLS_PSA_CRYPTO_CONFIG_FILE="config-psa-crypto-hsm.h"
 )

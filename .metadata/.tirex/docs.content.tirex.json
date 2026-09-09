@@ -2,7 +2,7 @@
     {
         "name": "Release Notes",
         "resourceType": "file",
-        "location": "../../release_notes_simplelink_wifi_sdk_10_10_01_08.html",
+        "location": "../../release_notes_simplelink_wifi_sdk_10_20_00_39.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -54,7 +54,7 @@
     {
         "name": "Quick Start Guide",
         "resourceType": "file",
-        "location": "../../docs/simplelink_wifi_sdk/SimpleLink-WiFi-Quickstart-Guide.html",
+        "location": "../../docs/wifi_ble_uppermac/SimpleLink-WiFi-Quickstart-Guide.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -79,7 +79,7 @@
     {
         "name": "SimpleLink Wi-Fi SDK User's Guide",
         "resourceType": "file",
-        "location": "../../docs/simplelink_wifi_sdk/SimpleLink-WiFi-User-Guide.html",
+        "location": "../../docs/wifi_ble_uppermac/SimpleLink-WiFi-User-Guide.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -394,7 +394,7 @@
     {
         "name": "CoreSDK Release Notes",
         "resourceType": "file",
-        "location": "../../docs/simplelink_mcu_sdk/release_notes_coresdk_wff3_9_21_01_05.html",
+        "location": "../../docs/simplelink_mcu_sdk/release_notes_coresdk_wff3_10_10_00_35.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -448,9 +448,37 @@
         ]
     },
     {
+        "name": "wifi_ble_uppermac Release Notes",
+        "resourceType": "file",
+        "location": "../../docs/wifi_ble_uppermac/release_notes_wifi_ble_uppermac_10_20_00_xx.html",
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E",
+            "CC3501ET",
+            "CC3551ET"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1",
+            "LP-EM-CC35X1ET"
+        ],
+        "mainCategories": [
+            [
+                "Documents"
+            ]
+        ],
+        "subCategories": [
+            "wifi_ble_uppermac"
+        ],
+        "resourceClass": [
+            "document"
+        ]
+    },
+    {
         "name": "mbedtls Release Notes",
         "resourceType": "file",
-        "location": "../../docs/mbedtls/release_notes_mbedtls_3_06_03_17_eng.html",
+        "location": "../../docs/mbedtls/release_notes_mbedtls_3_06_06_07.html",
         "devices": [
             "CC3500E",
             "CC3501E",

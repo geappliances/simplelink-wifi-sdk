@@ -19,6 +19,7 @@ project(coresdk LANGUAGES)
 
 #add compiler definitions
 add_compile_definitions(CC35XX)
+add_compile_definitions(DeviceFamily_CC35XX)
 
 #add compiler/linker options from cmake-common
 set(CMAKE_COMMON_LIBRARY CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_cc35xx})

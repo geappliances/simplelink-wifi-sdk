@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -74,6 +74,7 @@ function device2Family(device, mod)
         {prefix: "CC13",     family: "CC26XX"},
         {prefix: "CC26",     family: "CC26XX"},
         {prefix: "CC23.0",   family: "CC23X0"},
+        {prefix: "CC23.1",   family: "CC23X1"},
         {prefix: "CC27",     family: "CC27XX"},
         {prefix: "CC35",     family: "CC35XX"}
     ];
@@ -145,6 +146,27 @@ function device2Family(device, mod)
         "CryptoKeyKeyStore_PSA" : "CC27XX"
     };
 
+    /* CC23X1 specific module delegates (similar to CC27XX but without TrustZone)
+     * Note, the default family name returned below is LPF3, so this list must
+     * contain all CC23X1 specific modules
+     */
+    let cc23x1Mods = {
+        "AESCBC":          "XXF3",
+        "AESCCM":          "XXF3",
+        "AESCMAC":         "XXF3",
+        "AESCTR":          "XXF3",
+        "AESECB":          "XXF3",
+        "AESGCM":          "XXF3HSM",
+        "Board" :          "CC23X1",
+        "ECDH" :           "XXF3HSM",
+        "ECDSA" :          "XXF3HSM",
+        "EDDSA":           "XXF3HSM",
+        "RNG"  :           "XXF3HSM",
+        "SHA2" :           "XXF3HSM",
+        "TRNG":            "XXF3HSM",
+        "CryptoKeyKeyStore_PSA" : "CC23X1"
+    };
+
     /* CC35XX specific module delegates
      * Note, the default family name returned below is WFF3, so this list must
      * contain all CC35XX specific modules
@@ -162,6 +184,7 @@ function device2Family(device, mod)
         "EDDSA":           "XXF3HSM",
         "RNG"  :           "XXF3HSM",
         "SHA2":            "XXF3HSM",
+        "SHA3":            "XXF3HSM",
         "TRNG":            "XXF3HSM"
     };
 
@@ -208,6 +231,14 @@ function device2Family(device, mod)
             else if (d2f.prefix == "CC27") {
                 if (mod in cc27xxMods) {
                     return (cc27xxMods[mod]);
+                }
+                else {
+                    return ("LPF3");
+                }
+            }
+            else if (d2f.prefix == "CC23.1") {
+                if (mod in cc23x1Mods) {
+                    return (cc23x1Mods[mod]);
                 }
                 else {
                     return ("LPF3");

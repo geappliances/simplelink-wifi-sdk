@@ -10,9 +10,7 @@ set(${TARGET_NAME}_SOURCES
      ${CMAKE_CURRENT_LIST_DIR}/app_entry/init_host.c
      ${CMAKE_CURRENT_LIST_DIR}/app_entry/wlan_if.c
      ${CMAKE_CURRENT_LIST_DIR}/cme/cme.c
-     ${CMAKE_CURRENT_LIST_DIR}/cme/cme_ap_access_list.c
-     ${CMAKE_CURRENT_LIST_DIR}/cme/cme_ap_flow.c
-     ${CMAKE_CURRENT_LIST_DIR}/cme/cme_device_flow.c    
+     ${CMAKE_CURRENT_LIST_DIR}/cme/cme_device_flow.c
      ${CMAKE_CURRENT_LIST_DIR}/cme/cme_connection_mng.c
      ${CMAKE_CURRENT_LIST_DIR}/cme/cme_role_activation.c
      ${CMAKE_CURRENT_LIST_DIR}/cme/cme_scan.c
@@ -55,9 +53,14 @@ set(${TARGET_NAME}_SOURCES
      ${CMAKE_CURRENT_LIST_DIR}/driver/drv_ti/uwd/src/services/scan_result_table.c
      ${CMAKE_CURRENT_LIST_DIR}/fw_control_cmd/control_cmd_fw.c
 
-
-
 )
+
+if(NOT TI_STA_ONLY_BUILD)
+    list(APPEND ${TARGET_NAME}_SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/cme/cme_ap_access_list.c
+        ${CMAKE_CURRENT_LIST_DIR}/cme/cme_ap_flow.c
+    )
+endif()
 
 set (${TARGET_NAME}_HEADERS
 
@@ -103,7 +106,7 @@ set (${TARGET_NAME}_COMPILER_FLAGS
 
 )
 
-set (${TARGET_NAME}_DEFINITIONS     
+set (${TARGET_NAME}_DEFINITIONS
 
 )
 

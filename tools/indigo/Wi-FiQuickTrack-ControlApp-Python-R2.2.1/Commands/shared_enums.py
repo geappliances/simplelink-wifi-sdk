@@ -147,6 +147,8 @@ class QuickTrackRequestTLV(int, Enum):
     WMM_ENABLED = 0x000a
     WPA = 0x000b
     WPA_KEY_MGMT = 0x000c
+    GROUP_MGMT = 0x00e8
+    OPENSSL_CIPHERS = 0x00e9
     RSN_PAIRWISE = 0x000d
     WPA_PASSPHRASE = 0x000e
     WPA_PAIRWISE = 0x000f

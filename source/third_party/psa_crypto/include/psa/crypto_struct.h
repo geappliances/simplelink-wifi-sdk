@@ -43,7 +43,7 @@
  */
 /*
  *  Copyright The Mbed TLS Contributors
- *  Copyright 2022-2025, Texas Instruments Incorporated
+ *  Copyright (c) 2022-2026 Texas Instruments Incorporated
  *  SPDX-License-Identifier: Apache-2.0
  *
  *  Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -98,7 +98,8 @@
     #include <ti/drivers/cryptoutils/cryptokey/CryptoKeyKeyStore_PSA.h>
     #include <third_party/psa_crypto/crypto_helper.h>
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
-       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     /* No headers needed */
 #else
     #error "Device family not supported"
@@ -205,7 +206,8 @@ static inline psa_key_attributes_t psa_key_attributes_init(void)
 }
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
 /* The ECDSA driver only supports sign and verify of a hash.  When a message
  * needs to be signed/verified, the hash must be calculated first. The ECDSA
@@ -528,7 +530,7 @@ static inline size_t psa_get_key_bits(const psa_key_attributes_t *attributes)
 
 #error "Device not supported"
 
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) */
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) */
 
 /* ############################################################################### */
 

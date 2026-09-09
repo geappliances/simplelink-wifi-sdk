@@ -21,6 +21,7 @@ set(SOURCES_CC35XX
     ../psa/ti_psa_crypto_wrapper.c
     ../RNG.c
     ../SHA2.c
+    ../SHA3.c
     ../TRNG.c
 )
 
@@ -42,5 +43,6 @@ set(SOURCES_SEC_ONLY_CC35XX
     ../psa/ti_psa_crypto.c
     ../rng/RNGXXF3HSM.c
     ../sha2/SHA2XXF3HSM.c
+    ../sha3/SHA3XXF3HSM.c
     ../trng/TRNGXXF3HSM.c
 )

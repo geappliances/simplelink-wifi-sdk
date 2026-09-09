@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2025, Texas Instruments Incorporated
+# Copyright (c) 2022-2026 Texas Instruments Incorporated
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -36,6 +36,7 @@ get_install_dir(TIPOSIX_INSTALL_DIR)
 
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc13xx_cc26xx.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc23x0.cmake OPTIONAL)
+include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc23x1.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc27xx.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc35xx.cmake OPTIONAL)
 
@@ -125,10 +126,10 @@ target_include_directories(
               ${MBEDTLS_INSTALL_DIR}/source/third_party/mbedtls/ti
 )
 
-ti_add_library(tfm_dependencies_cc27xx INTERFACE ARCH all)
+ti_add_library(tfm_dependencies_cc27xxx10 INTERFACE ARCH all)
 
 target_include_directories(
-    tfm_dependencies_cc27xx
+    tfm_dependencies_cc27xxx10
     INTERFACE ${TFM_INSTALL_DIR}/source/
               ${TFM_INSTALL_DIR}/source/third_party/tfm/config
               ${TFM_INSTALL_DIR}/source/third_party/tfm/interface/include
@@ -136,7 +137,21 @@ target_include_directories(
               ${TFM_INSTALL_DIR}/source/third_party/tfm/platform/include
               ${TFM_INSTALL_DIR}/source/third_party/tfm/secure_fw/include
               ${TFM_INSTALL_DIR}/source/third_party/tfm/secure_fw/partitions/internal_trusted_storage
-              ${TFM_INSTALL_DIR}/tfm_s/build/cc27xx/production_full/Release/export/tfm/inc
+              ${TFM_INSTALL_DIR}/tfm_s/build/cc27xxx10/production_full/Release/export/tfm/inc
+)
+
+ti_add_library(tfm_dependencies_cc27xxx20 INTERFACE ARCH all)
+
+target_include_directories(
+    tfm_dependencies_cc27xxx20
+    INTERFACE ${TFM_INSTALL_DIR}/source/
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/config
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/interface/include
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/platform/ext/driver
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/platform/include
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/secure_fw/include
+              ${TFM_INSTALL_DIR}/source/third_party/tfm/secure_fw/partitions/internal_trusted_storage
+              ${TFM_INSTALL_DIR}/tfm_s/build/cc27xxx20/production_full/Release/export/tfm/inc
 )
 
 ti_export_package()
@@ -246,6 +261,38 @@ if(LPF3_PLATFORMS)
             )
             add_dependencies(secure_drivers_${TI_PLATFORM} ecc_deploy)
 
+        elseif(${TI_PLATFORM} STREQUAL "cc23x1r10")
+            ti_add_package_dependency(DriverlibCC23X1R10)
+            ti_add_library(
+                secure_drivers_${TI_PLATFORM}
+                SOURCES ${SOURCES_CC23X1}
+                ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC
+                    Drivers::drivers_${TI_PLATFORM}
+                    ThirdPartyEccLib::ecc_cc23x0
+                    Driverlib::${TI_PLATFORM}
+                    CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                    SecureDriversUtils::secure_key_storage_enabled
+                    SecureDriversUtils::mbedtls_dependencies_hsm
+                    ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
+            )
+            add_dependencies(secure_drivers_${TI_PLATFORM} ecc_deploy)
+
+            ti_add_library(
+                secure_drivers_${TI_PLATFORM}_mbedtls
+                SOURCES ${SOURCES_CC23X1}
+                ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC
+                    Drivers::drivers_${TI_PLATFORM}
+                    ThirdPartyEccLib::ecc_cc23x0
+                    Driverlib::${TI_PLATFORM}
+                    CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                    SecureDriversUtils::secure_key_storage_enabled
+                    SecureDriversUtils::mbedtls_sw_dependencies_hsm
+                    ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
+            )
+            add_dependencies(secure_drivers_${TI_PLATFORM}_mbedtls ecc_deploy)
+
         elseif(${TI_PLATFORM} MATCHES "cc27xxx")
             if(${TI_PLATFORM} STREQUAL "cc27xxx10")
                 ti_add_package_dependency(DriverlibCC27XXX10)
@@ -264,7 +311,7 @@ if(LPF3_PLATFORMS)
                     CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
                     ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
                     SecureDriversUtils::secure_key_storage_enabled
-                    TrustZone::tfm_dependencies_cc27xx
+                    TrustZone::tfm_dependencies_${TI_PLATFORM}
                     SecureDriversUtils::mbedtls_dependencies_hsm
             )
             add_dependencies(secure_drivers_${TI_PLATFORM} ecc_deploy)
@@ -280,7 +327,7 @@ if(LPF3_PLATFORMS)
                     CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
                     ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
                     SecureDriversUtils::secure_key_storage_enabled
-                    TrustZone::tfm_dependencies_cc27xx
+                    TrustZone::tfm_dependencies_${TI_PLATFORM}
                     SecureDriversUtils::mbedtls_sw_dependencies_hsm
             )
             add_dependencies(secure_drivers_${TI_PLATFORM}_mbedtls ecc_deploy)
@@ -297,7 +344,7 @@ if(LPF3_PLATFORMS)
                     ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
                     SecureDriversUtils::secure_key_storage_enabled
                     DriversUtils::tfm_enabled
-                    TrustZone::tfm_dependencies_cc27xx
+                    TrustZone::tfm_dependencies_${TI_PLATFORM}
                     SecureDriversUtils::mbedtls_dependencies_hsm
             )
             add_dependencies(secure_drivers_${TI_PLATFORM}_ns ecc_deploy)

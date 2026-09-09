@@ -176,6 +176,7 @@ set (${TARGET_NAME}_INCLUDES
     ${CMAKE_CURRENT_LIST_DIR}/lwip-stack/src/include
     ${CMAKE_CURRENT_LIST_DIR}/lwip-contrib
     ${CMAKE_CURRENT_LIST_DIR}/ti_config/lwip-port/osi/include
+    ${CORESDK_WFF3}/source/ti/posix/${TI_TOOLCHAIN_NAME}
 
     $<TARGET_PROPERTY:wifi_host_driver,INCLUDE_DIRECTORIES>
 

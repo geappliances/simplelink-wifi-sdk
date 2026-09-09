@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -55,10 +55,10 @@ function getLinkerDefs()
     var DriverLib = system.getScript("/ti/devices/DriverLib");
     let family = DriverLib.getAttrs(devId).libName;
 
-    /* Create linker definitions for CC27XX only, as CC35XX KeyStore location
+    /* Create linker definitions for CC27XX and CC23X1, as CC35XX KeyStore location
      * is not yet configurable.
      */
-    if (family.match(/CC27/i)) {
+    if (family.match(/CC27/i) || family.match(/CC23.1/i)) {
         let keystoreModule = system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"];
         if (keystoreModule) {
             let keystoreInst = keystoreModule.$static;
@@ -136,7 +136,7 @@ function getLibs(mod)
     let libs = [];
 
     var mbedtls_crypto_suffix = "";
-    if (family.match(/cc27/) || family.match(/cc35/)) {
+    if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
         if (system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"]) {
             let keystoreModule = system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"];
             let inst = keystoreModule.$static;
@@ -191,14 +191,14 @@ function getLibs(mod)
     }
 
     if (system.modules["/ti/drivers/CryptoBoard"]) {
-        /* Add dependency on HSMDDK library for CC27XX and CC35XX */
-        if (family.match(/cc27/) || family.match(/cc35/)) {
+        /* Add dependency on HSMDDK library for CC27XX, CC35XX and CC23X1 */
+        if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
             linkOpts.deps.push("/third_party/hsmddk");
         }
     }
 
     /* For HSM-enabled devices, determine which mbedTLS library to use for PSA implementation. */
-    if (family.match(/cc27/) || family.match(/cc35/)) {
+    if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
         /* Add PSA implementation only if PSA/KeyStore module is present */
         if (system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"]){
             let keystoreModule = system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"];
@@ -230,6 +230,10 @@ function addStaticModules(inst)
     if (deviceId.match(/CC27/) || deviceId.match(/CC23/)) {
         /* LAES engine requires AES CommonXXF3 module */
         forcedModules.push(["cryptoutils/aes/AESCommonXXF3"]);
+    }
+    if (deviceId.match(/CC35/)) {
+        /* HSM module provides PSRAM bounce buffer configuration for CC35xx */
+        forcedModules.push("HSM");
     }
     return Common.autoForceModules(forcedModules)();
 }

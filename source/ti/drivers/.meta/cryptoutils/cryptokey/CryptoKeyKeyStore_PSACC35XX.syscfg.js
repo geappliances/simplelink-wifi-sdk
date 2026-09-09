@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -362,7 +362,11 @@ let configBase = [
  */
 function updateKeySize(inst, ui)
 {
-    let volatileSize = 0;
+    /* Reserve RAM for the internally-managed default volatile slots (all but
+     * one, since one slot's worth of RAM is already included via
+     * keyItemSizeMaxDefault in the pool size formula).
+     */
+    let volatileSize = keyItemSizeDefault * (defaultVolatileSlots - 1);
 
     for (const keyCategory of keyConfig)
     {

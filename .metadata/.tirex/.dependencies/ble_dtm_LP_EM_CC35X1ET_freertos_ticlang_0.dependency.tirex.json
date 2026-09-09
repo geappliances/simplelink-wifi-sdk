@@ -23,8 +23,6 @@
             "+../../date_time_service.h -> date_time_service.h",
             "+../../network_terminal.h -> network_terminal.h",
             "+../../nimble_host.h -> nimble_host.h",
-            "+../../socket_examples.c -> socket_examples.c",
-            "+../../socket_examples.h -> socket_examples.h",
             "+../../client_certificate.h -> client_certificate.h",
             "+../../ca_certificate.h -> ca_certificate.h",
             "+../../client_private_key.h -> client_private_key.h",

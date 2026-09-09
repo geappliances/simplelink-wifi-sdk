@@ -443,6 +443,7 @@ ip4_input(struct pbuf *p, struct netif *inp)
 
   /* identify the IP header */
   iphdr = (struct ip_hdr *)p->payload;
+
   if (IPH_V(iphdr) != 4) {
     LWIP_DEBUGF(IP_DEBUG | LWIP_DBG_LEVEL_WARNING, ("IP packet dropped due to bad version number %"U16_F"\n", (u16_t)IPH_V(iphdr)));
     ip4_debug_print(p);

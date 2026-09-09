@@ -2,7 +2,7 @@ import os
 import logging
 import time
 import serial
-
+import threading
 
 SEC_TYPE_VAL = {
     "OPEN": "OPEN",
@@ -11,7 +11,11 @@ SEC_TYPE_VAL = {
     "WPA2-PSK": "WPA2_PLUS",
     "WPA2_PLUS": "WPA2_PLUS",
     "WPA3": "WPA3",
-    "WPA2-WPA3": "WPA2/WPA3",  
+    "WPA2-WPA3": "WPA2/WPA3",
+    "WPA2-FT": "WPA2/FT",
+    "WPA2-PLUS-FT": "WPA2_PLUS/FT",
+    "WPA3-FT": "WPA3/FT",
+    "WPA2-WPA3-FT": "WPA2/WPA3/FT",
     "WPS-PBC": "WPS",
     "WPS-PIN": "WPS",
     "P2P-PBC": 6,
@@ -24,9 +28,8 @@ class DeviceBaseClass:
         self._is_uart_connect = False
         self._is_started = False
         self._is_wlan_sta_role_up = False
+        self._is_wlan_p2p_role_up = False
         self._is_wlan_ap_role_up = False
-        # self._ip_v4 = "0.0.0.0"
-        # self._ip_v4_ap = "0.0.0.0"
         self.p2p_mac = None
         self.serial_port = None
         self.logger = None
@@ -125,7 +128,7 @@ class DeviceBaseClass:
                 while time.time() <= timeout:
                     if self.serial_port.in_waiting > 0:
                         serial_byte += self.serial_port.read()
-                        serial_string = serial_byte.decode(decoding_format)
+                        serial_string = serial_byte.decode(decoding_format, errors="replace")
                     if serial_string != '':
                         self.logger.debug(serial_string)
             else:
@@ -133,7 +136,7 @@ class DeviceBaseClass:
                     while "user:" not in serial_string and time.time() <= timeout:
                         if self.serial_port.in_waiting > 0:
                             serial_byte += self.serial_port.read()
-                            serial_string = serial_byte.decode(decoding_format)
+                            serial_string = serial_byte.decode(decoding_format, errors="replace")
                         if serial_string != '':
                             self.logger.debug(serial_string)
                     if "user:" not in serial_string:
@@ -142,7 +145,7 @@ class DeviceBaseClass:
                         while "user:" not in serial_string and time.time() <= timeout:
                             if self.serial_port.in_waiting > 0:
                                 serial_byte += self.serial_port.read()
-                                serial_string = serial_byte.decode(decoding_format)
+                                serial_string = serial_byte.decode(decoding_format, errors="replace")
                             if serial_string != '':
                                 self.logger.debug(serial_string)
 
@@ -155,23 +158,26 @@ class DeviceBaseClass:
 
     def serial_read_check(self, data, expected):
         return str(data).strip().casefold() == str(expected).strip().casefold()
+    
+    def enable_menu_passthrough(self, port=9999):
+        def target():
+            import socket
 
-    # def serial_comm(self, write_val, write_info="", ack_val=""):
-    #     self.serial_write(write_val, write_info)
-    #     ack_bool = True
-    #     serial_rd = ""
-    #     if ack_val != "":
-    #         serial_rd = self.serial_read_block()
-    #         ack_bool = self.serial_read_check(serial_rd, ack_val)
-    #     if ack_bool:
-    #         if ack_val != "":
-    #             # self.logger.info(f"Serial communication succeed - sent {write_val} received {ack_val}")
-    #             pass
-    #     else:
-    #         self.logger.error(f"Serial communication succeed - sent {write_val} received {serial_rd} expected {ack_val}")
-    #         exit(1)
+            server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server.bind(("localhost", port))
+            server.listen(1)
+            while True:
+                conn, _ = server.accept()
+                reader = conn.makefile()
+                while True:
+                    line = reader.readline()
+                    if not line:
+                        break
+                    self.serial_write(line)
+                    self.serial_read_block(timeout=10)
 
-
+        threading.Thread(target=target, daemon=True).start()
+    
     '''
         -------------------- STA commands --------------------
     '''
@@ -196,6 +202,11 @@ class DeviceBaseClass:
         self.serial_write(data='wlan_sta_role_up \n', info=f'cmd: wlan_sta_role_up')
         self._is_wlan_sta_role_up = True
         self.serial_read_block(timeout=timeout)
+    
+    def wlan_sta_role_down(self,timeout = 1000):
+        self.serial_write(data='wlan_sta_role_down \n', info=f'cmd: wlan_sta_role_down')
+        self._is_wlan_sta_role_up = False
+        self.serial_read_block(timeout=timeout)
 
     def wlan_sta_disconnect(self,timeout=5):
         self.serial_write(data='wlan_disconnect \n', info=f'cmd: wlan_sta_disconnect')
@@ -212,20 +223,24 @@ class DeviceBaseClass:
             if "PIN" in sec_type:
                 raise KeyError("Should provide password")
                 
-        self.wlan_sta_disconnect()
+        
         if sec_type_val == "WPS":
+            self.wlan_sta_disconnect(timeout=10)
             if "PBC" in sec_type:
                 self.serial_write(data=f'wlan_connect -t {sec_type_val}\n', info=f'cmd: wlan_connect')
             else:
                 self.serial_write(data=f'wlan_connect -t {sec_type_val} -p "{key}"\n', info=f'cmd: wlan_connect')
             self.serial_read_block(timeout=15)
         else:
+            self.wlan_sta_disconnect()
             self.serial_write(data=f'wlan_connect -s "{ssid}" -t {sec_type_val} -p "{key}"\n', info=f'cmd: wlan_connect')
             self.serial_read_block(timeout=10)
 
     def wlan_sta_get_mac(self, role_type='0'):
         self.serial_write(data=f'wlan_get_mac -i {role_type}\n', info=f'cmd: wlan_sta_get_mac')
-        mac_str = self.serial_read_block()
+        mac_str = self.serial_read_block(timeout=5)
+        if not " : " in mac_str:
+            mac_str = self.serial_read_block(timeout=5)
         mac = mac_str.split(" : ")[1].replace("user:", "").rstrip('\n\r')
         print(f"MAC: {mac}")
         return mac
@@ -235,9 +250,9 @@ class DeviceBaseClass:
         role_type: 0 - STA , 2 - AP 
         ip_mode: 0 - DHCP. 1 - STATIC
         '''
-        self.serial_read_block(timeout=5)
+        self.serial_read_block(timeout=15)
         self.serial_write(data=f'wlan_set_if_ip -i {role_type} -ip {ip_mode} -c {ip} -v {netmask} -gw {gateway}\n', info=f'cmd: wlan_set_static_ip')
-        self.serial_read_block(timeout=5)
+        self.serial_read_block(timeout=15)
         self._is_wlan_sta_dynamic_ip = False
 
     def wlan_sta_set_dynamic_ip(self, role_type='0', ip_mode='0'):
@@ -251,11 +266,11 @@ class DeviceBaseClass:
 
     def wlan_sta_set_connection_policy(self, fast: bool, auto: bool, fast_persistent: bool):
         self.serial_write(data=f'wlan_set_con_policy -a {str(int(auto))} -f {str(int(fast))} -p {str(int(fast_persistent))}\n', info=f'cmd: wlan_set_con_policy')
-        self.serial_read_block(timeout=5)
+        self.serial_read_block(timeout=2)
         
-    def wlan_sta_del_profile(self, profile_index):
+    def wlan_sta_del_profile(self, profile_index,timeout=5):
         self.serial_write(data=f'wlan_del_profile -i {profile_index}\n', info=f'cmd: wlan_del_profile')
-        self.serial_read_block(timeout=5)
+        self.serial_read_block(timeout=timeout)
         
     def wlan_sta_add_profile(self, ssid, sec_type, key, priority='0', hiddenAP=False):
         try:
@@ -272,7 +287,7 @@ class DeviceBaseClass:
             priority = '0'
         
         self.serial_write(data=f'wlan_add_profile -s "{ssid}" -t {sec_type_val} -p "{key}" -pr {priority} -h {str(int(hiddenAP))}\n', info=f'cmd: wlan_add_profile')
-        self.serial_read_block(timeout=10)
+        self.serial_read_block(timeout=2)
 
     def wlan_set_power_management_mode(self, mode='0'):
         '''
@@ -282,8 +297,31 @@ class DeviceBaseClass:
         '''
         self.serial_write(data=f'wlan_set_pm -m {mode}\n', info=f'cmd: wlan_set_pm')
         self.serial_read_block()
-        
+    
     def write_cert(self, type, filename: str):
+        with open(filename, "rb") as source:
+            buf = source.read() + b"\0"
+            size = len(buf)
+            self.serial_write(data=f'load_cert -t {type} -s {size}\n', info=f'cmd: load_cert')
+            serial_rd = self.serial_read_block(timeout=2, user=False, print_flag=False)
+            if 'ACK' in serial_rd:
+                self.logger.info(f"CCS Serial sent 'ACK' successfully")
+                try:
+                    #self.serial_write(data=buf.decode('utf-8'), print_flag=False)
+                    #for byte in buf:
+                    #     self.serial_write(data=buf.decode('utf-8'), print_flag=False)
+                    data_str = buf.decode('utf-8', errors="replace")
+                    chunk_size = 1024
+                    for i in range(0, len(data_str), chunk_size):
+                        self.serial_write(data=data_str[i:i + chunk_size], print_flag=False)
+
+                except Exception as ex:
+                    self.logger.error(ex)
+                    raise
+            else:
+                self.logger.error(f"Serial read error - expected 'ACK', exist '{serial_rd}'")
+    
+    """def write_cert(self, type, filename: str):
         with open(filename, "rb") as source:
             buf = source.read() + b"\0"
             size = len(buf)
@@ -299,9 +337,10 @@ class DeviceBaseClass:
                     self.logger.error(ex)
                     raise
             else:
-                self.logger.error(f"Serial read error - expected 'ACK', exist '{serial_rd}'")
+                self.logger.error(f"Serial read error - expected 'ACK', exist '{serial_rd}'")"""
             
-    def wlan_load_certi_ent(self, client_cert_filename: str, ca_cert_filename: str, private_key_filename: str):        
+    def wlan_load_certi_ent(self, client_cert_filename: str, ca_cert_filename: str, private_key_filename: str): 
+        self.serial_read_block(timeout=5)       
         if client_cert_filename is not None:
             self.write_cert(type='0', filename=client_cert_filename)
             serial_rd = self.serial_read_block(print_flag=False)
@@ -326,7 +365,7 @@ class DeviceBaseClass:
             else:
                 self.logger.error(f"Serial read error - expected 'private key certificate Load successfully', exist '{serial_rd}'")                     
 
-    def wlan_sta_connect_ent(self, ssid, sec_type, key, bssid, eap_phase1, eap_phase2, identity, anonymous_user, client_cert_filename, ca_cert_filename, private_key_filename, timeout=10, flags=0, suiteb192 = 0):
+    def wlan_sta_connect_ent(self, ssid, sec_type, key, bssid, eap_phase1, eap_phase2, identity, anonymous_user, client_cert_filename, ca_cert_filename, private_key_filename, timeout=10, flags=0, suiteb192 = 0,is_reassociate = False):
         self.wlan_load_certi_ent(client_cert_filename, ca_cert_filename, private_key_filename)
         try:
             sec_type_val = SEC_TYPE_VAL[sec_type]
@@ -343,7 +382,8 @@ class DeviceBaseClass:
         else:
             enterprise = eap_phase1
                
-        self.wlan_sta_disconnect(timeout=2)
+        if not is_reassociate:    
+            self.wlan_sta_disconnect(timeout=2)
         if sec_type_val == "WPS":
             if "PBC" in sec_type:
                 self.serial_write(data=f'wlan_connect -t {sec_type_val} -e {enterprise} -i "{identity}"\n', info=f'cmd: wlan_connect')
@@ -392,6 +432,11 @@ class DeviceBaseClass:
             self.serial_write(data=f' -b {transition_disable}', info=f'cmd: wlan_ap_role_up transition_disable')
         if (hiddenAP):
             self.serial_write(data=f' -h {hiddenAP}', info=f'cmd: wlan_ap_role_up hidden')
+
+        is_user_unti_clogging = os.environ["IS_USE_ANTI_CLOGGING"] in ('true', '1', 'True',"TRUE")
+        if is_user_unti_clogging:
+            self.serial_write(data=f' -a ALWAYS', info=f'cmd: wlan_ap_role_up anti clogging')
+
         self.serial_write(data=f' -r {regulatory_domain}\n\n', info=f'cmd: wlan_ap_role_up reg domain')
 
         time.sleep(0.1)
@@ -473,8 +518,15 @@ class DeviceBaseClass:
     '''
 
     def wlan_p2p_role_up(self, regulatory_domain="00", channel="6", o_reg_class="81", listen_ch="11", l_reg_class="81", intent="5"):
+        self.serial_read_block(timeout=10)
         self.serial_write(data=f'p2p_role_up -r "{regulatory_domain}" -c {channel} -o {o_reg_class} -s {listen_ch} -m {l_reg_class} -i {intent}\n', info=f'cmd: p2p_role_up')
         self.serial_read_block()
+        self._is_wlan_p2p_role_up = True
+
+    def wlan_p2p_role_down(self):
+        self.serial_write(data=f'p2p_role_down \n', info=f'cmd: p2p_role_down')
+        self.serial_read_block()
+        self._is_wlan_p2p_role_up = False
         
     def wlan_p2p_find(self, ap_number='5'):
         self.serial_write(data=f'p2p_find -n {ap_number}\n', info=f'cmd: p2p_find')
@@ -521,7 +573,8 @@ class DeviceBaseClass:
         self.serial_read_block(timeout=10)
         
     def wlan_p2p_get_mac(self, role_type='3'):
-        self.serial_read_block(timeout=12)
+        self.serial_read_block(timeout=8)
+        self.serial_read_block(timeout=8)
         self.serial_write(data=f'wlan_get_mac -i {role_type}\n', info=f'cmd: wlan_ap_get_mac')
         mac_str = self.serial_read_block(timeout=3)
         mac = mac_str.split(" : ")[1].replace("user:", "").rstrip('\n\r')
@@ -541,6 +594,10 @@ class DeviceBaseClass:
         self.serial_write(data=f'wlan_set_if_ip -i {role_type} -ip {ip_mode}\n', info=f'cmd: wlan_set_if_ip')
         self.serial_read_block()
         self._is_wlan_sta_dynamic_ip = True
+    
+    def wlan_p2p_group_add(self, channel):
+        self.serial_write(data=f'p2p_group_add -c {channel}\n', info=f'cmd: p2p_group_add')
+        self.serial_read_block(timeout=10)
     
     '''
         -------------------- P2P commands --------------------
@@ -564,6 +621,7 @@ class ColorHandler(logging.StreamHandler):
     WHITE = "0"
 
     def emit(self, record):
+        import sys 
         # Don't use white for any logging, to help distinguish from user print statements
         level_color_map = {
             logging.DEBUG: self.GRAY7,
@@ -574,8 +632,16 @@ class ColorHandler(logging.StreamHandler):
 
         csi = f"{chr(27)}["  # control sequence introducer
         color = level_color_map.get(record.levelno, self.WHITE)
+        output = f"{csi}{color}m{record.msg}{csi}m"
 
-        print(f"{csi}{color}m{record.msg}{csi}m")
+        try:
+            print(output)
+        except UnicodeEncodeError:
+            # Fallback: replace unsupported chars for cp1252 console
+            safe = output.encode(sys.stdout.encoding or "cp1252", errors="replace").decode(
+                sys.stdout.encoding or "cp1252", errors="replace"
+            )
+            print(safe)
 
 
 ########################################################################################################################

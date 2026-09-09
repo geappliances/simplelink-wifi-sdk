@@ -16,41 +16,6 @@ set(${TARGET_NAME}_SOURCES
 
     ${CMAKE_CURRENT_LIST_DIR}/hostapd/eap_register.c
     ${CMAKE_CURRENT_LIST_DIR}/hostapd/sae_pk_gen.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_config.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_drv_ops.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_list.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_mlme.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/authsrv.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/beacon.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/bss_load.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/dfs.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/drv_callbacks.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/eap_user_db.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/hostapd.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/hw_features.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_he.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_auth.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_ht.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_vht.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_he.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_shared.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_1x.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/mbo_ap.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/neighbor_db.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/peerkey_auth.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/pmksa_cache_auth.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/p2p_hostapd.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/rrm.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/sta_info.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/tkip_countermeasures.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/utils.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wmm.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_ft.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_glue.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_ie.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/ap/wps_hostapd.c
     ${CMAKE_CURRENT_LIST_DIR}/src/common/dragonfly.c
     ${CMAKE_CURRENT_LIST_DIR}/src/common/gas.c
     ${CMAKE_CURRENT_LIST_DIR}/src/common/hw_features_common.c
@@ -99,16 +64,6 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/eap_server/eap_server_wsc.c
     ${CMAKE_CURRENT_LIST_DIR}/src/eapol_auth/eapol_auth_sm.c
     ${CMAKE_CURRENT_LIST_DIR}/src/eapol_supp/eapol_supp_sm.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_build.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_dev_disc.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_go_neg.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_group.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_invitation.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_parse.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_pd.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_sd.c
-    ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_utils.c
     ${CMAKE_CURRENT_LIST_DIR}/src/rsn_supp/peerkey.c
     ${CMAKE_CURRENT_LIST_DIR}/src/rsn_supp/pmksa_cache.c
     ${CMAKE_CURRENT_LIST_DIR}/src/rsn_supp/preauth.c
@@ -134,7 +89,58 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/wps/wps_dev_attr.c
     ${CMAKE_CURRENT_LIST_DIR}/src/wps/wps_enrollee.c
     ${CMAKE_CURRENT_LIST_DIR}/src/wps/wps_registrar.c
-    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/ap.c
+)
+
+if(NOT TI_STA_ONLY_BUILD)
+    list(APPEND ${TARGET_NAME}_SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_build.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_dev_disc.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_go_neg.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_group.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_invitation.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_parse.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_pd.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_sd.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/p2p/p2p_utils.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_config.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_drv_ops.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_list.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ap_mlme.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/authsrv.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/beacon.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/bss_load.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/dfs.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/drv_callbacks.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/eap_user_db.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/hostapd.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/hw_features.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_he.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_auth.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_ht.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_vht.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_11_shared.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/ieee802_1x.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/mbo_ap.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/neighbor_db.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/peerkey_auth.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/pmksa_cache_auth.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/p2p_hostapd.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/rrm.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/sta_info.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/tkip_countermeasures.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/utils.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wmm.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_ft.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_glue.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wpa_auth_ie.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/ap/wps_hostapd.c
+    )
+endif()
+
+list(APPEND ${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/bss.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/bssid_ignore.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/config.c
@@ -145,8 +151,6 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/notify.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/offchannel.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/op_classes.c
-    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/p2p_supplicant.c
-    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/p2p_supplicant_sd.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/robust_av.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/rrm_sta.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/scan.c
@@ -154,11 +158,21 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/twt.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wmm_ac.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wnm_sta.c
-    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wpa_supplicant.c
     ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wpas_glue.c
-    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wps_supplicant.c
-
+    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wpa_supplicant.c
 )
+
+list(APPEND ${TARGET_NAME}_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/wps_supplicant.c
+)
+
+if(NOT TI_STA_ONLY_BUILD)
+    list(APPEND ${TARGET_NAME}_SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/ap.c
+        ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/p2p_supplicant.c
+        ${CMAKE_CURRENT_LIST_DIR}/wpa_supplicant/p2p_supplicant_sd.c
+    )
+endif()
 
 set (${TARGET_NAME}_HEADERS
 
@@ -209,7 +223,7 @@ set (${TARGET_NAME}_COMPILER_FLAGS ${RELEASE_FLAGS}
 
 ) #check release flags 
 
-set (${TARGET_NAME}_DEFINITIONS 
+set (${TARGET_NAME}_DEFINITIONS
 
     HOSTAP
 )

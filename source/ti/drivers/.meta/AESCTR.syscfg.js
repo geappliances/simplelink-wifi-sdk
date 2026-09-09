@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2025, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2018-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -98,7 +98,7 @@ entire message when the message is larger than one block.
             forcedModules.push("DMA");
         }
 
-        if (deviceId.match(/CC27/) || deviceId.match(/CC35/)) {
+        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC35/)) {
             /* HSM library requires Key Store module */
             forcedModules.push("CryptoKeyKeyStore_PSA");
         }

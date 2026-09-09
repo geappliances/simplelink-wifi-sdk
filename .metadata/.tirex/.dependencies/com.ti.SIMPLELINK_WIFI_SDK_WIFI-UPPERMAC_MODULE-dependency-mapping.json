@@ -1,4 +1,8 @@
 {
+    "../../../examples/nortos/LP_EM_CC35X1/demos/bl3/gcc/bl3_LP_EM_CC35X1_nortos_gcc.projectspec": "bl3_LP_EM_CC35X1_nortos_gcc_0.dependency.tirex.json",
+    "../../../examples/nortos/LP_EM_CC35X1/demos/bl3/ticlang/bl3_LP_EM_CC35X1_nortos_ticlang.projectspec": "bl3_LP_EM_CC35X1_nortos_ticlang_0.dependency.tirex.json",
+    "../../../examples/nortos/LP_EM_CC35X1ET/demos/bl3/gcc/bl3_LP_EM_CC35X1ET_nortos_gcc.projectspec": "bl3_LP_EM_CC35X1ET_nortos_gcc_0.dependency.tirex.json",
+    "../../../examples/nortos/LP_EM_CC35X1ET/demos/bl3/ticlang/bl3_LP_EM_CC35X1ET_nortos_ticlang.projectspec": "bl3_LP_EM_CC35X1ET_nortos_ticlang_0.dependency.tirex.json",
     "../../../examples/rtos/LP_EM_CC35X1/demos/at_commands/freertos/gcc/at_commands_LP_EM_CC35X1_freertos_gcc.projectspec": "at_commands_LP_EM_CC35X1_freertos_gcc_0.dependency.tirex.json",
     "../../../examples/rtos/LP_EM_CC35X1/demos/at_commands/freertos/ticlang/at_commands_LP_EM_CC35X1_freertos_ticlang.projectspec": "at_commands_LP_EM_CC35X1_freertos_ticlang_0.dependency.tirex.json",
     "../../../examples/rtos/LP_EM_CC35X1/demos/ble_controller/freertos/gcc/ble_controller_LP_EM_CC35X1_freertos_gcc.projectspec": "ble_controller_LP_EM_CC35X1_freertos_gcc_0.dependency.tirex.json",

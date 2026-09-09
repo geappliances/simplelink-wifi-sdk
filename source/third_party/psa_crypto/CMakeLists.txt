@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2025, Texas Instruments Incorporated
+# Copyright (c) 2022-2026 Texas Instruments Incorporated
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -74,6 +74,19 @@ foreach(TI_PLATFORM ${SUPPORTED_PLATFORMS})
         # Secure-only PSA Crypto library
         ti_add_library(
             psa_crypto_${TI_PLATFORM}
+            SOURCES ${SOURCES}
+            LINK_PUBLIC
+                CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}} SecureDrivers::secure_drivers_${TI_PLATFORM}
+                Drivers::drivers_${TI_PLATFORM} SecureDriversUtils::secure_key_storage_enabled
+        )
+    endif()
+
+    if(${TI_PLATFORM} STREQUAL "cc23x1r10")
+        ti_add_package_dependency(DriverlibCC23X1R10)
+
+        # Secure-only PSA Crypto library
+        ti_add_library(
+            psa_crypto_cc23x1
             SOURCES ${SOURCES}
             LINK_PUBLIC
                 CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}} SecureDrivers::secure_drivers_${TI_PLATFORM}

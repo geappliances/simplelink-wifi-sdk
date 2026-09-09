@@ -31,8 +31,10 @@
             "+../../adaptation/syslog.c -> adaptation/syslog.c",
             "+../main_freertos.c -> main_freertos.c",
             "+../mqtt_client.syscfg -> mqtt_client.syscfg",
-            "+../../syscalls_stubs.c -> syscalls_stubs.c",
-            "+linker_GNU.lds -> linker_GNU.lds"
+            "+../../syscall_stubs.c -> syscall_stubs.c",
+            "+../../syscall_stubs_specific.c -> syscall_stubs_specific.c",
+            "+linker_GNU.lds -> linker_GNU.lds",
+            "+../../stdlib_override.c -> stdlib_override.c"
         ]
     }
 ]

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -30,7 +30,7 @@
  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 /*
- *  ======== TimestampPWFF3.c ========
+ *  ======== TimestampPWFF3_freertos.c ========
  */
 #include <stdint.h>
 
@@ -84,7 +84,7 @@ const TimestampP_Format __attribute__((section(".log_data"), used))
 #endif
     TimestampP_nativeFormat32_copy = TIMESTAMPP_NATIVEFORMAT32_INITIALIZER;
 
-uint64_t TimestampP_getNative64()
+uint64_t TimestampP_getNative64(void)
 {
     uint64_t timestamp;
 
@@ -95,7 +95,7 @@ uint64_t TimestampP_getNative64()
     return timestamp;
 }
 
-uint32_t TimestampP_getNative32()
+uint32_t TimestampP_getNative32(void)
 {
     uint32_t timestamp;
 

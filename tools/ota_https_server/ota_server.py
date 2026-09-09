@@ -17,8 +17,8 @@ identified, you'll be prompted to select the component type. Choices
 are saved to ota_config.json so you won't be asked again.
 
 Endpoints:
-    GET /api/updates   — JSON manifest of available firmware images
-    GET /<filename>    — Standard file download
+    GET /api/updates   - JSON manifest of available firmware images
+    GET /<filename>    - Standard file download
 """
 
 import argparse
@@ -30,6 +30,8 @@ import socket
 import ssl
 import struct
 import sys
+import subprocess
+import platform
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SERVER_CERT = os.path.join(SCRIPT_DIR, "serverCert.pem")
@@ -51,6 +53,7 @@ COMPONENT_TYPES = [
     ("Vendor_Image",  4, 5),
     ("BL2",           0, 1),
     ("Wireless_FW",   2, 3),
+    ("Vendor_BL3",    6, 7),
 ]
 
 # Auto-classification: filename pattern -> component type index
@@ -58,6 +61,7 @@ COMPONENT_PATTERNS = [
     (re.compile(r"vendor.?image|vi_",                  re.IGNORECASE), 0),
     (re.compile(r"bl2|tbl|bootloader",                 re.IGNORECASE), 1),
     (re.compile(r"wsoc|rftool|wireless_fw|wireless",   re.IGNORECASE), 2),
+    (re.compile(r"vendor.?sbl|vendor.?bl3|sbl",        re.IGNORECASE), 3),
 ]
 
 
@@ -188,21 +192,69 @@ class OTARequestHandler(http.server.SimpleHTTPRequestHandler):
 def get_all_ips():
     """Get all IPv4 addresses on this machine."""
     ips = []
+    
+    system = platform.system()
+    
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip = info[4][0]
-            if ip not in ips and ip != "127.0.0.1":
-                ips.append(ip)
+        if system == "Linux" or system == "Darwin":  # Linux or macOS
+            # Try 'ip' command first (newer Linux)
+            try:
+                result = subprocess.run(['ip', 'addr', 'show'], 
+                                      capture_output=True, text=True, timeout=2)
+                # Parse: inet 192.168.50.235/24
+                for line in result.stdout.split('\n'):
+                    if 'inet ' in line and 'scope global' in line:
+                        match = re.search(r'inet\s+(\d+\.\d+\.\d+\.\d+)', line)
+                        if match:
+                            ip = match.group(1)
+                            if not ip.startswith("127.") and ip not in ips:
+                                ips.append(ip)
+            except (subprocess.SubprocessError, FileNotFoundError):
+                # Fallback to ifconfig
+                result = subprocess.run(['ifconfig'], 
+                                      capture_output=True, text=True, timeout=2)
+                # Parse: inet 192.168.50.235 netmask...
+                for line in result.stdout.split('\n'):
+                    if 'inet ' in line and 'inet6' not in line:
+                        match = re.search(r'inet\s+(\d+\.\d+\.\d+\.\d+)', line)
+                        if match:
+                            ip = match.group(1)
+                            if not ip.startswith("127.") and ip not in ips:
+                                ips.append(ip)
+        
+        elif system == "Windows":
+            # Use ipconfig
+            result = subprocess.run(['ipconfig'], 
+                                  capture_output=True, text=True, timeout=2)
+            # Parse: IPv4 Address. . . . . . . . . . . : 192.168.50.235
+            for line in result.stdout.split('\n'):
+                if 'IPv4' in line or 'IP Address' in line:
+                    match = re.search(r'(\d+\.\d+\.\d+\.\d+)', line)
+                    if match:
+                        ip = match.group(1)
+                        if not ip.startswith("127.") and ip not in ips:
+                            ips.append(ip)
+        
+        else:
+            # Unknown OS, use fallback
+            raise Exception(f"Unsupported OS: {system}")
+            
     except Exception:
-        pass
-    if not ips:
+        # Fallback to socket method if subprocess fails
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.connect(("8.8.8.8", 80))
-            ips.append(s.getsockname()[0])
+            ip = s.getsockname()[0]
+            if ip not in ips:
+                ips.append(ip)
             s.close()
         except Exception:
-            ips.append("127.0.0.1")
+            pass
+    
+    # Last resort
+    if not ips:
+        ips.append("127.0.0.1")
+    
     return ips
 
 
@@ -252,7 +304,7 @@ def run_server(port, serve_dir):
     for ip in ips:
         print(f"\n[*] Auto-discovery endpoint: https://{ip}:{port}/api/updates")
 
-    # Create SSL context — use TLS 1.2 (CC35xx mbedTLS does not support TLS 1.3)
+    # Create SSL context - use TLS 1.2 (CC35xx mbedTLS does not support TLS 1.3)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.maximum_version = ssl.TLSVersion.TLSv1_2
@@ -266,7 +318,13 @@ def run_server(port, serve_dir):
     print(f"    Serving files from: {os.path.abspath(serve_dir)}")
     for ip in ips:
         print(f"    https://{ip}:{port}/")
-    print(f"\n    Press Ctrl+C to stop\n")
+        
+    if len(ips) > 1:
+        print(f"\n    [*] Note: Multiple interfaces detected.")
+        print(f"	If the above IPs don't work, find your IP with:")
+        print(f"	Linux/Mac: ip addr show  or  ifconfig")
+        print(f"	Windows:   ipconfig")
+    print(f"\n     Press Ctrl+C to stop\n")
 
     try:
         server.serve_forever()

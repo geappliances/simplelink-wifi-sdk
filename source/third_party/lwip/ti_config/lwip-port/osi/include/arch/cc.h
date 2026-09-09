@@ -42,8 +42,12 @@
 /* Define byte order of the system */
 //#define BYTE_ORDER LITTLE_ENDIAN
 
-/* Use lwip provided errors as ti compiler is too granular*/
-#define LWIP_PROVIDE_ERRNO  1
+/* sys/select.h (included above) pulls in ti/posix/ticlang/errno.h which defines all
+ * POSIX errno extensions lwIP needs. LWIP_ERRNO_STDINCLUDE tells lwIP to include
+ * <errno.h> instead of redefining values — the include guard makes it a no-op, so
+ * the ticlang values already in scope are used without any redefinition warnings.
+ * GCC (arm-none-eabi / newlib) provides full POSIX errno the same way. */
+#define LWIP_ERRNO_STDINCLUDE
 
 #define LWIP_RAND() ((u32_t)rand())
 

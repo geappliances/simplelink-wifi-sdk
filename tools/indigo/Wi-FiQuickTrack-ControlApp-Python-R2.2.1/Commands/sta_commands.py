@@ -55,6 +55,8 @@ tlv_sta_config_mapper = {
     QuickTrackRequestTLV.SAE_PWE: "sae_pwe",
 
     QuickTrackRequestTLV.STA_SSID: "sta_ssid",
+    QuickTrackRequestTLV.OPENSSL_CIPHERS : "openssl_ciphers",
+    QuickTrackRequestTLV.GROUP_MGMT: "group_mgmt",
     QuickTrackRequestTLV.KEY_MGMT: "key_mgmt",
     QuickTrackRequestTLV.STA_WEP_KEY0: "sta_wep_key0",
     QuickTrackRequestTLV.WEP_TX_KEYIDX: "wep_tx_keyidx",

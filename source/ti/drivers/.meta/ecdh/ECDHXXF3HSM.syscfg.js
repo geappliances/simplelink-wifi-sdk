@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2026 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -64,6 +64,8 @@ function getLibs(mod)
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc27xxx20_its.a"));
         } else if (deviceId.match(/CC35/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc35xx_its.a"));
+        } else if (deviceId.match(/CC23.1/)) {
+            libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc23x1r10_its.a"));
         }
     }
 

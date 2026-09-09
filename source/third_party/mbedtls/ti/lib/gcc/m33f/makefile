@@ -8,7 +8,7 @@ CC = "$(GCC_ARMCOMPILER)/bin/arm-none-eabi-gcc"
 AR = "$(GCC_ARMCOMPILER)/bin/arm-none-eabi-gcc-ar"
 
 GCC_M33_CFLAGS= $(POSIX_INCS_GCC) -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
-				-Wno-builtin-requires-header -g -O3 -ffunction-sections \
+				-Wno-builtin-requires-header -g -Ofast -ffunction-sections \
         		-fdata-sections -g -Wall -std=c99 -c
 
 CFLAGS_HSM = $(INCS_HSM) $(GCC_M33_CFLAGS)

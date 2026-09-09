@@ -2380,6 +2380,244 @@
         ]
     },
     {
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/pdmsamples/README.html",
+        "resourceType": "categoryInfo",
+        "name": "pdmsamples",
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/pdmsamples/freertos/ticlang/pdmsamples_LP_EM_CC35X1ET_freertos_ticlang.projectspec",
+        "name": "pdmsamples",
+        "description": "pdmsamples",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "pdmsamples",
+            "FreeRTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/pdmsamples/freertos/gcc/pdmsamples_LP_EM_CC35X1ET_freertos_gcc.projectspec",
+        "name": "pdmsamples",
+        "description": "pdmsamples",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "pdmsamples",
+            "FreeRTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/pdmsamples/README.html",
+        "resourceType": "categoryInfo",
+        "name": "pdmsamples",
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/pdmsamples/freertos/ticlang/pdmsamples_LP_EM_CC35X1_freertos_ticlang.projectspec",
+        "name": "pdmsamples",
+        "description": "pdmsamples",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "pdmsamples",
+            "FreeRTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/pdmsamples/freertos/gcc/pdmsamples_LP_EM_CC35X1_freertos_gcc.projectspec",
+        "name": "pdmsamples",
+        "description": "pdmsamples",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "pdmsamples",
+            "FreeRTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
         "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/psaAeadEncrypt/README.html",
         "resourceType": "categoryInfo",
         "name": "psaAeadEncrypt",
@@ -3803,6 +4041,244 @@
         "subCategories": [
             "TI Drivers",
             "sha2hash",
+            "FreeRTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/sha3hash/README.html",
+        "resourceType": "categoryInfo",
+        "name": "sha3hash",
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/sha3hash/freertos/ticlang/sha3hash_LP_EM_CC35X1ET_freertos_ticlang.projectspec",
+        "name": "sha3hash",
+        "description": "sha3hash",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "sha3hash",
+            "FreeRTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1ET/drivers/sha3hash/freertos/gcc/sha3hash_LP_EM_CC35X1ET_freertos_gcc.projectspec",
+        "name": "sha3hash",
+        "description": "sha3hash",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "sha3hash",
+            "FreeRTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/sha3hash/README.html",
+        "resourceType": "categoryInfo",
+        "name": "sha3hash",
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/sha3hash/freertos/ticlang/sha3hash_LP_EM_CC35X1_freertos_ticlang.projectspec",
+        "name": "sha3hash",
+        "description": "sha3hash",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "sha3hash",
+            "FreeRTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/rtos/LP_EM_CC35X1/drivers/sha3hash/freertos/gcc/sha3hash_LP_EM_CC35X1_freertos_gcc.projectspec",
+        "name": "sha3hash",
+        "description": "sha3hash",
+        "kernel": [
+            "freertos"
+        ],
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "TI Drivers",
+            "sha3hash",
             "FreeRTOS",
             "GCC Compiler"
         ]

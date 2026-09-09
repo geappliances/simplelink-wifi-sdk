@@ -8,7 +8,7 @@ CC = "$(IAR_ARMCOMPILER)/bin/iccarm"
 AR = "$(IAR_ARMCOMPILER)/bin/iarchive"
 
 IAR_M33F_CFLAGS = "-I$(IAR_ARMCOMPILER)/inc" --silent --aeabi --cpu=Cortex-M33.fp \
-        --diag_suppress=Pa050 --endian=little -e --fpu=FPv5_sp --thumb
+        --diag_suppress=Pa050 --endian=little -e --fpu=FPv5_sp --thumb -Ohs
 
 CFLAGS_HSM = $(INCS_HSM) $(IAR_M33F_CFLAGS)
 DEFAULT_OBJ_DIR = default

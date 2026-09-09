@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -48,7 +48,11 @@ let devSpecific = {
     templates : {
         boardc:         "/ti/drivers/dma/DMAWFF3.Board.c.xdt",
         board_initc :   "/ti/drivers/dma/DMAWFF3.Board_init.c.xdt"
-    }
+    },
+    /* Board_init() priority to guarantee that the DMA is initialized before any
+     * driver that connects DMA channels (UART2, SPI, etc.)
+     */
+    initPriority : 3
 };
 
 /*

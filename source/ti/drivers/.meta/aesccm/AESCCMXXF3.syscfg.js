@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2021-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -70,6 +70,8 @@ function getLibs(mod)
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc27xxx20_its.a"));
         } else if (deviceId.match(/CC35/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc35xx_its.a"));
+        } else if (deviceId.match(/CC23.1/)) {
+            libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc23x1r10_its.a"));
         }
     }
 
@@ -101,7 +103,7 @@ function extend(base)
     base = Common.addImplementationConfig(base, "AESCCM", null,
         [{name: "AESCCMXXF3"}], null);
 
-    if (deviceId.match(/CC27/) || deviceId.match(/CC35/)) {
+    if (deviceId.match(/CC27/) || deviceId.match(/CC35/) || deviceId.match(/CC23.1/)) {
         devSpecific["templates"]["/ti/utils/build/GenLibs.cmd.xdt"] = {modName: "/ti/drivers/AESCCM", getLibs: getLibs};
     }
 

@@ -238,6 +238,232 @@
         ]
     },
     {
+        "location": "../../examples/nortos/LP_EM_CC35X1ET/demos/bl3/README.html",
+        "resourceType": "categoryInfo",
+        "name": "bl3",
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/nortos/LP_EM_CC35X1ET/demos/bl3/ticlang/bl3_LP_EM_CC35X1ET_nortos_ticlang.projectspec",
+        "name": "bl3",
+        "description": "bl3",
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos",
+            "bl3",
+            "No RTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1ET"
+        ],
+        "location": "../../examples/nortos/LP_EM_CC35X1ET/demos/bl3/gcc/bl3_LP_EM_CC35X1ET_nortos_gcc.projectspec",
+        "name": "bl3",
+        "description": "bl3",
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos",
+            "bl3",
+            "No RTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
+        "location": "../../examples/nortos/LP_EM_CC35X1/demos/bl3/README.html",
+        "resourceType": "categoryInfo",
+        "name": "bl3",
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos"
+        ],
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/nortos/LP_EM_CC35X1/demos/bl3/ticlang/bl3_LP_EM_CC35X1_nortos_ticlang.projectspec",
+        "name": "bl3",
+        "description": "bl3",
+        "compiler": [
+            "ticlang"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos",
+            "bl3",
+            "No RTOS",
+            "TI Clang Compiler"
+        ]
+    },
+    {
+        "resourceType": "project.ccs",
+        "advanced": {
+            "overrideProjectSpecDeviceId": true
+        },
+        "resourceClass": [
+            "example"
+        ],
+        "resourceSubClass": [
+            "example.general"
+        ],
+        "devices": [
+            "CC3500E",
+            "CC3501E",
+            "CC3550E",
+            "CC3551E"
+        ],
+        "coreTypes": [
+            "Cortex M.Cortex M.CC35X1E"
+        ],
+        "devtools": [
+            "LP-EM-CC35X1"
+        ],
+        "location": "../../examples/nortos/LP_EM_CC35X1/demos/bl3/gcc/bl3_LP_EM_CC35X1_nortos_gcc.projectspec",
+        "name": "bl3",
+        "description": "bl3",
+        "compiler": [
+            "gcc"
+        ],
+        "mainCategories": [
+            [
+                "Examples",
+                "Development Tools"
+            ]
+        ],
+        "subCategories": [
+            "Demos",
+            "bl3",
+            "No RTOS",
+            "GCC Compiler"
+        ]
+    },
+    {
         "location": "../../examples/rtos/LP_EM_CC35X1ET/demos/ble_controller/README.html",
         "resourceType": "categoryInfo",
         "name": "ble_controller",

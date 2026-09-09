@@ -14,14 +14,12 @@
 # OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 # SOFTWARE.
 
-# Texss Instruments 2023-2024
+# Texas Instruments
 
 """Utility module used in api commands."""
-import subprocess
 import os
 from pathlib import Path
 from .shared_enums import *
-
 import socket
 import struct
 
@@ -33,18 +31,8 @@ debug_file_path = (
 )
 from time import sleep
 from Commands.dut_logger import DutLogger, LogCategory
-from .command import Command
 from .command_interpreter import CommandInterpreter
-
 import DeviceBaseClass
-
-
-# import cc3xxx
-# CC3XXX = cc3xxx.dev
-# CC3XXX.start(os.environ["CC3XXX_PORT"], os.environ["CC3XXX_SERIAL_NUM"])
-# CC3XXX._wlan_client.enablePrintReportEvent(2)
-# print(CC3XXX.wlan_get_fw_phy_versions())
-# print(CC3XXX.wlan_get_uppermac_version())
 
 command_interpreter_obj = CommandInterpreter()
 
@@ -64,6 +52,7 @@ class CC35xx_CommandHelper:
         device.connect_serial(os.environ["CC35XX_PORT"])
         device.wlan_start()
         device.print_fw_version()
+        device.enable_menu_passthrough()
 
     @staticmethod
     def add_tlvs(command_type, command_data):
@@ -175,23 +164,11 @@ class CC35xx_CommandHelper:
         elif __class__.device._is_wlan_ap_role_up or __class__.INTERFACE_LOGICAL_NAME == "wlan1":
 
             if not __class__.device._is_wlan_ap_role_up : # If assign_static_ip happen before AP_START
-                __class__.device.wlan_ap_role_up(ssid="test", sec_type="OPEN", key="", channel='1', sta_limit="2", regulatory_domain="US")
+                __class__.device.wlan_ap_role_up(ssid="test", sec_type="OPEN", key="", channel='1', sta_limit="8", regulatory_domain="US")
             __class__.device.wlan_ap_set_static_ip(dut_static_ip, "255.255.255.0", "0.0.0.0")
 
             if not __class__.device._is_wlan_ap_role_up : # If assign_static_ip happen before AP_START
                 __class__.device.wlan_ap_role_down()
-
-        elif 0: #CC3XXX._is_wlan_p2p_role_up:
-            status = CC3XXX.wlan_p2p_connection_status
-            if not status.is_connected:
-                raise Exception("p2p not connected")
-            if not status.is_go:
-                __class__.device.wlan_sta_set_static_ip(dut_static_ip, "255.255.255.0", "0.0.0.0")
-            else:
-                __class__.device.wlan_ap_set_static_ip(dut_static_ip, "255.255.255.0", "0.0.0.0")
-        #else:
-        #    raise Exception(f"STA/AP role is not up")
-
         return True
 
     @staticmethod
@@ -243,11 +220,13 @@ class CC35xx_CommandHelper:
         elif if_name == "wlan1":
             return __class__.device.wlan_get_ip("2")
         elif if_name == "p2p0":
-            for i in range(100):
+            __class__.device.serial_read_block(timeout=7)
+            for i in range(30):
                 ip = __class__.device.wlan_get_ip("3")    
                 if ip and ip != "0.0.0.0":
                     return ip
                 sleep(1)
+            return None
         raise NotImplementedError
 
     @staticmethod
@@ -284,54 +263,41 @@ class CC35xx_CommandHelper:
         else:
             return False
 
-    # Return addr of P2P-device if there is no GO or client interface
     @staticmethod
     def get_p2p_mac_addr():
         return __class__.device.p2p_mac
-        #return __class__.device.wlan_p2p_get_mac() #wlan_p2p_dev_get_mac()
 
     @staticmethod
     def get_p2p_group_interface():
-        #raise NotImplementedError
         return "p2p0"
 
-        DutLogger.log(LogCategory.INFO, "Can't get P2P Group Interface")
-        return None
 
     @staticmethod
     def get_p2p_dev_interface():
         raise NotImplementedError
-        p2p_dev = "p2p-dev-{}".format(__class__.INTERFACE_LOGICAL_NAME)
-        return p2p_dev
 
     @staticmethod
     def start_dhcp_server(if_name, ip_addr: str):
         ip_sub, _, _ = ip_addr.rpartition(".")
         ip_start = ip_sub + ".50"
         ip_end = ip_sub + ".200"
-
         __class__.device.wlan_ap_set_dhcp_server(1, ip_start, ip_end)
-            
 
     @staticmethod
     def start_dhcp_client(if_name):
-        #__class__.device.wlan_ap_set_dhcp_server(2000,"10.0.0.4","10.0.0.6")
-        #__class__.device.wlan_ap_set_dhcp_server(2000,"10.0.0.4","10.0.0.6")
-        return
+        __class__.device.serial_read_block(timeout=15)
+        __class__.device.wlan_p2p_set_dynamic_ip(role_type="0", ip_mode='1')
+        
 
 
     @staticmethod
     def stop_dhcp_server():
-        return #Or - Not relevant in our application
-        CC3XXX.wlan_ap_set_dhcp_server(False)
+        return
 
     @staticmethod
     def stop_dhcp_client():
         return 
-        #if not CC35xx_CommandHelper.STATIC_IP:
-        #    CC35xx_CommandHelper.STATIC_IP = "10.0.0.10"
-        #__class__.device.wlan_sta_set_static_ip(CC35xx_CommandHelper.STATIC_IP, "255.255.255.0", "0.0.0.0")
-    
+
     @staticmethod
     def get_process_id(name):
         raise NotImplementedError

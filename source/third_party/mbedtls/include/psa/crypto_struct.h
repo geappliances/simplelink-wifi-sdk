@@ -113,11 +113,10 @@ struct psa_cipher_operation_s {
 #endif
 };
 
-/* TI-MBEDTLS: Casting the initial operation structs to fix compiler errors. */
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT) && !defined(MBEDTLS_PSA_CRYPTO_C)
-#define PSA_CIPHER_OPERATION_INIT (psa_cipher_operation_t) { 0 }
+#define PSA_CIPHER_OPERATION_INIT { 0 }
 #else
-#define PSA_CIPHER_OPERATION_INIT (psa_cipher_operation_t) { 0, 0, 0, 0, { 0 } }
+#define PSA_CIPHER_OPERATION_INIT { 0, 0, 0, 0, { 0 } }
 #endif
 static inline struct psa_cipher_operation_s psa_cipher_operation_init(void)
 {
@@ -146,11 +145,10 @@ struct psa_mac_operation_s {
 #endif
 };
 
-/* TI-MBEDTLS: Casting the initial operation structs to fix compiler errors. */
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT) && !defined(MBEDTLS_PSA_CRYPTO_C)
-#define PSA_MAC_OPERATION_INIT (psa_mac_operation_t) { 0 }
+#define PSA_MAC_OPERATION_INIT { 0 }
 #else
-#define PSA_MAC_OPERATION_INIT (psa_mac_operation_t) { 0, 0, 0, { 0 } }
+#define PSA_MAC_OPERATION_INIT { 0, 0, 0, { 0 } }
 #endif
 static inline struct psa_mac_operation_s psa_mac_operation_init(void)
 {
@@ -205,12 +203,13 @@ struct psa_key_derivation_s {
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT) && !defined(MBEDTLS_PSA_CRYPTO_C)
     mbedtls_psa_client_handle_t handle;
 #else
-    /** Unique ID indicating which driver got assigned to do the
-     * operation. Since driver contexts are driver-specific, swapping
-     * drivers halfway through the operation is not supported.
+    /** TI-MBEDTLS: Unique ID indicating which driver got assigned to do the
+     * operation. Since driver contexts are driver-specific, swapping drivers
+     * halfway through the operation is not supported.
      * ID values are auto-generated in psa_crypto_driver_wrappers.h
-     * ID value zero means the context is not valid or not assigned to
-     * any driver (i.e. none of the driver contexts are active). */
+     * ID value zero means the context is not valid or not assigned to any
+     * driver (i.e. none of the driver contexts are active).
+     */
     unsigned int MBEDTLS_PRIVATE(id);
     psa_algorithm_t MBEDTLS_PRIVATE(alg);
     unsigned int MBEDTLS_PRIVATE(can_output_key) : 1;
@@ -222,7 +221,9 @@ struct psa_key_derivation_s {
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT) && !defined(MBEDTLS_PSA_CRYPTO_C)
 #define PSA_KEY_DERIVATION_OPERATION_INIT { 0 }
 #else
-/* This only zeroes out the first byte in the union, the rest is unspecified. */
+/* This only zeroes out the first byte in the union, the rest is unspecified.
+ * TI-MBEDTLS: Add additional zero for the new ID field added.
+ */
 #define PSA_KEY_DERIVATION_OPERATION_INIT { 0, 0, 0, 0, { 0 } }
 #endif
 static inline struct psa_key_derivation_s psa_key_derivation_operation_init(
@@ -328,6 +329,8 @@ struct psa_key_attributes_s {
  * Remove PSA_KEY_ATTRIBUTES_MAYBE_SLOT_NUMBER from PSA_KEY_ATTRIBUTES_INIT
  * because we never define MBEDTLS_PSA_CRYPTO_SE_C, and the macro without
  * content causes compiler errors.
+ * Modified third element from PSA_KEY_LIFETIME_VOLATILE to
+ * PSA_KEY_LIFETIME_ASSET_STORE.
  */
 // #if defined(MBEDTLS_PSA_CRYPTO_SE_C)
 // #define PSA_KEY_ATTRIBUTES_MAYBE_SLOT_NUMBER 0, 0,

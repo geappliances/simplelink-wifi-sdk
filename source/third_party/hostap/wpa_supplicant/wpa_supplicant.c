@@ -7116,14 +7116,16 @@ static void wpa_supplicant_deinit_iface(struct wpa_supplicant *wpa_s,
 	struct wpa_supplicant *iface, *prev;
 
 	if (wpa_s == wpa_s->parent) {
+#ifdef CONFIG_P2P
 		/* ti patch - to not delete aGO interface
 		 when removing STA like interface*/
 		if (wpa_s->p2p_group_interface !=
 			    NOT_P2P_GROUP_INTERFACE ||
 			    (wpa_s->current_ssid &&
-			     wpa_s->current_ssid->p2p_group)) { 
+			     wpa_s->current_ssid->p2p_group)) {
 			wpas_p2p_group_remove(wpa_s, "*");
 		}
+#endif
 	}
 
 	iface = global->ifaces;
@@ -7481,7 +7483,7 @@ static const char * wpa_supplicant_msg_ifname_cb(void *ctx)
 
 
 #ifndef WPA_SUPPLICANT_CLEANUP_INTERVAL
-#define WPA_SUPPLICANT_CLEANUP_INTERVAL 10
+#define WPA_SUPPLICANT_CLEANUP_INTERVAL 30
 #endif /* WPA_SUPPLICANT_CLEANUP_INTERVAL */
 
 /* Periodic cleanup tasks */

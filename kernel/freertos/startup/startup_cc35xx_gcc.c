@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2026, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -69,26 +69,38 @@ void *__dso_handle = (void *)&__dso_handle;
  */
 extern uint32_t __bss_start__;
 extern uint32_t __bss_end__;
+extern uint32_t __psram_bss_start__;
+extern uint32_t __psram_bss_end__;
 extern uint32_t __data_load__;
 extern uint32_t __data_start__;
 extern uint32_t __data_end__;
+extern uint32_t __tcm_data_load__;
+extern uint32_t __tcm_data_start__;
+extern uint32_t __tcm_data_end__;
+extern uint32_t __psram_data_load__;
+extern uint32_t __psram_data_start__;
+extern uint32_t __psram_data_end__;
 extern uint32_t __ramfunc_load__;
 extern uint32_t __ramfunc_start__;
 extern uint32_t __ramfunc_end__;
 
-/* Marked as used due to being removed by LTO, but is used in resetISR(). */
-__attribute__((used)) void localProgramStart(void)
+/* Marked as used due to being removed by LTO, but is used in resetISR().
+ * optimize("-fno-tree-loop-distribute-patterns") is added to avoid the
+ * ISR_STACK_INIT loop to be replaced by a call to memset. If not, memset
+ * will overwrite the stack that it needs to pop to return correctly.
+ */
+__attribute__((used, optimize("-fno-tree-loop-distribute-patterns"))) void localProgramStart(void)
 {
     volatile uint32_t *cpacr = (volatile uint32_t *)0xE000ED88;
-    uint32_t *vtor           = (unsigned long *)0xE000ED08;
-    uint32_t *bs;
-    uint32_t *be;
-    uint32_t *dl;
-    uint32_t *ds;
-    uint32_t *de;
-    uint32_t *ramFuncLoad;
-    uint32_t *ramFuncStart;
-    uint32_t *ramFuncEnd;
+    volatile uint32_t *vtor  = (unsigned long *)0xE000ED08;
+    volatile uint32_t *bs;
+    volatile uint32_t *be;
+    volatile uint32_t *dl;
+    volatile uint32_t *ds;
+    volatile uint32_t *de;
+    volatile uint32_t *ramFuncLoad;
+    volatile uint32_t *ramFuncStart;
+    volatile uint32_t *ramFuncEnd;
     uint32_t count;
     uint32_t i;
     uint32_t newBasePri;
@@ -127,10 +139,47 @@ __attribute__((used)) void localProgramStart(void)
         bs++;
     }
 
+    /* Initialize .psram_bss to zero. */
+    bs = &__psram_bss_start__;
+    be = &__psram_bss_end__;
+    while (bs < be)
+    {
+        *bs = 0;
+        bs++;
+    }
+
     /* Relocate the .data section. */
     dl = &__data_load__;
     ds = &__data_start__;
     de = &__data_end__;
+    if (dl != ds)
+    {
+        while (ds < de)
+        {
+            *ds = *dl;
+            dl++;
+            ds++;
+        }
+    }
+
+    /* Relocate the .tcm_data section. */
+    dl = &__tcm_data_load__;
+    ds = &__tcm_data_start__;
+    de = &__tcm_data_end__;
+    if (dl != ds)
+    {
+        while (ds < de)
+        {
+            *ds = *dl;
+            dl++;
+            ds++;
+        }
+    }
+
+    /* Relocate the .psram_data section. */
+    dl = &__psram_data_load__;
+    ds = &__psram_data_start__;
+    de = &__psram_data_end__;
     if (dl != ds)
     {
         while (ds < de)

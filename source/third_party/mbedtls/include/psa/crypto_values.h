@@ -56,8 +56,9 @@
 /** The action was completed successfully. */
 #define PSA_SUCCESS ((psa_status_t)0)
 
-/** The operation was completed successfully and there will be no callback
- * issued for its completion. */
+/** TI-MBEDTLS: The operation was completed successfully and there will be no
+ * callback issued for its completion.
+ */
 #define PSA_OPERATION_COMPLETE          ((psa_status_t)1)
 
 /** An error occurred that does not correspond to any defined

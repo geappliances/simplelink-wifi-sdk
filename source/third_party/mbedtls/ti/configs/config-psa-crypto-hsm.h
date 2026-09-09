@@ -75,10 +75,10 @@
 #define PSA_WANT_ALG_SHA_256                    1
 #define PSA_WANT_ALG_SHA_384                    1
 #define PSA_WANT_ALG_SHA_512                    1
-// #define PSA_WANT_ALG_SHA3_224                   1
-// #define PSA_WANT_ALG_SHA3_256                   1
-// #define PSA_WANT_ALG_SHA3_384                   1
-// #define PSA_WANT_ALG_SHA3_512                   1
+#define PSA_WANT_ALG_SHA3_224                   1
+#define PSA_WANT_ALG_SHA3_256                   1
+#define PSA_WANT_ALG_SHA3_384                   1
+#define PSA_WANT_ALG_SHA3_512                   1
 // #define PSA_WANT_ALG_STREAM_CIPHER              1
 // #define PSA_WANT_ALG_TLS12_PRF                  1
 // #define PSA_WANT_ALG_TLS12_PSK_TO_MS            1
@@ -206,10 +206,10 @@
 #define MBEDTLS_PSA_ACCEL_ALG_SHA_256
 #define MBEDTLS_PSA_ACCEL_ALG_SHA_384
 #define MBEDTLS_PSA_ACCEL_ALG_SHA_512
-// #define MBEDTLS_PSA_ACCEL_ALG_SHA3_224
-// #define MBEDTLS_PSA_ACCEL_ALG_SHA3_256
-// #define MBEDTLS_PSA_ACCEL_ALG_SHA3_384
-// #define MBEDTLS_PSA_ACCEL_ALG_SHA3_512
+#define MBEDTLS_PSA_ACCEL_ALG_SHA3_224
+#define MBEDTLS_PSA_ACCEL_ALG_SHA3_256
+#define MBEDTLS_PSA_ACCEL_ALG_SHA3_384
+#define MBEDTLS_PSA_ACCEL_ALG_SHA3_512
 // #define MBEDTLS_PSA_ACCEL_ALG_PBKDF2_HMAC
 // #define MBEDTLS_PSA_ACCEL_ALG_TLS12_PRF
 // #define MBEDTLS_PSA_ACCEL_ALG_TLS12_PSK_TO_MS

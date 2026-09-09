@@ -465,6 +465,7 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/I2C",
                         "/ti/drivers/I2S",
                         "/ti/drivers/ITM",
+                        "/ti/drivers/PDM",
                         "/ti/drivers/SPI",
                         "/ti/drivers/UART2",
                         "/ti/drivers/CAN",

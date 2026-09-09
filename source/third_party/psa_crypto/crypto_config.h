@@ -1,5 +1,5 @@
 /*
- *  Copyright 2024-2025, Texas Instruments Incorporated
+ *  Copyright (c) 2024-2026 Texas Instruments Incorporated
  *  SPDX-License-Identifier: Apache-2.0
  *
  *  Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -42,13 +42,17 @@
     #define ENABLE_TI_CRYPTO_EDDSA
 
     /* Devices with HSM use RNG driver for random number operations */
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         #define ENABLE_TI_CRYPTO_RNG
     #else
         #define ENABLE_TI_CRYPTO_TRNG
     #endif
 
     #define ENABLE_TI_CRYPTO_SHA2
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+        #define ENABLE_TI_CRYPTO_SHA3
+    #endif
 
 #endif /* TFM_BUILD */
 

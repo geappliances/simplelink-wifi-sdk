@@ -68,7 +68,7 @@ void wlan_IRQInit(void *cb)
 
     // Set callback func to host IRQ
     IntRegister(INT_NAB_HOST_IRQ - IRQ_OFFSET,cb);
-    IntSetPriority(INT_NAB_HOST_IRQ - IRQ_OFFSET,INT_PRI_LEVEL1);//OSPREY_MX-30 must be below configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY
+    IntSetPriority(INT_NAB_HOST_IRQ - IRQ_OFFSET,INT_PRI_LEVEL2);//must be >= configMAX_SYSCALL_INTERRUPT_PRIORITY (0x20); INI_PRI_LEVEL2=0x20 satisfies this
     //Set HIF as Wakeup Source
     regVal = HWREG(HOSTMCU_AON_BASE + HOSTMCU_AON_O_CFGWICSNS); //HOSTMCU_AON__HOST_ELP_CFG_WICSENSE
     regVal |= 0x800; // Set  Bit 11 : nab_host_irq
@@ -245,5 +245,7 @@ int wlan_GetStateWlan()
 */
 void wlan_IRQDisableOnIRQHandler()
 {
-   wlan_IRQDisableInt();
+    /* Called from ISR context - use IntDisable directly to avoid calling
+     * vTaskSuspendAll/xTaskResumeAll from ISR via osi_EnterCriticalSection. */
+    IntDisable(INT_NAB_HOST_IRQ - IRQ_OFFSET);
 }

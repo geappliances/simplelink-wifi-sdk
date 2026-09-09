@@ -1,0 +1,132 @@
+%%{
+/*
+ * Copyright (c) 2026 Texas Instruments Incorporated
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * *  Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ *
+ * *  Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * *  Neither the name of Texas Instruments Incorporated nor the names of
+ *    its contributors may be used to endorse or promote products derived
+ *    from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
+ * OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+ * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+ * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+
+/*
+ *  ======== PDMWFF3.Board.c.xdt ========
+ */
+
+    /* passed by /ti/drivers/templates/Board.c.xdt */
+    let PDM = args[0];
+    let instances = PDM.$instances;
+    if (instances.length == 0) return;
+    let Common = system.getScript('/ti/drivers/Common.js');
+    let declarations = Common.genBoardDeclarations(instances);
+    let inst = instances[0];
+    let data0Pin = inst.data0PinInstance.$name;
+    let data0PinMuxMode = inst.pdm.Data0Pin.$solution.muxMode;
+    let data1Pin = inst.data1PinInstance.$name;
+    let data1PinMuxMode = inst.pdm.Data1Pin.$solution.muxMode;
+    let bclkPin = inst.bclkPinInstance.$name;
+    let bclkPinMuxMode = inst.pdm.BCLKPin.$solution.muxMode;
+    let dmaChannel = inst.pdm.DmaChannel.$solution.devicePinName;
+    let channelEvtMux = "DMAWFF3_PERIPH_PDM";
+    let clkSrc = inst.clkSrc;
+    let inputDataFormat = inst.inputDataFormat;
+    let outputDataFormat = inst.outputDataFormat;
+    let outputAlignment  = inst.outputAlignment;
+    let intPriority    = Common.intPriority2Hex(inst.pdmInterruptPriority);
+    let dmaIntPriority = Common.intPriority2Hex(inst.dmaInterruptPriority);
+    let channel0Edge = inst.channel0Edge;
+    let channel1Edge = inst.channel1Edge;
+    let channel0Input = inst.channel0Input;
+    let channel1Input = inst.channel1Input;
+    let channelMode       = inst.channelMode;
+    let dmaWordSize       = inst.dmaWordSize;
+    let dmaBlockSize      = inst.dmaBlockSize;
+    let fifoTriggerLevel  = inst.fifoTriggerLevel;
+    let decimation        = inst.decimation;
+    let cicOrder   = inst.cicOrder;
+    let enableAGC  = inst.enableAGC;
+    let agcScale   = inst.agcScale;
+    let emuFreeRun = inst.emuFreeRun;
+
+%%}
+/*
+ *  =============================== PDM ===============================
+ */
+
+#include <ti/drivers/PDM.h>
+#include <ti/drivers/pdm/PDMWFF3.h>
+#include <ti/drivers/dma/DMAWFF3.h>
+
+#include <ti/devices/DeviceFamily.h>
+#include DeviceFamily_constructPath(inc/hw_ints.h)
+
+/*
+ *  ======== PDMWFF3_object ========
+ */
+PDMWFF3_Object PDMWFF3_object;
+
+/*
+ *  ======== PDMWFF3_hwAttrs ========
+ */
+const PDMWFF3_HWAttrs PDMWFF3_hwAttrs = {
+    .dmaChannel       = `dmaChannel.slice(6, dmaChannel.length)`,
+    .channelEvtMux    = `channelEvtMux`,
+    .intPriority      = `intPriority`,
+    .dmaIntPriority   = `dmaIntPriority`,
+    .clkSrc           = `clkSrc`,
+    .data0Pin         = `data0Pin`,
+    .data0PinMux      = `data0PinMuxMode`,
+    .data1Pin         = `data1Pin`,
+    .data1PinMux      = `data1PinMuxMode`,
+    .bclkPin          = `bclkPin`,
+    .bclkPinMux       = `bclkPinMuxMode`,
+    .inputDataFormat  = `inputDataFormat`,
+    .outputDataFormat = `outputDataFormat`,
+    .outputAlignment  = `outputAlignment`,
+    .channel0Edge     = `channel0Edge`,
+    .channel1Edge     = `channel1Edge`,
+    .channel0Input    = `channel0Input`,
+    .channel1Input    = `channel1Input`,
+    .channelMode      = `channelMode`,
+    .dmaWordSize      = `dmaWordSize`,
+    .dmaBlockSize     = `dmaBlockSize`,
+    .fifoTriggerLevel = `fifoTriggerLevel`,
+    .decimation       = `decimation`,
+    .cicOrder         = `cicOrder`,
+    .enableAGC        = `enableAGC`,
+    .agcScale         = `agcScale`,
+    .emuFreeRun       = `emuFreeRun`,
+};
+
+/*
+ *  ======== PDM_config ========
+ */
+const PDM_Config PDM_config = {
+    .object  = &PDMWFF3_object,
+    .hwAttrs = &PDMWFF3_hwAttrs
+};
+
+`declarations`

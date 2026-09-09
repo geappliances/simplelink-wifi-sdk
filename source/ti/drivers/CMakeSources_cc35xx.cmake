@@ -29,6 +29,8 @@ set(SOURCES_CC35XX
     # nvs/NVSSPI25X.c
     power/PowerWFF3.c
     # power/PowerCC32XX_${TI_TOOLCHAIN_NAME}.asm
+    PDM.c
+    pdm/PDMWFF3.c
     PWM.c
     pwm/PWMTimerWFF3.c
     SD.c

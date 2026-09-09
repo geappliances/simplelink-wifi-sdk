@@ -1,6 +1,6 @@
 /*
  *  Copyright The Mbed TLS Contributors
- *  Copyright 2022-2025, Texas Instruments Incorporated
+ *  Copyright (c) 2022-2026 Texas Instruments Incorporated
  *  SPDX-License-Identifier: Apache-2.0
  *
  *  Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -67,7 +67,8 @@
     #include <ti/drivers/eddsa/EDDSACC26X2.h>
     #include <ti/drivers/sha2/SHA2CC26X2.h>
     #include <ti/drivers/trng/TRNGCC26XX.h>
-#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     #include <ti/drivers/aescbc/AESCBCXXF3.h>
     #include <ti/drivers/aesccm/AESCCMXXF3.h>
     #include <ti/drivers/aescmac/AESCMACXXF3.h>
@@ -135,7 +136,8 @@ static uint8_t keyAlgorithmsLength = 0;
 static uint8_t localBuf[PSA_OUTPUT_BUF_SIZE] __attribute__((aligned(4)));
 
 #ifdef ENABLE_TI_CRYPTO_RNG
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 /* Buffer used to byte-swap ECC curve order for key generation */
 static uint8_t curveOrder[PSA_BITS_TO_BYTES(PSA_ECC_MAX_CURVE_BITS)] __attribute__((aligned(4)));
     #endif
@@ -254,7 +256,8 @@ static EDDSA_OperationVerify eddsaVerifyOp;
     #define SHA2_Object    SHA2CC26X2_Object
     #define TRNG_Object    TRNGCC26XX_Object
 
-#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
     #define AESCBC_Object  AESCBCXXF3_Object
     #define AESCCM_Object  AESCCMXXF3_Object
@@ -272,71 +275,91 @@ static EDDSA_OperationVerify eddsaVerifyOp;
     #error "Device family not supported"
 #endif
 
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    /* On CC35XX the HSM can only access internal RAM. If the driver objects are
+     * placed in external RAM, and the HSM need to access data in the driver objects
+     * then the data need to first be copied to internal RAM. To prevent this,
+     * the driver objects will be placed in internal RAM.
+     * Note, user input/output data can still be placed in external RAM, and the
+     * drivers will then copy the data to/from internal RAM to handle this.
+     */
+    #define TI_PSA_OBJECT_ATTR __attribute__((section(".internalRAM.bss")))
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X2_CC26X2) ||                                               \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X1_CC26X1) ||                                                 \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X4_CC26X3_CC26X4) ||                                          \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    /* No attributes needed. */
+    #define TI_PSA_OBJECT_ATTR
+#else
+    #error "Device family not currently supported"
+#endif
+
 /* SimpleLink crypto driver config structs and their associated device-specific
  * object and HW attributes structs.
  */
 #ifdef ENABLE_TI_CRYPTO_AESCBC
 static AESCBC_Handle aescbcHandle = NULL;
 static AESCBC_Config aescbcConfig;
-static AESCBC_Object aescbcObject;
+static AESCBC_Object aescbcObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_AESCCM
 static AESCCM_Handle aesccmHandle = NULL;
 static AESCCM_Config aesccmConfig;
-static AESCCM_Object aesccmObject;
+static AESCCM_Object aesccmObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_AESCMAC
 static AESCMAC_Handle aescmacHandle   = NULL;
 static AESCMAC_Handle aescbcmacHandle = NULL;
 static AESCMAC_Config aescmacConfig;
 static AESCMAC_Config aescbcmacConfig;
-static AESCMAC_Object aescmacObject;
-static AESCMAC_Object aescbcmacObject;
+static AESCMAC_Object aescmacObject TI_PSA_OBJECT_ATTR;
+static AESCMAC_Object aescbcmacObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_AESCTR
 static AESCTR_Handle aesctrHandle = NULL;
 static AESCTR_Config aesctrConfig;
-static AESCTR_Object aesctrObject;
+static AESCTR_Object aesctrObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_AESECB
 static AESECB_Handle aesecbHandle = NULL;
 static AESECB_Config aesecbConfig;
-static AESECB_Object aesecbObject;
+static AESECB_Object aesecbObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_AESGCM
 static AESGCM_Handle aesgcmHandle = NULL;
 static AESGCM_Config aesgcmConfig;
-static AESGCM_Object aesgcmObject;
+static AESGCM_Object aesgcmObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_ECDH
 static ECDH_Handle ecdhHandle = NULL;
 static ECDH_Config ecdhConfig;
-static ECDH_Object ecdhObject;
+static ECDH_Object ecdhObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_ECDSA
 static ECDSA_Handle ecdsaHandle = NULL;
 static ECDSA_Config ecdsaConfig;
-static ECDSA_Object ecdsaObject;
+static ECDSA_Object ecdsaObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_EDDSA
 static EDDSA_Handle eddsaHandle = NULL;
 static EDDSA_Config eddsaConfig;
-static EDDSA_Object eddsaObject;
+static EDDSA_Object eddsaObject TI_PSA_OBJECT_ATTR;
 #endif
 #if defined(ENABLE_TI_CRYPTO_RNG)
 static RNG_Handle rngHandle = NULL;
 static RNG_Config rngConfig;
-static RNG_Object rngObject;
+static RNG_Object rngObject TI_PSA_OBJECT_ATTR;
 #endif
 #ifdef ENABLE_TI_CRYPTO_SHA2
 static SHA2_Handle sha2Handle = NULL;
 static SHA2_Config sha2Config;
-static SHA2_Object sha2Object;
+static SHA2_Object sha2Object TI_PSA_OBJECT_ATTR;
 #endif
 #if defined(ENABLE_TI_CRYPTO_TRNG)
 static TRNG_Handle trngHandle = NULL;
 static TRNG_Config trngConfig;
-static TRNG_Object trngObject;
+static TRNG_Object trngObject TI_PSA_OBJECT_ATTR;
 #endif
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X2_CC26X2) || \
@@ -395,7 +418,8 @@ static SHA2CC26X2_HWAttrs sha2HWAttrs = {.intPriority = (~0)};
 static TRNGCC26XX_HWAttrs trngHWAttrs = {.intPriority = (~0), .swiPriority = 0, .samplesPerCycle = 240000};
     #endif
 
-#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
     #ifdef ENABLE_TI_CRYPTO_AESCBC
 static const AESCBCXXF3_HWAttrs aescbcHWAttrs     = {.intPriority = (~0)};
@@ -496,7 +520,8 @@ extern PSACrypto_s_SecureCallback *PSACrypto_s_secureCB;
 
 #endif /* TFM_ENABLED */
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
 /* Externs for KeyMgmt functions */
 extern psa_status_t KeyMgmt_psa_copy_key(mbedtls_svc_key_id_t source_key,
@@ -545,7 +570,8 @@ extern psa_status_t KeyMgmt_psa_key_derivation_verify_key(psa_key_derivation_ope
 extern psa_status_t KeyMgmt_psa_key_derivation_abort(psa_key_derivation_operation_t *operation);
 
 extern psa_status_t tfm_its_init(void);
-#endif /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)) \
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
+        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                                                     \
         */
 
 /* Forward declarations */
@@ -1178,7 +1204,8 @@ static void psa_rng_construct(psa_return_behavior_t returnBehavior)
     }
     else
     {
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         /* RNG_construct() will return NULL if RNG_RETURN_BEHAVIOR_CALLBACK is
          * specified so set to polling to match SysConfig default.
          */
@@ -1186,7 +1213,10 @@ static void psa_rng_construct(psa_return_behavior_t returnBehavior)
     #else
         rngParams.returnBehavior = RNG_RETURN_BEHAVIOR_CALLBACK;
         #error "Callback function must be implemented"
-    #endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) */
+    #endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == \
+            * DeviceFamily_PARENT_CC35XX)                                                    \
+            * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                         \
+            */
     }
 
     memset(&rngObject, 0x0, sizeof(rngObject));
@@ -1662,7 +1692,8 @@ static psa_status_t psa_key_attributes_usage_check(psa_key_attributes_t *attribu
     return status;
 }
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
 /*
  *  ======== psa_destroy_key ========
@@ -2067,7 +2098,7 @@ psa_status_t psa_get_key_attributes(psa_key_id_t key, psa_key_attributes_t *attr
 void psa_reset_key_attributes(psa_key_attributes_t *attributes)
 {
     #if (TFM_ENABLED == 1)
-    (void)memset(attributes, 0, sizeof(*attributes));
+    *attributes = KEYSTORE_PSA_KEY_ATTRIBUTES_INIT;
     #else
     KeyStore_PSA_resetKeyAttributes(attributes);
     #endif
@@ -2260,7 +2291,8 @@ psa_status_t psa_copy_key(psa_key_id_t source_key, const psa_key_attributes_t *a
 
     #error "Key Management functions not supported for this device"
 
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC235X) \
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
+        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                                                     \
         */
 
 /******************************************************************************/
@@ -2363,7 +2395,8 @@ psa_status_t psa_hash_resume(psa_hash_operation_t *operation, const uint8_t *has
             (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X4_CC26X3_CC26X4)
     SHA2CC26X2_Object *object = (SHA2CC26X2_Object *)sha2Handle->object;
         #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
-               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     SHA2XXF3HSM_Object *object = (SHA2XXF3HSM_Object *)sha2Handle->object;
         #else
             #error "Device family not supported"
@@ -2457,7 +2490,8 @@ psa_status_t psa_hash_suspend(psa_hash_operation_t *operation,
             (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X4_CC26X3_CC26X4)
     SHA2CC26X2_Object *object   = (SHA2CC26X2_Object *)sha2Handle->object;
         #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
-               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     SHA2XXF3HSM_Object *object = (SHA2XXF3HSM_Object *)sha2Handle->object;
         #else
             #error "Device family not supported"
@@ -2476,7 +2510,9 @@ psa_status_t psa_hash_suspend(psa_hash_operation_t *operation,
          * support hash suspend/resume which limits the amount of unprocessed input
          * to (block_size - 1) bytes.
          */
-        #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+        #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
+             (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+             (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (object->bytesInBuffer == PSA_HASH_BLOCK_LENGTH(alg))
     {
         if (sha2Handle == NULL)
@@ -4156,7 +4192,8 @@ psa_status_t psa_sign_message(psa_key_id_t key,
 
         ECDSA_OperationSign_init(&ecdsaSignOp);
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         ecdsaSignOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
         if (ecdsaSignOp.curveType == (ECDSA_CurveType)0)
@@ -4341,7 +4378,8 @@ psa_status_t psa_verify_message(psa_key_id_t key,
 
         ECDSA_OperationVerify_init(&ecdsaVerifyOp);
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
         ecdsaVerifyOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
         if (ecdsaVerifyOp.curveType == (ECDSA_CurveType)0)
@@ -4522,7 +4560,8 @@ psa_status_t psa_sign_hash(psa_key_id_t key,
 
     ECDSA_OperationSign_init(&ecdsaSignOp);
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     ecdsaSignOp.curveType = map_keyTypeToECDSACurveTypeHSM(privateKeyType, keyBits);
 
     if (ecdsaSignOp.curveType == (ECDSA_CurveType)0)
@@ -4652,7 +4691,8 @@ psa_status_t psa_verify_hash(psa_key_id_t key,
 
     ECDSA_OperationVerify_init(&ecdsaVerifyOp);
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     ecdsaVerifyOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
     if (ecdsaVerifyOp.curveType == (ECDSA_CurveType)0)
@@ -5373,7 +5413,7 @@ psa_status_t psa_cipher_set_iv(psa_cipher_operation_t *operation, const uint8_t 
  *  ======== psa_aesAddBlock ========
  */
 static psa_status_t psa_aesAddBlock(psa_algorithm_t alg,
-                                    uint8_t numBlocks,
+                                    size_t numBlocks,
                                     const uint8_t *input,
                                     uint8_t *output,
                                     CryptoKey *cryptoKey,
@@ -6689,7 +6729,8 @@ psa_status_t psa_aead_generate_nonce(psa_aead_operation_t *operation,
                                      size_t *nonce_length)
 {
     psa_status_t status;
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     uint8_t buffer[16]; /* word multiple buffer as required by HSM */
 #endif
 
@@ -6720,7 +6761,8 @@ psa_status_t psa_aead_generate_nonce(psa_aead_operation_t *operation,
         return psa_aead_error(operation, PSA_ERROR_BUFFER_TOO_SMALL, NULL);
     }
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     status = psa_generate_random_internal(buffer, sizeof(buffer));
 #else
     status = psa_generate_random_internal(nonce, *nonce_length);
@@ -6731,7 +6773,8 @@ psa_status_t psa_aead_generate_nonce(psa_aead_operation_t *operation,
         return psa_aead_error(operation, status, NULL);
     }
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     (void)memcpy(nonce, buffer, *nonce_length);
 #endif
 
@@ -7353,7 +7396,8 @@ psa_status_t psa_aead_decrypt(psa_key_id_t key,
  */
 psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7378,7 +7422,8 @@ psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
  */
 psa_status_t psa_key_derivation_get_capacity(const psa_key_derivation_operation_t *operation, size_t *capacity)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7403,7 +7448,8 @@ psa_status_t psa_key_derivation_get_capacity(const psa_key_derivation_operation_
  */
 psa_status_t psa_key_derivation_set_capacity(psa_key_derivation_operation_t *operation, size_t capacity)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7430,7 +7476,8 @@ psa_status_t psa_key_derivation_output_bytes(psa_key_derivation_operation_t *ope
                                              uint8_t *output,
                                              size_t output_length)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -7444,7 +7491,8 @@ psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attribute
                                            psa_key_derivation_operation_t *operation,
                                            psa_key_id_t *key)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
     mbedtls_svc_key_id_t outputKeyID;
     psa_key_attributes_t attributesCopy;
@@ -7495,7 +7543,8 @@ psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attribute
  */
 psa_status_t psa_key_derivation_setup(psa_key_derivation_operation_t *operation, psa_algorithm_t alg)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7523,7 +7572,8 @@ psa_status_t psa_key_derivation_input_bytes(psa_key_derivation_operation_t *oper
                                             const uint8_t *data,
                                             size_t data_length)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7550,7 +7600,8 @@ psa_status_t psa_key_derivation_input_integer(psa_key_derivation_operation_t *op
                                               psa_key_derivation_step_t step,
                                               uint64_t value)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7577,7 +7628,8 @@ psa_status_t psa_key_derivation_input_key(psa_key_derivation_operation_t *operat
                                           psa_key_derivation_step_t step,
                                           psa_key_id_t key)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -7604,7 +7656,8 @@ psa_status_t psa_key_derivation_verify_bytes(psa_key_derivation_operation_t *ope
                                              const uint8_t *expected_output,
                                              size_t output_length)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -7616,7 +7669,8 @@ psa_status_t psa_key_derivation_verify_bytes(psa_key_derivation_operation_t *ope
  */
 psa_status_t psa_key_derivation_verify_key(psa_key_derivation_operation_t *operation, psa_key_id_t expected)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -7690,7 +7744,8 @@ psa_status_t psa_raw_key_agreement(psa_algorithm_t alg,
 
     ECDH_OperationComputeSharedSecret_init(&computeSharedSecretOp);
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     computeSharedSecretOp.curveType = map_keyTypeToECDHCurveTypeHSM(privateKeyType, keyBits);
 
     if (computeSharedSecretOp.curveType == 0)
@@ -7821,7 +7876,8 @@ psa_status_t psa_key_derivation_key_agreement(psa_key_derivation_operation_t *op
  */
 psa_status_t psa_generate_random(uint8_t *output, size_t output_size)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     #ifndef ENABLE_TI_CRYPTO_RNG
     return PSA_ERROR_NOT_SUPPORTED;
     #else
@@ -7855,7 +7911,8 @@ psa_status_t psa_generate_random(uint8_t *output, size_t output_size)
 
     return status;
     #endif /* ENABLE_TI_CRYPTO_TRNG */
-#endif /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)) \
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
+        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                                                     \
         */
 }
 
@@ -7883,7 +7940,8 @@ static psa_status_t psa_generate_random_internal(uint8_t *output, size_t output_
 
 #ifdef ENABLE_TI_CRYPTO_RNG
 
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 /*
  *  ======== psa_get_curve_order ========
  *  Returns a pointer to the curve order in little-endian.
@@ -7904,8 +7962,10 @@ static psa_status_t psa_get_curve_order(const uint8_t **order, psa_key_type_t ke
 
     return status;
 }
-    #endif /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == \
-              DeviceFamily_PARENT_CC35XX)) */
+    #endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == \
+            * DeviceFamily_PARENT_CC35XX)                                                    \
+            * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                         \
+            */
 
 #endif /* ENABLE_TI_CRYPTO_RNG */
 
@@ -7917,7 +7977,8 @@ static psa_status_t psa_get_curve_order(const uint8_t **order, psa_key_type_t ke
  */
 psa_status_t psa_generate_key(const psa_key_attributes_t *attributes, psa_key_id_t *key)
 {
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     #ifndef ENABLE_TI_CRYPTO_RNG
     return PSA_ERROR_NOT_SUPPORTED;
     #else
@@ -8044,9 +8105,9 @@ psa_status_t psa_generate_key(const psa_key_attributes_t *attributes, psa_key_id
 
     return status;
     #endif /* ENABLE_TI_CRYPTO_TRNG */
-#endif     /* ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == \
-            * DeviceFamily_PARENT_CC35XX))                                                    \
-            */
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
+        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                                                     \
+        */
 }
 
 /******************************************************************************/
@@ -8060,7 +8121,8 @@ psa_status_t psa_crypto_init(void)
 {
     psa_status_t status = PSA_SUCCESS;
 
-#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX))
+#if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (HSMXXF3_init() != HSMXXF3_STATUS_SUCCESS)
     {
         return PSA_ERROR_HARDWARE_FAILURE;
