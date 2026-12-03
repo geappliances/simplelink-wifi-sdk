@@ -75,6 +75,12 @@ typedef enum
 rsnCB_t gRsnDB ;
 
 // ============================================================================
+//      External Functions
+// ============================================================================
+/* WLAN event dispatcher to host */
+extern int wlanDispatcherSendEvent(uint16_t opcode, uint8_t * args, uint16_t argsLen);
+
+// ============================================================================
 //  Local functions declarations
 // ============================================================================
 
@@ -1929,6 +1935,8 @@ TI_STATUS rsn_setKey (rsn_t *pRsn, TSecurityKeys *pKey)
 void rsn_setKey(securityKeys_t *apSecurityKey, const char *ifname)
 {
     Bool32              defaultKey = FALSE;
+    ti_driver_ifData_t  *pDrv = drv_getDriverData(ifname);
+
 
     HOOK(HOOK_RSN);
 
@@ -2011,6 +2019,33 @@ void rsn_setKey(securityKeys_t *apSecurityKey, const char *ifname)
                             apSecurityKey->keyType,
                             apSecurityKey->keyIndex,
                             apSecurityKey->encLen);
+    
+    // Only send event in STA mode
+    // If AP mode: silently skip event (AP initiated rekey itself)
+    if (pDrv != NULL && ROLE_IS_TYPE_STA_BASED(pDrv->roleType))
+    {
+        // Detect and send group rekey event 
+        if (KEY_TYPE_BROADCAST == apSecurityKey->lidKeyType)
+        {
+            // This is a group key (GTK)
+            {
+                // This is a Group key init or REKEY - send event to host application
+                GTRACE(GRP_DRIVER_CC33, "RSN: Updated Group key");
+                // Send event to host application
+                wlanDispatcherSendEvent(WLAN_EVENT_GROUP_KEY_UPDATED, NULL, 0);
+            }
+        }
+        else if (KEY_TYPE_UNICAST == apSecurityKey->lidKeyType)
+        {
+            // This is a pairwise key (PTK)
+            {
+                // This is a Pairwise key init or REKEY - send event to host application
+                GTRACE(GRP_DRIVER_CC33, "RSN: Updated Pairwise key");
+                // Send event to host application
+                wlanDispatcherSendEvent(WLAN_EVENT_PAIRWISE_KEY_UPDATED, NULL, 0);
+            }
+        }
+    }
 
 //    GTRACE(GRP_DRIVER_CC33,  "EncKey = ");
 //    TRACE_INFO_HEX(pRsn->hReport, (uint8_t *)apSecurityKey->encKey, apSecurityKey->encLen);
@@ -2220,7 +2255,7 @@ static void setKey(KeyAction_e aAction, securityKeys_t *apSecurityKey, const cha
             {
                 wlanLinks_SetLinkPn(apSecurityKey->lid, setKeyCfg.keyId, setKeyCfg.AcSeqNum16, setKeyCfg.AcSeqNum32);
             }
-            else if (apSecurityKey->lidKeyType == KEY_TYPE_BROADCAST)
+            else if ((apSecurityKey->lidKeyType == KEY_TYPE_BROADCAST) && (NULL != pDrv))
             {
                 uint8 keyIndex = pDrv->broadcastNextKeyArrEntry;
                 if ((AES_BROADCAST2_ENTRY == keyIndex) && (setKeyCfg.keyId == pDrv->security_key_idx_mc1))
@@ -2246,6 +2281,11 @@ static void setKey(KeyAction_e aAction, securityKeys_t *apSecurityKey, const cha
                     pDrv->broadcastNextKeyArrEntry = AES_BROADCAST1_ENTRY;
                 }
             }
+            else if (apSecurityKey->lidKeyType == KEY_TYPE_BROADCAST)
+            {
+                // pDrv is null
+                GTRACE(GRP_DRIVER_CC33, "setKey: no driver data for %s, broadcast PN not saved", ifname);
+            }
         }
   
         wlanLinks_SetLinkDataEncryption(apSecurityKey->lid, bEncrypt);
@@ -2256,16 +2296,24 @@ static void setKey(KeyAction_e aAction, securityKeys_t *apSecurityKey, const cha
 
         // MGMT encryption for sta based role and ap role brodcast only
         // have ap based and lidkeytype is broadcast
-        if ( ROLE_IS_TYPE_STA_BASED(pDrv->roleType) || ((apSecurityKey->lidKeyType == KEY_TYPE_BROADCAST) && ROLE_IS_TYPE_AP_BASED(pDrv->roleType)) )
+        if (NULL != pDrv)
         {
-            udata_SetMgmtEncryption(apSecurityKey->lid, isPmfEnable);
+            if ( ROLE_IS_TYPE_STA_BASED(pDrv->roleType) || ((apSecurityKey->lidKeyType == KEY_TYPE_BROADCAST) && ROLE_IS_TYPE_AP_BASED(pDrv->roleType)) )
+            {
+                udata_SetMgmtEncryption(apSecurityKey->lid, isPmfEnable);
+            }
+
+            if (ROLE_IS_TYPE_AP_BASED(pDrv->roleType) && (apSecurityKey->lidKeyType == KEY_TYPE_UNICAST))
+            {
+                udata_SetEapolEncryption(apSecurityKey->lid, bEncrypt);
+            }
         }
-        
-        if (ROLE_IS_TYPE_AP_BASED(pDrv->roleType) && (apSecurityKey->lidKeyType == KEY_TYPE_UNICAST)) 
+        else
         {
-            udata_SetEapolEncryption(apSecurityKey->lid, bEncrypt);
+            GTRACE(GRP_DRIVER_CC33, "setKey: no driver data for %s, MGMT/EAPOL encryption not set", ifname);
         }
-        
+
+
         udata_SetEncryptionType(apSecurityKey->lid, keyType);
     }
 
@@ -2292,8 +2340,8 @@ void rsn_removeKey(securityKeys_t *apSecurityKey, const char *ifname)
 
     GTRACE(GRP_DRIVER_CC33_DEBUG, "RSN: remove key link ID %d, keyType %d, keyIndex %d", apSecurityKey->lid, keyType, keyIndex);
 
-    // If link ID is invalid, there's nothing to do here
-    if (INVALID_LINK == apSecurityKey->lid)
+    // If link ID is invalid or out of range, there's nothing to do here
+    if ((INVALID_LINK == apSecurityKey->lid) || (apSecurityKey->lid >= WLANLINKS_MAX_LINKS))
         return;
 
     if ( (WPA_ALG_TKIP == keyType) || (WPA_ALG_CCMP == keyType) )

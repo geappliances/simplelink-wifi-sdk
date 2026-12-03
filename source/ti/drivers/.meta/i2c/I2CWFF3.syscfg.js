@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Texas Instruments Incorporated - https://www.ti.com
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -48,6 +48,18 @@ let swiPriority = Common.newSwiPri();
 swiPriority.displayName = "Software Interrupt Priority";
 swiPriority.name = "softwareInterruptPriority";
 
+let minDmaTransferSize = {
+    name:        "minDmaTransferSize",
+    displayName: "Min DMA Transfer Size",
+    description: "Minimum transfer size (in bytes) for which DMA is used.",
+    longDescription:
+        "Transfers smaller than this threshold use the CPU FIFO path"
+        + " instead of DMA. The threshold is evaluated independently for"
+        + " the TX and RX phases of a transaction. Set to 0 to always use DMA.",
+    isInteger: true,
+    default:   8
+};
+
 /*
  *  ======== devSpecific ========
  *  Device-specific extensions to be added to base I2C configuration
@@ -55,13 +67,19 @@ swiPriority.name = "softwareInterruptPriority";
 let devSpecific = {
     config: [
         intPriority,
-        swiPriority
+        swiPriority,
+        minDmaTransferSize
     ],
 
     templates: {
         boardc : "/ti/drivers/i2c/I2CWFF3.Board.c.xdt",
         boardh : "/ti/drivers/i2c/I2C.Board.h.xdt"
     },
+
+    /* Board_init() priority to guarantee that I2C is initialized after the
+     * DMA module (initPriority: 3).
+     */
+    initPriority : 4,
 
     /* PIN instances */
     moduleInstances: moduleInstances,
@@ -71,6 +89,26 @@ let devSpecific = {
     /* override generic supported bit rates with device-specific ones */
     _supportedBitRates: [100, 400, 1000]
 };
+
+/*
+ *  ======== validate ========
+ *  Validate this inst's configuration
+ *
+ *  @param inst       - I2C instance to be validated
+ *  @param validation - object to hold detected validation issues
+ *  @param $super     - needed to call the generic module's functions
+ */
+function validate(inst, validation, $super)
+{
+    if ($super.validate) {
+        $super.validate(inst, validation);
+    }
+
+    if (inst.minDmaTransferSize < 0) {
+        Common.logError(validation, inst, 'minDmaTransferSize',
+            'Minimum DMA transfer size must be greater than or equal to zero.');
+    }
+}
 
 /*
  *  ======== _getPinResources ========
@@ -149,6 +187,21 @@ function pinmuxRequirements(inst, $super)
     let result = $super.pinmuxRequirements ? $super.pinmuxRequirements(inst) : [];
     result[0].resources[0].interfaceNames[0] = "DATA";
     result[0].resources[1].interfaceNames[0] = "CLK";
+
+    result[0].resources.push({
+        name: "dmaRxChannel",
+        displayName: "DMA RX Channel",
+        description: "DMA channel used to receive I2C data",
+        interfaceNames: ["DMA_RX"]
+    });
+
+    result[0].resources.push({
+        name: "dmaTxChannel",
+        displayName: "DMA TX Channel",
+        description: "DMA channel used to transmit I2C data",
+        interfaceNames: ["DMA_TX"]
+    });
+
     return (result);
 }
 
@@ -164,6 +217,11 @@ function extend(base)
     /* override base pinmuxRequirements */
     devSpecific.pinmuxRequirements = function (inst) {
         return pinmuxRequirements(inst, base);
+    };
+
+    /* override base validate */
+    devSpecific.validate = function (inst, validation) {
+        return validate(inst, validation, base);
     };
 
     /* display which driver implementation can be used */

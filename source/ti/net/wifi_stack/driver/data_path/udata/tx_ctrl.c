@@ -65,6 +65,7 @@
 #include "common.h"
 #include "udata.h"
 
+
 #define AES_AFTER_HEADER_PAD_SIZE         8
 
 int32_t txHwQueue_VerifyDescriptorValid(uint32_t desc_id);
@@ -112,6 +113,13 @@ typedef struct
 
 static uint32_t txCtrl_BuildDataPktHdr(TTxCtrlBlk *pPktCtrlBlk, AckPolicy_e ackPolicy, Bool_e bEncrypt,uint8_t *hdrPadding);
 static void   txCtrl_TxCompleteCb(TTxResultInfo *pTxResultInfo, uint32_t counter);
+#ifdef TI_ZERO_COPY_TX
+static TxZeroCopyFreeHook_t gZeroCopyFreeHook = NULL;
+void txCtrl_RegisterZeroCopyFreeHook(TxZeroCopyFreeHook_t hook)
+{
+    gZeroCopyFreeHook = hook;
+}
+#endif /* TI_ZERO_COPY_TX */
 static void   txCtrl_BuildDataPkt (TTxCtrlBlk *pPktCtrlBlk, uint32_t uAc);
 static void   txCtrl_BuildMgmtPkt (TTxCtrlBlk *pPktCtrlBlk, uint32_t uAc);
 static void   txCtrl_UpdateUpDowngradeMapping (void);
@@ -159,7 +167,6 @@ int32_t txCtrl_tx_allocate(uint8_t ismgmt,TTxCtrlBlk *pPktCtrlBlk, uint16_t uLif
     }
 
     ret = txHwQueue_allocate_mem_blocks(ismgmt,pPktCtrlBlk);
-
     trnspt_unlockTxQueue();
 
     if(ret != TXN_STATUS_OK)
@@ -283,7 +290,7 @@ void txCtrl_Init(TUdata *pUdata)
     pTxCtrl->uPktsPendCompleteCounter = 0;
     pTxCtrl->uUpDowngradedLink = WLANLINKS_INVALID_HLID;
 
-    /* Initialize descriptor ID free-stack: push IDs 1..MAX-1 (ID 0 reserved for invalid) */
+    /* Initialize descriptor ID stack: push IDs 1..MAX-1 (ID 0 reserved for invalid). */
     pTxCtrl->uDescIdFreeStackTop = 0;
     for (i = 1; i < MAX_TX_DESC_ID; i++)
     {
@@ -577,7 +584,7 @@ EStatusXmit txCtrl_XmitData(TTxCtrlBlk *pPktCtrlBlk, uint8_t *pBackpressureMap)
         txHwQueue_free_allocated_mem_blocks(pPktCtrlBlk);
         /* Free the packet resources (packet and CtrlBlk)  */
         txCtrl_FreePacket(pPktCtrlBlk, NOK);//will also free the descriptor
-        
+
         //CL_TRACE_END_L3("tiwlan_drv.ko", "INHERIT", "TX", "");
         TX_DATA_SEND_PRINT_ERROR("\n\rError !! txCtrl_XmitData(): frame send eStatus = %d\r\n", eStatus);
 
@@ -842,7 +849,21 @@ void txCtrl_FreePacket(TTxCtrlBlk *pPktCtrlBlk, uint32_t eStatus)
     }
 
    //Report(REPORT_SEVERITY_INFORMATION, "txCtrl_FreePacket(): RawBufFlag = 0x%x, pBuf = 0x%x, Len = %d, DescID = %d\r\n", (pPktCtrlBlk->tTxPktParams.uFlags & TX_CTRL_FLAG_PKT_IN_RAW_BUF), pPktCtrlBlk->tTxPktParams.pInputPkt, pPktCtrlBlk->tTxPktParams.uInputPktLen, uDescId);
-    os_free(pPktCtrlBlk->tTxPktParams.pInputPkt);
+#ifdef TI_ZERO_COPY_TX
+    if (pPktCtrlBlk->tTxPktParams.uFlags & TX_CTRL_FLAG_LWIP_PBUF)
+    {
+        /* pInputPkt is a pointer into an lwIP pbuf payload — do not os_free it */
+        if (gZeroCopyFreeHook != NULL)
+        {
+            gZeroCopyFreeHook(pPktCtrlBlk->tTxPktParams.pLwipPbuf);
+        }
+        pPktCtrlBlk->tTxPktParams.pLwipPbuf = NULL;
+    }
+    else
+#endif /* TI_ZERO_COPY_TX */
+    {
+        os_free(pPktCtrlBlk->tTxPktParams.pInputPkt);
+    }
     pPktCtrlBlk->tTxPktParams.pInputPkt = NULL;
 
     /* If the packet has an input descriptor (for Mgmt pkts), free its memory */
@@ -930,7 +951,8 @@ static void txCtrl_TxCompleteCb(TTxResultInfo *pTxResultInfo, uint32_t counter)
         pPktCtrlBlk = pTxCtrl->aTxDescIds[pTxResultInfo[i].uDescId];
         if(pPktCtrlBlk == NULL)
         {
-            TX_PRINT_ERROR("\n\rERROR txCtrl_TxCompleteCb:ERROR!pPktCtrlBlk is empty, pTxResultInfo[%d].uDescId:%d", i, pTxResultInfo[i].uDescId)  ;
+            TX_PRINT_ERROR("\n\rERROR txCtrl_TxCompleteCb:pPktCtrlBlk is empty i:%d uDescId:%d",
+                           i, pTxResultInfo[i].uDescId);
             continue;
         }
 
@@ -1825,6 +1847,12 @@ uint32_t txCtrl_UpdateTSMParameters(uint32_t uHlid, TTsmParams *pTSMParams)
     }
     else
     {
+        if ((pTSMParams->tTriggerReporting.triggerCondition & TSM_REQUEST_TRIGGER_CONDITION_DELAY) &&
+            (pTSMParams->uDelayedMsduRange + 1 >= TSM_REPORT_NUM_OF_BINS_MAX))
+        {
+            return NOK;
+        }
+
         pReportData->measurementCount = pTSMParams->tTriggerReporting.measuCount;
         pReportData->triggerCondition = pTSMParams->tTriggerReporting.triggerCondition;
         pReportData->uMaxConsecutiveDelayedPktsThr = pTSMParams->uDelayedMsduCount;

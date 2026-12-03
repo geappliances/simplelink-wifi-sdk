@@ -510,6 +510,58 @@ typedef uint8_t Role_e;
 
 #define ROLE_IS_TYPE_AP_BASED_OR_DEVICE(roleType) ((ROLE_P2P_GO == (roleType))||(ROLE_AP == (roleType)) || (ROLE_DEVICE == (roleType)))
 
+/* ----------------------------------------------------------------------------
+ Role_getTypeFromWlanRole
+      Translate a host API role (WlanRole_e) to the firmware role (RoleType_e).
+      Roles 0-5 (STA, IBSS, AP, DEVICE, P2P_CL, P2P_GO) and NONE have the same
+      value in both enums. A RoleType_e only role that is passed through the
+      host API (for example ROLE_TRANSCEIVER) is returned unchanged.
+ Parameters: wlanRole - role as received from the host API
+ Returns: the matching RoleType_e
+---------------------------------------------------------------------------- */
+static inline RoleType_e Role_getTypeFromWlanRole(WlanRole_e wlanRole)
+{
+    RoleType_e roleType;
+
+    switch (wlanRole)
+    {
+        case WLAN_ROLE_STA:
+            roleType = ROLE_STA;
+            break;
+
+        case WLAN_ROLE_IBSS:
+            roleType = ROLE_IBSS;
+            break;
+
+        case WLAN_ROLE_AP:
+            roleType = ROLE_AP;
+            break;
+
+        case WLAN_ROLE_DEVICE:
+            roleType = ROLE_DEVICE;
+            break;
+
+        case WLAN_ROLE_P2P_CL:
+            roleType = ROLE_P2P_CL;
+            break;
+
+        case WLAN_ROLE_P2P_GO:
+            roleType = ROLE_P2P_GO;
+            break;
+
+        case WLAN_ROLE_NONE:
+            roleType = ROLE_TYPE_NONE;
+            break;
+
+        default:
+            /* Firmware only role passed through the host API */
+            roleType = (RoleType_e)wlanRole;
+            break;
+    }
+
+    return (roleType);
+}
+
 
 /******************************************************************************
 SCAN API
@@ -783,7 +835,11 @@ typedef StationPSMode_enum StationPowerSaveMode_e;
 
     RxIfDescriptor_t
 
-    the structure of the Rx Descriptor recieved by HOST.
+    OBSOLETE: This struct is not compiled for any target (CC33xx or CC35xx).
+    CC33xx is unconditionally defined in build_configs.h, making this #else
+    branch unreachable for all builds.
+    The active RxIfDescriptor_t for both CC33xx and CC35xx is defined in
+    inc_common_fw/cc3xxx_public_data_path.h (included via public_share.h).
 
 ******************************************************************************/
 typedef enum
@@ -801,9 +857,9 @@ typedef enum
 } PacketClassTag_enum;
 
 typedef struct
-{    
+{
     uint16_t              length;             /* Length of payload (including headers)*/
-                                            
+
     uint8_t               status;             /* status is now a bit-field structure:         */
                                             /* Bits[7:6] = checsum status indication.       */
                                             /* Bits[5:3] = Process_ID_Tag                   */
@@ -814,17 +870,17 @@ typedef struct
                                             /*             3  ==> STA_NOT_FOUND             */
                                             /*             4  ==> KEY_NOT_FOUND             */
                                             /*                                              */
-                                            
+
     uint8_t               flags;              /* See RX_DESC_xxx above */
-                                            
+
     uint8_t/*TxRateIndex_t*/  rate;               /* Recevied Rate:at ETxRateClassId format */
-                                            
+
     uint8_t               channel;            /* The received channel*/
-                                            
-    int8_t                rx_level;           /* The computed RSSI value in db of current frame */  
-                                            
+
+    int8_t                rx_level;           /* The computed RSSI value in db of current frame */
+
     uint8_t               rx_snr;             /* The computed SNR value in db of current frame */
-                                            
+
     uint32_t              timestamp;          /* Timestamp in microseconds,     */
 
     uint8_t/*PacketClassTag_enum*/   packet_class_tag;   /* Packet classification tagging info */

@@ -49,6 +49,48 @@ swiPriority.name = "softwareInterruptPriority";
 swiPriority.displayName = "Software Interrupt Priority";
 swiPriority.description = "SPI Software Interrupt Priority";
 
+/* Updated by onModuleChanged when Mem_cfg loads or changes. */
+let psramPresent = false;
+let flashPresent = false;
+
+/*
+ *  ======== onChangeExternalMemory ========
+ *  Show/hide PSRAM and flash fields based on memory type availability and
+ *  user selections. psramPresent and flashPresent are module-level globals
+ *  updated by onModuleChanged  - no direct Mem_cfg lookup needed here.
+ */
+function onChangeExternalMemory(inst, ui)
+{
+    ui.usePsramWithSPI.hidden = !psramPresent;
+    ui.useFlashWithSPI.hidden = !flashPresent;
+
+    /* Bounce buffers are needed when PSRAM or flash TX is enabled.
+     * RX bounce buffer is only used for PSRAM output.
+     */
+    let needTXBuffer = (psramPresent && inst.usePsramWithSPI) || (flashPresent && inst.useFlashWithSPI);
+    let needRXBuffer = psramPresent && inst.usePsramWithSPI;
+    ui.TXBounceSize.hidden = !needTXBuffer;
+    ui.RXBounceSize.hidden = !needRXBuffer;
+}
+
+/*
+ *  ======== onModuleChanged ========
+ *  Refresh UI visibility when Mem_cfg changes. Updates psramPresent and
+ *  flashPresent globals, then delegates all hide/show logic to
+ *  onChangeExternalMemory so field visibility is controlled in one place.
+ */
+function onModuleChanged(inst, depInst, moduleName)
+{
+    if (moduleName === "/ti/memoryconfig/MemoryConfigurator/Mem_cfg") {
+        psramPresent = (depInst !== undefined && depInst.$static !== undefined &&
+                        depInst.$static.psram_type !== "NO_PSRAM");
+        flashPresent = (depInst !== undefined && depInst.$static !== undefined &&
+                        depInst.$static.flash_type !== "NO_FLASH");
+
+        onChangeExternalMemory(inst, inst.$uiState);
+    }
+}
+
 /*
  *  ======== devSpecific ========
  *  Device-specific extensions to be added to base SPI configuration
@@ -57,8 +99,83 @@ let devSpecific = {
 
     config: [
         intPriority,
-        swiPriority
+        swiPriority,
+        {
+            displayName : "External Memory Bounce Buffers",
+            description : "Internal-RAM buffers used to relay data between PSRAM " +
+                          "and the SPI, which cannot access PSRAM directly.",
+            collapsed   : false,
+            config: [
+                {
+                    name        : "usePsramWithSPI",
+                    displayName : "Use PSRAM With SPI Driver",
+                    description : "Allocates TX and RX bounce buffers to be used by SPI " +
+                                  "transactions where data buffers reside in PSRAM.",
+                    longDescription :
+                        "Enable when buffers residing in PSRAM may be passed " +
+                        "to the SPI instance. Only blocking mode, controller " +
+                        "role transfers are supported for PSRAM buffers. " +
+                        "Callback mode with PSRAM buffers is explicitly rejected.",
+                    default  : true,
+                    hidden   : true,
+                    onChange : onChangeExternalMemory
+                },
+                {
+                    name        : "useFlashWithSPI",
+                    displayName : "Use External Flash With SPI Driver",
+                    description : "Allocates a TX bounce buffer to be used by SPI transmit " +
+                                  "operations where the source data resides in " +
+                                  "external flash.",
+                    longDescription :
+                        "Enable when a txBuf residing in external flash may be " +
+                        "passed to the SPI instance. Only TX (read from flash) " +
+                        "is supported  - rxBuf in flash is not supported and " +
+                        "SPI_transfer() will return false. Only blocking mode, " +
+                        "controller role transfers are supported.",
+                    default  : false,
+                    hidden   : true,
+                    onChange : onChangeExternalMemory
+                },
+                {
+                    name        : "TXBounceSize",
+                    displayName : "TX Bounce Buffer Size (Bytes)",
+                    description : "Size of the buffer used to stage transmit data " +
+                                  "from external memory (PSRAM or flash) into " +
+                                  "internal RAM.",
+                    longDescription :
+                        "This length determines the longest transaction that can " +
+                        "be transmitted from a buffer in PSRAM or external flash. " +
+                        "Longer transfers (in bytes) will fail.",
+                    default : 1024,
+                    hidden  : true
+                },
+                {
+                    name        : "RXBounceSize",
+                    displayName : "RX Bounce Buffer Size (Bytes)",
+                    description : "Size of the buffer the SPI driver receives data " +
+                                  "into before the driver copies it to PSRAM.",
+                    longDescription :
+                        "This length determines the longest transaction that can " +
+                        "be received into a buffer in PSRAM. Longer PSRAM " +
+                        "transfers (in bytes) will fail. Not used for flash " +
+                        "(flash is read-only; rxBuf in flash is not supported).",
+                    default : 1024,
+                    hidden  : true
+                }
+            ]
+        }
     ],
+
+    moduleStatic: {
+        modules: Common.autoForceModules(["/ti/memoryconfig/MemoryConfigurator/Mem_cfg"])
+    },
+
+    dependencies: {
+        modules: {
+            "/ti/memoryconfig/MemoryConfigurator/Mem_cfg": ["psram_type"]
+        },
+        onModuleChanged: onModuleChanged
+    },
 
     /* override generic requirements with  device-specific reqs (if any) */
     pinmuxRequirements: pinmuxRequirements,

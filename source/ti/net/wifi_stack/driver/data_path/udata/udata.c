@@ -647,6 +647,46 @@ TTxCtrlBlk *udata_AllocTxDataPacket(uint32_t uPayloadLen,uint32_t uHeaderLen,TEt
 }
 
 
+#ifdef TI_ZERO_COPY_TX
+/* \brief   Zero-copy TX allocator: like udata_AllocTxDataPacket but uses caller-supplied payload ptr.
+ *          pInputPkt is set to pPayloadPtr; caller must set TX_CTRL_FLAG_LWIP_PBUF and pLwipPbuf.
+ */
+TTxCtrlBlk *udata_AllocTxDataPacketZeroCopy(uint32_t uPayloadLen, uint32_t uHeaderLen,
+                                              TEthernetHeader *pEthHead, uint8_t *pPayloadPtr)
+{
+    TTxCtrlBlk  *pPktCtrlBlk;
+    uint32_t     payloadLenAligned;
+
+    HOOK(HOOK_UDATA);
+
+    if(uHeaderLen > MAX_HEADER_SIZE)
+    {
+        return NULL;
+    }
+
+    payloadLenAligned = M_ALIGN_TO_4_BYTES(uPayloadLen);
+
+    pPktCtrlBlk = TWD_txCtrlBlk_Alloc(0);
+    if(pPktCtrlBlk == NULL)
+    {
+        TX_FRAME_FLOW_CNTRL_PRINT_MUST("\n\rWarning !udata_AllocTxDataPacketZeroCopy: TWD_txCtrlBlk_Alloc failed\r\n");
+        Report("\r\n[ZC-TX] TWD_txCtrlBlk_Alloc failed (pool exhausted)\r\n"); //rivit
+        return NULL;
+    }
+
+    /* No payload buffer allocation — point directly at caller's buffer */
+    BUILD_TX_TWO_BUF_PKT_BDL(pPktCtrlBlk,
+                              pEthHead,
+                              sizeof(pPktCtrlBlk->aPktNabHdr), sizeof(TxIfDescriptor_t), uHeaderLen,
+                              pPayloadPtr, payloadLenAligned, uPayloadLen);
+
+    pPktCtrlBlk->tTxPktParams.pInputPkt    = (void *)pPayloadPtr;
+    pPktCtrlBlk->tTxPktParams.uInputPktLen = uPayloadLen;
+
+    return pPktCtrlBlk;
+}
+#endif /* TI_ZERO_COPY_TX */
+
 /* \brief   allocate a Tx management packet descriptor plus related buffers
  */
 TMgmtPktDesc *udata_AllocTxMgmtPacket(uint32_t uHeaderLen,uint32_t uPayloadLen,TEthernetHeader *pEthHead)
@@ -981,6 +1021,13 @@ uint32_t udataNet_InsertDataPacket(TTxCtrlBlk *pPktCtrlBlk, uint32_t uNetIfId, u
     }
 
     pPktCtrlBlk->tTxDescriptor.hlid = uHlid;
+
+    /* validate interface mode and link id before using as array indices */
+    if (eIfMode >= TIWDRV_IF_MODE_MAX || uHlid >= WLANLINKS_MAX_LINKS)
+    {
+        txCtrl_FreePacket(pPktCtrlBlk, NOK);
+        return NOK;
+    }
 
     /* convert if mode to fw role */
     pPktCtrlBlk->tTxPktParams.uRoleType = UdataNetIfToRole[eIfMode];

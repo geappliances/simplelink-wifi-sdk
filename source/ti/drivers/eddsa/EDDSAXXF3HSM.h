@@ -46,7 +46,7 @@
  *  - #EDDSA_sign()
  *  Returns #EDDSA_STATUS_FEATURE_NOT_SUPPORTED in these cases.
  *  Use #EDDSA_RETURN_BEHAVIOR_BLOCKING or #EDDSA_RETURN_BEHAVIOR_POLLING
- *  instead. See #HSMXXF3_BounceBuffers.
+ *  instead. See @ref HSMXXF3_BounceBuffers.
  *
  *  # Supported Curve Types #
  *

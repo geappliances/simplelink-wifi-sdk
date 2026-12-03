@@ -457,7 +457,7 @@ void host_getCounters(WlanRole_e roleType, dbg_cntr_trnspt_t *counters)
 
     counters->counters_timeLastUpdate_Ms = osi_GetTimeMS();
 
-    link = drv_getDriverLink(uNetIfId, NULL);\
+    link = drv_getDriverLink(uNetIfId, NULL);
 
     udata_GetGlobalRxStats(counters);
     rxData_GetLinkCounters(link,counters);

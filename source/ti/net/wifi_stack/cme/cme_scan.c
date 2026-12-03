@@ -85,15 +85,15 @@ cmeSiteSurveyState_t gSetSiteSurvey; //MEM_REGION_GLX, site survey does not go t
 
 // Timer which waits for survey scan complete
 OsiTimer_t gTimerSiteSurveyComplete = {0};
-#define CME_SURVEY_SCAN_TIMEOUT    (20000) //Mili, 20 sec
+#define CME_SURVEY_SCAN_TIMEOUT    (60000) //Mili, 60 sec
 
 // Timer which waits for one shot scan complete
 OsiTimer_t gTimerOneShotScanComplete = {0};
-#define CME_ONE_SHOT_SCAN_TIMEOUT    (30000) //Mili, 30 sec
+#define CME_ONE_SHOT_SCAN_TIMEOUT    (60000) //Mili, 60 sec
 
 // Timer which waits for periodic scan complete
 OsiTimer_t gTimerPeriodicScanComplete = {0};
-#define CME_PERIODIC_SCAN_TIMEOUT    (40000) //Mili, 40 sec
+#define CME_PERIODIC_SCAN_TIMEOUT    (80000) //Mili, 80 sec
 
 
 //P2P Info related flags
@@ -317,7 +317,10 @@ void cmeScanEarlyTermThresholdSet(cmeScanSharedInfo_t *apSharedInfo, int shouldU
         {
            //PROFILE CONNECTION case
            //only if we see one of the results in the best score available, then there is no use on continuing the scan
-            apSharedInfo->mScoreEarlyTermThreshold = scan_result_calc_highest_score_for_profile_priority(profile_priority,secured_profile);
+            if (profile_priority >= 0 && profile_priority < CME_SCAN_MAX_PROFILES)
+            {
+                apSharedInfo->mScoreEarlyTermThreshold = scan_result_calc_highest_score_for_profile_priority(profile_priority,secured_profile);
+            }
         }
         else
         {
@@ -521,11 +524,11 @@ static void cmeScanDoneSendScanDigest(uint32_t aRoleId, CmeScanDoneInfo_t *apSca
             //even if nothing found send the scan results,so the app will receive scan complete event
             if (FALSE == apScanInfo->pSharedInfo->extendedScanResults)
             {
-                wlanDispatcherSendEvent(WLAN_EVENT_SCAN_RESULT, (void*)NULL, 0);
+                wlanDispatcherSendEvent(WLAN_EVENT_SCAN_RESULT, (uint8_t*)NULL, 0);
             }
             else
             {
-                wlanDispatcherSendEvent(WLAN_EVENT_EXTENDED_SCAN_RESULT, (void*)NULL, 0);
+                wlanDispatcherSendEvent(WLAN_EVENT_EXTENDED_SCAN_RESULT, (uint8_t*)NULL, 0);
 
             }
             goto free;
@@ -546,8 +549,8 @@ static void cmeScanDoneSendScanDigest(uint32_t aRoleId, CmeScanDoneInfo_t *apSca
             if(NULL == pBuff2Send)
             {
                 ASSERT_GENERAL(0);
+                return;
             }
-
 
             //send internal async event if responseInternalEvent is set
             GTRACE(GRP_CME, "Site survey send internal async event");
@@ -562,11 +565,10 @@ static void cmeScanDoneSendScanDigest(uint32_t aRoleId, CmeScanDoneInfo_t *apSca
                     apScanInfo->pSharedInfo->mNumDigestResultsFound, 0,
                     &numNetworks, &bytes2send);
 
-
-
             if(NULL == pBuff2SendExtended)
             {
                 ASSERT_GENERAL(0);
+                return;
             }
 
             //send internal async event if responseInternalEvent is set
@@ -629,7 +631,10 @@ int cmeScanComplete(uint32_t aRoleId, CmeScanDoneInfo_t *apScanInfo)
             // clear scan indication on supplicant DB.
             // wpa_supplicant code clears this indication only upon receiving EVENT_SCHED_SCAN_STOPPED,
             // which does not seem to be raised in current implementation.
-            wpa_s->sched_scanning = 0;
+            if (NULL != wpa_s)
+            {
+                wpa_s->sched_scanning = 0;
+            }
             CME_periodic_scan_timer_stop();
             set_finish_wlan_periodic_scan();
         }

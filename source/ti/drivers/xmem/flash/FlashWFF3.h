@@ -61,7 +61,7 @@ extern "C" {
 #define PSRAM_XIP_OFFSET             (0x100)    /*!< Offset for PSRAM XIP Configuration */
 #define DEVICE_SWITCH_ERROR          (-1)
 /*
- * Configuration values that should be passed to #XIPStartUDMATransaction()
+ * Configuration values that should be passed to @c XIPStartUDMATransaction()
  * as the directionMode parameter.
  */
 /*!< UDMA Data movement boundary for write command (page program) Internal memory to External memory */
@@ -147,7 +147,7 @@ typedef enum
 /*!
  * @brief Read from external memory.
  *
- * This function call to #XIPStartUDMATransaction() in order to execute
+ * This function call to @c XIPStartUDMATransaction() in order to execute
  * copy transaction from external memory to internal memory.
  *
  * @param[in] readFromAddr is a pointer to the external memory source data.
@@ -164,7 +164,7 @@ FlashUdmaJobStatus FlashRead(uint32_t *readFromAddr, uint32_t *writeToAddr, uint
  * This function call to #FlashExecuteReadSTIGCommand() in order to
  * Execute read Flash based on STIG command.
  *
- * @param[in] readFromAddr is a pointer to the external memory source data.
+ * @param[in] readStartAddr is a pointer to the external memory source data.
  * @param[in] writeToAddr is a pointer to the internal memory destination data.
  * @param[in] DeviceNum  Device identifier (XMEM_MEM_FLASH or XMEM_MEM_PSRAM).
  *
@@ -193,7 +193,7 @@ FlashStigStatus FlashExecuteReadSTIGCommand(uint32_t srcReadAddr, uint32_t *writ
 /*!
  * @brief Write to external memory.
  *
- * This function call to #XIPStartUDMATransaction() in order to execute
+ * This function call to @c XIPStartUDMATransaction() in order to execute
  * copy transaction from internal memory to external memory.
  *
  * @param[in] readFromAddr is a pointer to the internal memory source data.
@@ -262,7 +262,7 @@ uint32_t FlashExecutePolling(void);
 /*!
  * @brief Execute erase Flash based on STIG command.
  *
- * @param[in] EraseAddr_en set in case the STIG command needs to use #srcEraseAddr.
+ * @param[in] EraseAddr_en set in case the STIG command needs to use @c srcEraseAddr.
  *
  * @param[in] srcEraseAddr from where to start the flash erase.
  *

@@ -1262,14 +1262,18 @@ static int32_t mlmeParser_readCountry(uint8_t *pData, uint32_t dataLen, uint32_t
 
     *pReadLen = countryIE->hdr.eleLen + 2;
 
-    if ((dataLen < 8) || (dataLen < (uint32_t)(countryIE->hdr.eleLen + 2)))
+    /* Reject truncated frames (dataLen < 8 was intentionally removed: APs that broadcast
+     * only the 3-byte country string with no channel triplets are valid and must be accepted) */
+    if (dataLen < (uint32_t)(countryIE->hdr.eleLen + 2))
     {
+        countryIE->hdr.eleLen = 0;
         return-1;
     }
 
     if ((countryIE->hdr.eleLen > DOT11_COUNTRY_ELE_LEN_MAX) || (countryIE->hdr.eleLen < DOT11_COUNTRY_STRING_LEN))
     {
         GTRACE(GRP_GENERAL_ERROR, "ERROR: MLME_PARSER: country IE error: eleLen=%d, maxLen=%d, minLen=%d", countryIE->hdr.eleLen, DOT11_COUNTRY_ELE_LEN_MAX, DOT11_COUNTRY_STRING_LEN);
+        countryIE->hdr.eleLen = 0;
         return-1;
     }
 
@@ -1278,6 +1282,7 @@ static int32_t mlmeParser_readCountry(uint8_t *pData, uint32_t dataLen, uint32_t
     if((uPadLen != 0) && (uPadLen != 1))
     {
         GTRACE(GRP_GENERAL_ERROR, "ERROR: MLME_PARSER: country IE error: uPadLen = %d. Must be 0 or 1.", uPadLen);
+        countryIE->hdr.eleLen = 0;
         return-1;
     }
 
@@ -2339,16 +2344,18 @@ int32_t scanParser_parseIEs(uint8_t *pData, scanIEParsingParams_t *params, uint8
                 readLen = pEleHdr->eleLen + 2;
             }
             break;
+
 #ifndef DISABLE_WIFI6
             case VHT_CAPABILITY_IE_ID:
 
                 MLME_REPORT_PRINT_PARSER("\n\r VHT_CAPABILITIES_IE_ID, eleLen:%d\n\r",pEleHdr->eleLen);
 
                 readLen = pEleHdr->eleLen + 2;
-                
+
                 params->vhtCapabilitesPresent = TRUE;
             break;
 #endif
+
             case HT_CAPABILITIES_IE_ID:
                 MLME_REPORT_PRINT_PARSER("\n\r HT_CAPABILITIES_IE_ID, eleLen:%d\n\r",pEleHdr->eleLen);
 
@@ -2625,7 +2632,7 @@ static int32_t mlmeParser_readHeMuEdcaParamerterSetIE(uint8_t *pData, uint16_t d
         GTRACE(GRP_HE, "MLME_PARSER: HE MU EDCA Param Set IE : element Len=%d, Minimum len expected=%d. Taking minimum len only.", pHeMuEdcaAcParams->eleHdr.eleLen, DOT11_HE_MU_EDCA_ELE_MIN_LEN);
     }
 
-    memcpy((void*)pHeMuEdcaAcParams->heMuEdcaAcParamsIe, pData + 3, DOT11_HE_MU_EDCA_ELE_MIN_LEN); //elements only without the ext.id
+    memcpy(&(pHeMuEdcaAcParams->qos_information), pData + 3, DOT11_HE_MU_EDCA_ELE_MIN_LEN); //elements only without the ext.id
 
     return OK;
 }

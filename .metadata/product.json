@@ -1,7 +1,7 @@
 {
     "name": "simplelink_wifi_sdk",
     "displayName": "SimpleLink WiFi SDK",
-    "version": "10.20.00.39",
+    "version": "10.30.00.18",
     "documentationPath": "../docs",
     "includePaths": [
         "../source",
@@ -28,5 +28,5 @@
         "none",
         "nortos"
     ],
-    "minToolVersion": "1.28.0"
+    "minToolVersion": "1.29.2"
 }

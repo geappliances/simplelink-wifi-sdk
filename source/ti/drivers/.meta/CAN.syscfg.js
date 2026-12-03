@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2019-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -54,7 +54,7 @@ let defaultRxRingBufferSize = deviceId.match(/CC27/) ? 12 : 6;
 
 let recommendedMinRxRingBufferSize = 3;
 
-let supportsMCAN = !deviceId.match(/CC3551/);
+let supportsMCAN = !deviceId.match(/CC35/);
 
 let mcanSpecificConfigs = [
     {

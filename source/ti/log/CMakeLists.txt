@@ -40,6 +40,14 @@ foreach(TI_PLATFORM ${SUPPORTED_PLATFORMS})
                                                               CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
             ADD_SDK_INCLUDE_PATH "source"
         )
+    elseif(${TI_PLATFORM} MATCHES "cc274x_cc276x")
+        set(SOURCES ${SOURCES_COMMON} ${SOURCES_ITM} ${SOURCES_TRACE})
+        ti_add_package_dependency(DriverlibCC274X_CC276X)
+        ti_add_library(
+            log_${TI_PLATFORM} SOURCES ${SOURCES} LINK_PUBLIC Driverlib::${TI_PLATFORM} TiUtils::tiutils
+                                                              CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+            ADD_SDK_INCLUDE_PATH "source"
+        )
     elseif(${TI_PLATFORM} MATCHES "cc283x")
         set(SOURCES ${SOURCES_COMMON} ${SOURCES_TRACE})
         ti_add_package_dependency(DriverlibCC283X)
@@ -51,6 +59,14 @@ foreach(TI_PLATFORM ${SUPPORTED_PLATFORMS})
     elseif(${TI_PLATFORM} MATCHES "cc35")
         set(SOURCES ${SOURCES_COMMON} ${SOURCES_ITM})
         ti_add_package_dependency(DriverlibCC35XX)
+        ti_add_library(
+            log_${TI_PLATFORM} SOURCES ${SOURCES} LINK_PUBLIC Driverlib::${TI_PLATFORM} TiUtils::tiutils
+                                                              CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+            ADD_SDK_INCLUDE_PATH "source"
+        )
+    elseif(${TI_PLATFORM} MATCHES "cc37")
+        set(SOURCES ${SOURCES_COMMON})
+        ti_add_package_dependency(DriverlibCC37XX)
         ti_add_library(
             log_${TI_PLATFORM} SOURCES ${SOURCES} LINK_PUBLIC Driverlib::${TI_PLATFORM} TiUtils::tiutils
                                                               CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}

@@ -16,7 +16,7 @@ set(CMAKE_IMPORT_FILE_VERSION 1)
 set(_targetsDefined)
 set(_targetsNotDefined)
 set(_expectedTargets)
-foreach(_expectedTarget Drivers::log_cc35xx)
+foreach(_expectedTarget Drivers::log_cc35xx Drivers::log_cc37xx)
   list(APPEND _expectedTargets ${_expectedTarget})
   if(NOT TARGET ${_expectedTarget})
     list(APPEND _targetsNotDefined ${_expectedTarget})
@@ -59,6 +59,14 @@ set_target_properties(Drivers::log_cc35xx PROPERTIES
   INTERFACE_LINK_LIBRARIES "Driverlib::cc35xx;TiUtils::tiutils;TOOLCHAIN_ticlang_m33f"
 )
 
+# Create imported target Drivers::log_cc37xx
+add_library(Drivers::log_cc37xx STATIC IMPORTED)
+
+set_target_properties(Drivers::log_cc37xx PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Driverlib::cc37xx;TiUtils::tiutils;TOOLCHAIN_ticlang_m33f"
+)
+
 if(CMAKE_VERSION VERSION_LESS 2.8.12)
   message(FATAL_ERROR "This file relies on consumers using CMake 2.8.12 or greater.")
 endif()
@@ -95,7 +103,7 @@ unset(_IMPORT_CHECK_TARGETS)
 # Make sure the targets which have been exported in some other
 # export set exist.
 unset(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets)
-foreach(_target "Driverlib::cc35xx" "TiUtils::tiutils" )
+foreach(_target "Driverlib::cc35xx" "TiUtils::tiutils" "Driverlib::cc37xx" )
   if(NOT TARGET "${_target}" )
     set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets "${${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets} ${_target}")
   endif()

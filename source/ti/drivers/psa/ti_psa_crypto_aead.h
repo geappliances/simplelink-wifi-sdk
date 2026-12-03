@@ -32,7 +32,6 @@
 #else
     #include <third_party/mbedtls/include/psa/crypto.h>
 #endif
-
 static inline struct ti_psa_aead_operation_s ti_psa_aead_operation_init(void)
 {
     const struct ti_psa_aead_operation_s v = TI_PSA_AEAD_OPERATION_INIT;

@@ -138,11 +138,38 @@ int crypto_get_random(void *buf, size_t len)
 #endif
 
 #if !defined(CONFIG_NO_RC4) && !defined(CONFIG_NO_WPA)
-#ifndef MBEDTLS_ARC4_C   /* (RC4 not in mbedtls 3.x) */
-#include "rc4.c"         /* pull in hostap local implementation */
-#endif /* rc4_skip() */
-#else
-#undef MBEDTLS_ARC4_C    /* omit rc4_skip() */
+int rc4_skip(const u8 *key, size_t keylen, size_t skip,
+             u8 *data, size_t data_len)
+{
+    u8 S[256];
+    u32 i, j;
+    size_t kpos = 0;
+
+    for (i = 0; i < 256; i++)
+        S[i] = i;
+    j = 0;
+    for (i = 0; i < 256; i++) {
+        j = (j + S[i] + key[kpos]) & 0xff;
+        if (++kpos >= keylen) kpos = 0;
+        u8 t = S[i]; S[i] = S[j]; S[j] = t;
+    }
+
+    i = j = 0;
+    for (size_t k = 0; k < skip; k++) {
+        i = (i + 1) & 0xff;
+        j = (j + S[i]) & 0xff;
+        u8 t = S[i]; S[i] = S[j]; S[j] = t;
+    }
+
+    u8 *pos = data;
+    for (size_t k = 0; k < data_len; k++) {
+        i = (i + 1) & 0xff;
+        j = (j + S[i]) & 0xff;
+        u8 t = S[i]; S[i] = S[j]; S[j] = t;
+        *pos++ ^= S[(S[i] + S[j]) & 0xff];
+    }
+    return 0;
+}
 #endif
 
 #if defined(CONFIG_MACSEC)     \
@@ -5198,31 +5225,6 @@ struct wpabuf * crypto_pkcs7_get_certificates(const struct wpabuf *pkcs7)
 #endif /* CRYPTO_MBEDTLS_CRYPTO_PKCS7 */
 
 
-#ifdef MBEDTLS_ARC4_C
-#include <mbedtls/arc4.h>
-int rc4_skip(const u8 *key, size_t keylen, size_t skip,
-         u8 *data, size_t data_len)
-{
-    mbedtls_arc4_context ctx;
-    mbedtls_arc4_init(&ctx);
-    mbedtls_arc4_setup(&ctx, key, keylen);
-
-    if (skip) {
-        /*(prefer [16] on ancient hardware with smaller cache lines)*/
-        unsigned char skip_buf[64]; /*('skip' is generally small)*/
-        /*os_memset(skip_buf, 0, sizeof(skip_buf));*/ /*(necessary?)*/
-        size_t len;
-        do {
-            len = skip > sizeof(skip_buf) ? sizeof(skip_buf) : skip;
-            mbedtls_arc4_crypt(&ctx, len, skip_buf, skip_buf);
-        } while ((skip -= len));
-    }
-
-    int ret = mbedtls_arc4_crypt(&ctx, data_len, data, data);
-    mbedtls_arc4_free(&ctx);
-    return ret;
-}
-#endif
 
 
 /* duplicated in tls_mbedtls.c:tls_mbedtls_readfile()*/

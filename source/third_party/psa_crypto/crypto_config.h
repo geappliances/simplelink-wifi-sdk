@@ -41,16 +41,23 @@
 
     #define ENABLE_TI_CRYPTO_EDDSA
 
+    /* RSAXXF3HSM is the only RSA HSM driver implementation, and only supports
+     * 3072-bit keys.
+     */
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+        #define ENABLE_TI_CRYPTO_RSA
+    #endif
+
     /* Devices with HSM use RNG driver for random number operations */
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
         #define ENABLE_TI_CRYPTO_RNG
     #else
         #define ENABLE_TI_CRYPTO_TRNG
     #endif
 
     #define ENABLE_TI_CRYPTO_SHA2
-    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         #define ENABLE_TI_CRYPTO_SHA3
     #endif
 

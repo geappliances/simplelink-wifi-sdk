@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2024, Texas Instruments Incorporated
+# Copyright (c) 2022-2026 Texas Instruments Incorporated
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -36,17 +36,28 @@ set(CMAKE_SYSTEM_PROCESSOR arm)
 set(TI_TOOLCHAIN_NAME ticlang)
 set(TI_TOOLCHAIN_LINKER_FILE_EXTENSION cmd)
 
+# Prefer ARM_LLVM_INSTALL_DIR (ticlang >= 5.1.1 LTS); fall back to legacy TICLANG_ARMCOMPILER
+if(NOT ARM_LLVM_INSTALL_DIR)
+    if(TICLANG_ARMCOMPILER)
+        set(ARM_LLVM_INSTALL_DIR "${TICLANG_ARMCOMPILER}")
+    else()
+        message(FATAL_ERROR "Neither ARM_LLVM_INSTALL_DIR nor TICLANG_ARMCOMPILER is defined. "
+                            "Set ARM_LLVM_INSTALL_DIR to the TI ARM LLVM compiler installation directory."
+        )
+    endif()
+endif()
+
 # Set compilers and archiver
 if(WIN32)
-    cmake_path(SET CMAKE_C_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang.exe")
-    cmake_path(SET CMAKE_CXX_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang.exe")
-    cmake_path(SET CMAKE_ASM_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang.exe")
-    cmake_path(SET CMAKE_AR "${TICLANG_ARMCOMPILER}/bin/tiarmar.exe")
+    cmake_path(SET CMAKE_C_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang.exe")
+    cmake_path(SET CMAKE_CXX_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang.exe")
+    cmake_path(SET CMAKE_ASM_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang.exe")
+    cmake_path(SET CMAKE_AR "${ARM_LLVM_INSTALL_DIR}/bin/tiarmar.exe")
 else()
-    cmake_path(SET CMAKE_C_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang")
-    cmake_path(SET CMAKE_CXX_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang")
-    cmake_path(SET CMAKE_ASM_COMPILER "${TICLANG_ARMCOMPILER}/bin/tiarmclang")
-    cmake_path(SET CMAKE_AR "${TICLANG_ARMCOMPILER}/bin/tiarmar")
+    cmake_path(SET CMAKE_C_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang")
+    cmake_path(SET CMAKE_CXX_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang")
+    cmake_path(SET CMAKE_ASM_COMPILER "${ARM_LLVM_INSTALL_DIR}/bin/tiarmclang")
+    cmake_path(SET CMAKE_AR "${ARM_LLVM_INSTALL_DIR}/bin/tiarmar")
 endif()
 
 # Specify how the compilers should be invoked

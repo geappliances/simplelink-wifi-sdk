@@ -187,27 +187,28 @@ typedef struct
  * subsequent HSMXXF3_sleep() call will still submit the sleep token and disable
  * the clocks before the device enters standby.
  *
- * ┌──────────────────────────────────────────┐
- * │  HSMXXF3_SLEEP_STATE_ASLEEP              │◄─────────────────────────────┐
- * └──────────────────────────────────────────┘                              │
- *              │                                                            │
- *              │  1. Enable HSM clocks                                      │
- *              │  2. Enable HSM mailbox (initMbox)                          │
- *              │  3. Initialize AIC                                         │
- *              ▼                                                            │
- * ┌──────────────────────────────────────────┐    HSMXXF3_sleep():          │
- * │ HSMXXF3_SLEEP_STATE_WAKE_UP_TOKEN_NEEDED ├─── 1. Submit sleep token ────┤
- * └──────────────────────────────────────────┘    2. Disable HSM clocks     │
- *              │ ▲                                                          │
- *              │ └── [wake up token failed]                                 │
- *              │  1. Submit wake up token                                   │
- *              │     [success: TRNG ok, or CRNG ok /                        │
- *              │      CRNG repetition count fail /                          │
- *              │      CRNG adaptive proportion fail]                        │
- *              ▼                                                            │
- * ┌──────────────────────────────────────────┐    HSMXXF3_sleep():          │
- * │ HSMXXF3_SLEEP_STATE_AWAKE                ├─── 1. Submit sleep token ────┘
- * └──────────────────────────────────────────┘    2. Disable HSM clocks
+ * +------------------------------------------+
+ * |  HSMXXF3_SLEEP_STATE_ASLEEP              |<-----------------------------+
+ * +------------------------------------------+                              |
+ *              |                                                            |
+ *              |  1. Enable HSM clocks                                      |
+ *              |  2. Enable HSM mailbox (initMbox)                          |
+ *              |  3. Initialize AIC                                         |
+ *              v                                                            |
+ * +------------------------------------------+    HSMXXF3_sleep():          |
+ * | HSMXXF3_SLEEP_STATE_WAKE_UP_TOKEN_NEEDED +--- 1. Submit sleep token ----+
+ * +------------------------------------------+    2. Disable HSM clocks     |
+ *              | ^                                                          |
+ *              | |                                                          |
+ *              | +-- [wake up token failed]                                 |
+ *              |  1. Submit wake up token                                   |
+ *              |     [success: TRNG ok, or CRNG ok /                        |
+ *              |      CRNG repetition count fail /                          |
+ *              |      CRNG adaptive proportion fail]                        |
+ *              v                                                            |
+ * +------------------------------------------+    HSMXXF3_sleep():          |
+ * | HSMXXF3_SLEEP_STATE_AWAKE                +--- 1. Submit sleep token ----+
+ * +------------------------------------------+    2. Disable HSM clocks
  *
  */
 typedef enum
@@ -590,7 +591,7 @@ static void *HSMXXF3_stageOutput(void *data, size_t len)
  */
 static void HSMXXF3_postBounceOut(void)
 {
-    if (HSMXXF3_outBounceUserAddr == NULL)
+    if ((HSMXXF3_outBounceUserAddr == NULL) || (HSMXXF3_outBounceLen == 0))
     {
         return;
     }
@@ -1237,19 +1238,26 @@ bool HSMXXF3_isStandaloneDMASupportEnabled(void)
 {
     bool retval = false;
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+#if (DeviceFamily_ID == DeviceFamily_ID_CC27XXX10)
     if (HSMXXF3_isInitialized)
     {
         uint32_t major = HSMXXF3_engineSystemInfo.customFwVersion.major;
         uint32_t minor = HSMXXF3_engineSystemInfo.customFwVersion.minor;
         uint32_t patch = HSMXXF3_engineSystemInfo.customFwVersion.patch;
 
-        /* HSM FW versions >= 3.1.1 have DMA operations decoupled from ECC operations. */
+        /* HSM FW versions >= 3.1.1 have DMA operations decoupled from ECC
+         * operations.
+         */
         if (major > 3 || (major == 3 && (minor > 1 || (minor == 1 && patch >= 1))))
         {
             retval = true;
         }
     }
+#elif ((DeviceFamily_ID == DeviceFamily_ID_CC23X1R10) || (DeviceFamily_ID == DeviceFamily_ID_CC27XXX20) || \
+       (DeviceFamily_ID == DeviceFamily_ID_CC274X_CC276X) || (DeviceFamily_ID == DeviceFamily_ID_CC35XX))
+    /* Standalone DMA support not required */
+#else
+    #error "Device family not supported"
 #endif
 
     return retval;
@@ -1985,12 +1993,15 @@ void HSMXXF3_getAESCMACSignMac(uint8_t *mac, uint8_t macLength)
 /*
  *  ======== HSMXXF3_getPublicDataRead ========
  */
-void HSMXXF3_getPublicDataRead(uint32_t assetId, const uint8_t *data, uint8_t dataLength)
+void HSMXXF3_getPublicDataRead(uint32_t assetId, const uint8_t *data, uint16_t dataLength)
 {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     data = HSMXXF3_stageOutput((void *)data, dataLength);
 #endif
-    Eip130Token_Command_PublicData_Read(&operation.commandToken, assetId, (uintptr_t)data, dataLength);
+    Eip130Token_Command_PublicData_Read(&operation.commandToken,
+                                        assetId,
+                                        (uintptr_t)data,
+                                        (Eip130TokenDmaSize_t)dataLength);
 }
 
 /*
@@ -2277,6 +2288,32 @@ void HSMXXF3_constructECDSAPhysicalToken(ECDSAXXF3HSM_Object *object)
 }
 
 /*
+ *  ======== HSMXXF3_constructRSASignVerifyPhysicalToken ========
+ */
+void HSMXXF3_constructRSASignVerifyPhysicalToken(const HSMXXF3_RsaSignVerifyConfig *config)
+{
+    const uint8_t nWord   = HSM_ASYM_DATA_SIZE_B2W(config->modulusSizeBits);
+    uint32_t sigSize      = HSM_ASYM_DATA_SIZE_VWB(config->modulusSizeBits);
+    uint8_t eip130Command = (config->isSignOperation) ? EIP130TOKEN_PK_ASSET_CMD_RSA_PKCS_SIGN
+                                                      : EIP130TOKEN_PK_ASSET_CMD_RSA_PKCS_VER;
+
+    Eip130Token_Command_Pk_Asset_Command(&operation.commandToken,
+                                         eip130Command,
+                                         nWord,
+                                         nWord,
+                                         0,
+                                         config->keyAssetID,
+                                         0,
+                                         0,
+                                         0,
+                                         0,
+                                         config->signature,
+                                         (uint16_t)sigSize);
+
+    Eip130Token_Command_Pk_Asset_SetExplicitDigest(&operation.commandToken, config->digest, config->digestSize);
+}
+
+/*
  *  ======== HSMXXF3_constructECDHGenPubPhysicalToken ========
  */
 void HSMXXF3_constructECDHGenPubPhysicalToken(ECDHXXF3HSM_Object *object)
@@ -2379,6 +2416,87 @@ void HSMXXF3_constructECDHGenShrdSecPhysicalToken(ECDHXXF3HSM_Object *object)
     Eip130Token_Command_Pk_Asset_SaveSharedSecret(&operation.commandToken);
 
     Eip130Token_Command_Pk_Asset_SetAdditionalAssetId(&operation.commandToken, object->publicDataAssetID);
+}
+
+/*
+ *  ======== HSMXXF3_constructEciesWrapPhysicalToken ========
+ */
+void HSMXXF3_constructEciesWrapPhysicalToken(const HSMXXF3_EciesWrapConfig *wrapConfig)
+{
+    (void)memset(&operation.commandToken, 0, sizeof(Eip130Token_Command_t));
+    (void)memset(&operation.resultToken, 0, sizeof(Eip130Token_Result_t));
+
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    if (XMEMWFF3_addrToType((uintptr_t)wrapConfig->ephemeralPublicKeyAddr) != XMEM_MEM_INTERNAL)
+    {
+        HSMXXF3_constructError = true;
+    }
+    Eip130TokenDmaAddress_t otherInfoAddr = (Eip130TokenDmaAddress_t)(uintptr_t)
+        HSMXXF3_stageInput((const void *)(uintptr_t)wrapConfig->otherInfoAddr, wrapConfig->otherInfoSize);
+    Eip130TokenDmaAddress_t wrappedDataAddr = (Eip130TokenDmaAddress_t)(uintptr_t)
+        HSMXXF3_stageOutput((void *)(uintptr_t)wrapConfig->wrappedDataAddr, wrapConfig->wrappedDataSize);
+#else
+    Eip130TokenDmaAddress_t otherInfoAddr   = wrapConfig->otherInfoAddr;
+    Eip130TokenDmaAddress_t wrappedDataAddr = wrapConfig->wrappedDataAddr;
+#endif
+
+    Eip130Token_Command_Pk_Asset_Command(&operation.commandToken,
+                                         EIP130TOKEN_PK_ASSET_CMD_ECIES_WRAP,
+                                         HSM_ASYM_DATA_SIZE_B2W(wrapConfig->curveLength),
+                                         HSM_ASYM_DATA_SIZE_B2W(wrapConfig->curveLength),
+                                         0U,
+                                         wrapConfig->staticPublicKeyAssetId,
+                                         wrapConfig->curveParametersAssetId,
+                                         wrapConfig->dataAssetId,
+                                         otherInfoAddr,
+                                         wrapConfig->otherInfoSize,
+                                         wrapConfig->ephemeralPublicKeyAddr,
+                                         wrapConfig->ephemeralPublicKeySize);
+
+    /* Set the wrapped output data size and address as additional data,
+     * as required by the ECIES-WRAP token.
+     */
+    Eip130Token_Command_Pk_Asset_SetAdditionalOutputData(&operation.commandToken,
+                                                         wrappedDataAddr,
+                                                         wrapConfig->wrappedDataSize);
+}
+
+/*
+ *  ======== HSMXXF3_constructEciesUnwrapPhysicalToken ========
+ */
+void HSMXXF3_constructEciesUnwrapPhysicalToken(const HSMXXF3_EciesUnwrapConfig *unwrapConfig)
+{
+    (void)memset(&operation.commandToken, 0, sizeof(Eip130Token_Command_t));
+    (void)memset(&operation.resultToken, 0, sizeof(Eip130Token_Result_t));
+
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    /* otherInfo uses the aux slot to avoid conflicting with the wrapped data in inputBounce. */
+    Eip130TokenDmaAddress_t otherInfoAddr = (Eip130TokenDmaAddress_t)(uintptr_t)
+        HSMXXF3_stageAux((const void *)(uintptr_t)unwrapConfig->otherInfoAddr, unwrapConfig->otherInfoSize);
+    Eip130TokenDmaAddress_t wrappedDataAddr = (Eip130TokenDmaAddress_t)(uintptr_t)
+        HSMXXF3_stageInput((const void *)(uintptr_t)unwrapConfig->wrappedDataAddr, unwrapConfig->wrappedDataSize);
+#else
+    Eip130TokenDmaAddress_t otherInfoAddr   = unwrapConfig->otherInfoAddr;
+    Eip130TokenDmaAddress_t wrappedDataAddr = unwrapConfig->wrappedDataAddr;
+#endif
+
+    Eip130Token_Command_Pk_Asset_Command(&operation.commandToken,
+                                         EIP130TOKEN_PK_ASSET_CMD_ECIES_UNWRAP,
+                                         HSM_ASYM_DATA_SIZE_B2W(unwrapConfig->curveLength),
+                                         HSM_ASYM_DATA_SIZE_B2W(unwrapConfig->curveLength),
+                                         0U,
+                                         unwrapConfig->staticPrivateKeyAssetId,
+                                         unwrapConfig->curveParametersAssetId,
+                                         unwrapConfig->dataAssetId,
+                                         otherInfoAddr,
+                                         unwrapConfig->otherInfoSize,
+                                         wrappedDataAddr,
+                                         unwrapConfig->wrappedDataSize);
+
+    /* Set public key asset ID as an additional asset reference, as required by
+     * the ECIES-UNWRAP token.
+     */
+    Eip130Token_Command_Pk_Asset_SetAdditionalAssetId(&operation.commandToken, unwrapConfig->ephemeralPublicKeyAssetId);
 }
 
 /*
@@ -3186,7 +3304,7 @@ void HSMXXF3_constructCMACToken(AESCMACXXF3_Object *object, bool isFirst, bool i
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     operation.commandToken.W[3] = (uintptr_t)HSMXXF3_stageInput(object->input, inputLength);
 #else
-    operation.commandToken.W[3] = (uintptr_t)object->input;
+    operation.commandToken.W[3]             = (uintptr_t)object->input;
 #endif
     operation.commandToken.W[5] = inputLength;
 

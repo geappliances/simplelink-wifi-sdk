@@ -114,7 +114,7 @@ l2CfgCommon_t gL2CommonCfg =
     .heSupport     = TRUE,                              // default He support
 #else
     .heSupport     = FALSE,
-#endif 
+#endif
     .heParams.tXMode                      = 2,
     .heParams.txFrag                      = 0,
     .heParams.mngInAggregation            = 0,
@@ -301,7 +301,7 @@ const cfgSta_t gL2StaBasedCfg =
     .consecutivePsPollDeliveryFailureThreshold = CONSECUTIVE_PS_POLL_FAILURE_DEF,
     .maxTxRetriesThreshold = MAX_TX_RETRIES_THRESHOLD_DEFAULT_STA,  // Default max TX retries threshold
     .secondChanceTxTimePeriod = SECOND_CHANCE_TX_TIMER_PERIOD_STA_USEC, //Default second chance tx time period
-    .sched_scan_default_plan = "10",              //Scan plans for scheduled scan,
+    .sched_scan_default_plan = "20",              //Scan plans for scheduled scan,
                                                   //format: <interval:iterations> <interval2:iterations2> ... <interval>
                                                   //(see config.h)
                                                   //Changed to longer intervals after adding 5Ghz scan to plan.
@@ -532,7 +532,6 @@ Bool32 l2_cfg_isStaHeEnabled(void)
     return FALSE;
 #endif
 }
-
 
 /* ----------------------------------------------------------------------------
  cfgIsStaWmeEnabled
@@ -771,7 +770,7 @@ void l2_StoreWirelessProto(uint8_t proto)
     gL2DynamicCfg.wirelessProtocol = proto;
 #else
     gL2DynamicCfg.wirelessProtocol = PHY_CFG_WIFI_PROTOCOL_LEGACY;
-#endif 
+#endif
 }
 
 uint8_t l2_GetWirelessProto()
@@ -857,7 +856,7 @@ uint32_t l2_cfgBuildVhtCapabilitiesIe(uint32_t aRoleId, uint8_t *apVhtCapsIE)
     os_memcpy(&apVhtCapsIE[6], &(gpL2CommonCfg->vhtCapabilities.vht_mcs), sizeof(uint16) * 4);
 
 
-    return (DOT11_VHT_CAPABILITIES_ELE_LEN + sizeof(dot11_eleHdr_t)); 
+    return (DOT11_VHT_CAPABILITIES_ELE_LEN + sizeof(dot11_eleHdr_t));
 }
 #endif
 

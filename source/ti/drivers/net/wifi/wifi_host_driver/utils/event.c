@@ -57,13 +57,13 @@ void Wlan_HostSendEvent(uint16_t opcode, uint8_t *args, uint16_t argsLen)
     WlanEvent_t* pEvent;
     uint32_t* pId;
 
-
-    event_data = os_malloc(HOST_EVENT_RESERVED_EVENT_HEADER + sizeof(WlanEvent_t));
-
     if (!args)
     {
         TX_DATA_SEND_PRINT_ERROR("\n\r[Wlan_HostSendEvent] ERROR NULL buffer,opcode:%d\n\r",opcode);
+        return;
     }
+
+    event_data = os_malloc(HOST_EVENT_RESERVED_EVENT_HEADER + sizeof(WlanEvent_t));
     if(event_data == NULL)
     {
         TX_DATA_SEND_PRINT_ERROR("\n\r[Wlan_HostSendEvent] ERROR event_data allocation error\n\r");

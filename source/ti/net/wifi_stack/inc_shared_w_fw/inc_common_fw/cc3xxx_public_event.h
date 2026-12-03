@@ -301,7 +301,8 @@ typedef struct
     int8_t  Rssi;
     int32_t SecurityInfo;
     uint8_t Channel;
-    char    Reserved[1];
+    uint8_t CountryCode[2];
+    uint8_t _pad[1];
 }WlanNetworkEntry_t;
 
 typedef struct

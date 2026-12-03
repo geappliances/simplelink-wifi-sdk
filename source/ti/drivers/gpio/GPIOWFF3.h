@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2025, Texas Instruments Incorporated
+ * Copyright (c) 2021-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -152,23 +152,33 @@ extern "C" {
 /* The IO configuration for WiFi F3 devices are split between multiple
  * registers. The below mask and shift defines are used to split the
  * configuration data between registers.
- * Note: Most bitmasks are from GPIO2, but some GPIOs has additional fields,
+ * Note: Most bitmasks are from GPIO3, but some GPIOs has additional fields,
  * and the bitmask from these fields are from a different GPIO. For example
  * GPIO20 is used for the drive strength bitmask.
  */
 #define GPIOWFF3_CFG_CFG_S (0)
-#define GPIOWFF3_CFG_CFG_M                                                                                    \
-    ((IOMUX_GPIO2CFG_IE_M | IOMUX_GPIO2CFG_OUTDIS_M | IOMUX_GPIO2CFG_OUTDISOVREN_M | IOMUX_GPIO20CFG_IOSTR_M) \
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    /* Handle naming mismatch between devices */
+    #define IOMUX_GPIO3CFG_ODISOVEN_M       IOMUX_GPIO3CFG_OUTDISOVREN_M
+    #define IOMUX_GPIO3CFG_ODISOVEN_ENABLE  IOMUX_GPIO3CFG_OUTDISOVREN_ENABLE
+    #define IOMUX_GPIO3CFG_ODISOVEN_DISABLE IOMUX_GPIO3CFG_OUTDISOVREN_DISABLE
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+#else
+    #error Unsupported DeviceFamily
+#endif
+
+#define GPIOWFF3_CFG_CFG_M                                                                                 \
+    ((IOMUX_GPIO3CFG_IE_M | IOMUX_GPIO3CFG_OUTDIS_M | IOMUX_GPIO3CFG_ODISOVEN_M | IOMUX_GPIO20CFG_IOSTR_M) \
      << GPIOWFF3_CFG_CFG_S)
 
 #define GPIOWFF3_CFG_PULLCTL_S (0)
-#define GPIOWFF3_CFG_PULLCTL_M ((IOMUX_GPIO2PCTL_CTL_M) << GPIOWFF3_CFG_PULLCTL_S)
+#define GPIOWFF3_CFG_PULLCTL_M ((IOMUX_GPIO3PCTL_CTL_M) << GPIOWFF3_CFG_PULLCTL_S)
 
 #define GPIOWFF3_CFG_CTL_S (0)
-#define GPIOWFF3_CFG_CTL_M ((IOMUX_GPIO2CTL_OUTOVREN_M | IOMUX_GPIO2CTL_OUT_M) << GPIOWFF3_CFG_CTL_S)
+#define GPIOWFF3_CFG_CTL_M ((IOMUX_GPIO3CTL_OUTOVREN_M | IOMUX_GPIO3CTL_OUT_M) << GPIOWFF3_CFG_CTL_S)
 
 #define GPIOWFF3_CFG_EVTCTL_S (16)
-#define GPIOWFF3_CFG_EVTCTL_M ((IOMUX_GPIO37ECTL_EVTDETCFG_M | IOMUX_GPIO2ECTL_TRGLVL_M) << GPIOWFF3_CFG_EVTCTL_S)
+#define GPIOWFF3_CFG_EVTCTL_M ((IOMUX_GPIO3ECTL_EVTDETCFG_M | IOMUX_GPIO3ECTL_TRGLVL_M) << GPIOWFF3_CFG_EVTCTL_S)
 
 #define GPIOWFF3_CFG_IOMUX_COMB_M \
     (GPIOWFF3_CFG_CFG_M | GPIOWFF3_CFG_PULLCTL_M | GPIOWFF3_CFG_CTL_M | GPIOWFF3_CFG_EVTCTL_M)
@@ -189,34 +199,33 @@ extern "C" {
  * - Disable input
  */
 #define GPIO_CFG_NO_DIR_INTERNAL \
-    ((IOMUX_GPIO2CFG_OUTDISOVREN_DISABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO2CFG_IE_DISABLE << GPIOWFF3_CFG_CFG_S))
+    ((IOMUX_GPIO3CFG_ODISOVEN_DISABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO3CFG_IE_DISABLE << GPIOWFF3_CFG_CFG_S))
 
 /* - Disable output disable override (IP can control OUTDIS)
  * - Enable input
  */
 #define GPIO_CFG_INPUT_INTERNAL \
-    ((IOMUX_GPIO2CFG_OUTDISOVREN_DISABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO2CFG_IE_ENABLE << GPIOWFF3_CFG_CFG_S))
+    ((IOMUX_GPIO3CFG_ODISOVEN_DISABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO3CFG_IE_ENABLE << GPIOWFF3_CFG_CFG_S))
 
 /* - Enable output disable override (IP cannot control OUTDIS)
  * - Enable output (clear OUTDIS, which ENABLEs the pad)
  * - Enable input (to be able to read the current pin output value)
  * - Enable output override
  */
-#define GPIO_CFG_OUTPUT_INTERNAL                                                                               \
-    ((IOMUX_GPIO2CFG_OUTDISOVREN_ENABLE << GPIOWFF3_CFG_CFG_S) |                                               \
-     (IOMUX_GPIO2CFG_OUTDIS_ENABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO2CFG_IE_ENABLE << GPIOWFF3_CFG_CFG_S) | \
-     (IOMUX_GPIO2CTL_OUTOVREN_ENABLE << GPIOWFF3_CFG_CTL_S))
+#define GPIO_CFG_OUTPUT_INTERNAL                                                                                     \
+    ((IOMUX_GPIO3CFG_ODISOVEN_ENABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO3CFG_OUTDIS_ENABLE << GPIOWFF3_CFG_CFG_S) | \
+     (IOMUX_GPIO3CFG_IE_ENABLE << GPIOWFF3_CFG_CFG_S) | (IOMUX_GPIO3CTL_OUTOVREN_ENABLE << GPIOWFF3_CFG_CTL_S))
 
 /* Default output value (only has an affect if output override is enabled) */
-#define GPIO_CFG_OUTPUT_DEFAULT_HIGH_INTERNAL (IOMUX_GPIO2CTL_OUT_HIGH << GPIOWFF3_CFG_CTL_S)
-#define GPIO_CFG_OUTPUT_DEFAULT_LOW_INTERNAL  (IOMUX_GPIO2CTL_OUT_LOW << GPIOWFF3_CFG_CTL_S)
+#define GPIO_CFG_OUTPUT_DEFAULT_HIGH_INTERNAL (IOMUX_GPIO3CTL_OUT_HIGH << GPIOWFF3_CFG_CTL_S)
+#define GPIO_CFG_OUTPUT_DEFAULT_LOW_INTERNAL  (IOMUX_GPIO3CTL_OUT_LOW << GPIOWFF3_CFG_CTL_S)
 
 /* Use IP Pull Control (TODO: Determine if this is a good solution and if it will work at all) */
-#define GPIO_CFG_PULL_NONE_INTERNAL (IOMUX_GPIO2PCTL_CTL_IPCTRL << GPIOWFF3_CFG_PULLCTL_S)
+#define GPIO_CFG_PULL_NONE_INTERNAL (IOMUX_GPIO3PCTL_CTL_IPCTRL << GPIOWFF3_CFG_PULLCTL_S)
 
 /* Override IP pull control to pull up/down */
-#define GPIO_CFG_PULL_UP_INTERNAL   (IOMUX_GPIO2PCTL_CTL_UP << GPIOWFF3_CFG_PULLCTL_S)
-#define GPIO_CFG_PULL_DOWN_INTERNAL (IOMUX_GPIO2PCTL_CTL_DOWN << GPIOWFF3_CFG_PULLCTL_S)
+#define GPIO_CFG_PULL_UP_INTERNAL   (IOMUX_GPIO3PCTL_CTL_UP << GPIOWFF3_CFG_PULLCTL_S)
+#define GPIO_CFG_PULL_DOWN_INTERNAL (IOMUX_GPIO3PCTL_CTL_DOWN << GPIOWFF3_CFG_PULLCTL_S)
 
 /* Interrupt configurations*/
 #define GPIO_CFG_INT_NONE_INTERNAL 0
@@ -224,28 +233,28 @@ extern "C" {
 /* - Enable edge detection
  * - Set edge direction to falling
  */
-#define GPIO_CFG_INT_FALLING_INTERNAL (IOMUX_GPIO2ECTL_EVTDETCFG_NEG_EDGE << GPIOWFF3_CFG_EVTCTL_S)
+#define GPIO_CFG_INT_FALLING_INTERNAL (IOMUX_GPIO3ECTL_EVTDETCFG_NEG_EDGE << GPIOWFF3_CFG_EVTCTL_S)
 
 /* - Enable edge detection
  * - Set edge direction to rising
  */
-#define GPIO_CFG_INT_RISING_INTERNAL (IOMUX_GPIO2ECTL_EVTDETCFG_POS_EDGE << GPIOWFF3_CFG_EVTCTL_S)
+#define GPIO_CFG_INT_RISING_INTERNAL (IOMUX_GPIO3ECTL_EVTDETCFG_POS_EDGE << GPIOWFF3_CFG_EVTCTL_S)
 
 /* - Enable level detection
  * - Trigger event when IO level is low
  */
 #define GPIO_CFG_INT_LOW_INTERNAL \
-    ((IOMUX_GPIO2ECTL_EVTDETCFG_LEVEL << GPIOWFF3_CFG_EVTCTL_S) | (IOMUX_GPIO2ECTL_TRGLVL_LOW << GPIOWFF3_CFG_EVTCTL_S))
+    ((IOMUX_GPIO3ECTL_EVTDETCFG_LEVEL << GPIOWFF3_CFG_EVTCTL_S) | (IOMUX_GPIO3ECTL_TRGLVL_LOW << GPIOWFF3_CFG_EVTCTL_S))
 
 /* - Enable level detection
  * - Trigger event when IO level is high
  */
 #define GPIO_CFG_INT_HIGH_INTERNAL                                \
-    ((IOMUX_GPIO2ECTL_EVTDETCFG_LEVEL << GPIOWFF3_CFG_EVTCTL_S) | \
-     (IOMUX_GPIO2ECTL_TRGLVL_HIGH << GPIOWFF3_CFG_EVTCTL_S))
+    ((IOMUX_GPIO3ECTL_EVTDETCFG_LEVEL << GPIOWFF3_CFG_EVTCTL_S) | \
+     (IOMUX_GPIO3ECTL_TRGLVL_HIGH << GPIOWFF3_CFG_EVTCTL_S))
 
 /* Drive strengths configurations
- * Note: GPIO20 is used instead of GPIO2, because GPIO2 do not have a drive
+ * Note: GPIO20 is used instead of GPIO3, because GPIO3 do not have a drive
  * strength field.
  */
 #define GPIO_CFG_DRVSTR_LOW_INTERNAL  (IOMUX_GPIO20CFG_IOSTR_LOW << GPIOWFF3_CFG_CFG_S)

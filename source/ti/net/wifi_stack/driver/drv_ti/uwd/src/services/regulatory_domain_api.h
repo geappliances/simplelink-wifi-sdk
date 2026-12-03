@@ -62,11 +62,15 @@ typedef struct
     Bool32    channelValidityPassive; /*TI_TRUE-valid, TI_FALSE-invalid */
     Bool32    channelValidityActive; /*TI_TRUE-valid, TI_FALSE-invalid */
     uint32_t  uFlags;
-    int8_t    uMaxTxPowerDomain;     /*
+    int8_t    channelMaxTxPower;     /*
 									  * Holds ONLY the default limitation (Application) 
 									  * or according to 11d country code IE	
 									  * Updated on init phase or upon receiving new country code IE				  
-									  */ 
+									  */
+	int8_t	  regulatoryMaxTxPower; /*
+									 * Holds only the default regulatory domain max TX power,
+									 * before any limitation applied to this value.
+								 	 */
 	uint32_t  timestamp;
 } channelCapability_t;
 
@@ -84,19 +88,16 @@ typedef struct
 } powerCapability_t;
 
 
-int32_t regulatoryDomain_Init(WlanRole_e roleType, uint8_t *pCountryCode, uint8_t channel);
-void    regulatoryDomain_SetChannels();
+int32_t regulatoryDomain_Init(RoleType_e roleType, uint8_t *pCountryCode, uint8_t channel);
+int32_t regulatoryDomain_SetChannels();
 void 	regulatoryDomain_UpdateChannelValidity(uint8_t uChannel, Bool32 updateFw);
 int32_t	regulatoryDomain_IsChannelSupported(uint8_t uChannel, Bool32 *isDfsChannel);
 int32_t regulatoryDomain_GetCapability(RadioBand_e band, uint16_t channel, channelCapability_t *ChannelCapability);
-void 	regulatoryDomain_GetCahnnelOnBand(RadioBand_e band,supportedChannels_t *supportedChannels);
 void 	regulatoryDomain_GetPowerCapability(powerCapability_t *pPowerCapability,
 										 	uint8_t channel);
-int32_t regulatoryDomain_setSupportedChannelsAccording2CountryIe(dot11_COUNTRY_t *pCountry,
-																 Bool32 band_2_4,
-																 Bool32 updateFw);
 int32_t regulatoryDomain_SetCountry(uint8_t *pCountryStr);
-Bool_e  regulatoryDomain_getChMaxPower(uint16_t channel, int8_t *max_tx_power);
+Bool_e regulatoryDomain_getChMaxPower(uint16_t channel, int8_t *maxTxPower,
+									  int8_t *regulatoryMaxTxPower);
 void 	regulatoryDomain_setFwMaxTxPower(int8_t maxTxPower);
 void	regulatoryDomain_setRoleMaxTxPower(ti_driver_ifData_t *pDrv,
 										   int8_t maxTxPower);

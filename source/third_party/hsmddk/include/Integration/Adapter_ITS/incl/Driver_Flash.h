@@ -41,13 +41,13 @@
 #ifndef DRIVER_FLASH_H_
 #define DRIVER_FLASH_H_
 
+#include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/Driver_Common.h>
+#include <ti/devices/DeviceFamily.h>
+
 #ifdef  __cplusplus
 extern "C"
 {
 #endif
-
-#include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/Driver_Common.h>
-#include <DeviceFamily.h>
 
 #define ARM_FLASH_API_VERSION ARM_DRIVER_VERSION_MAJOR_MINOR(2,1)  /* API version */
 
@@ -73,8 +73,8 @@ typedef struct _ARM_FLASH_INFO {
   ARM_FLASH_SECTOR *sector_info;        ///< Sector layout information (NULL=Uniform sectors)
   #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
   const uint32_t          sector_count;       ///< Number of sectors
-  #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-  uint32_t                sector_count;       ///< Number of sectors - must be set at runtime for CC35XX
+  #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+  uint32_t                sector_count;       ///< Number of sectors - must be set at runtime for WFF3
   #else
     #error "Device family not currently supported"
   #endif

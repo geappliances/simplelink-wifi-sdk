@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2013-2012 ARM Limited. All rights reserved.
- * Copyright (c) 2024-2026, Texas Instruments Incorporated. All rights reserved.
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -23,14 +23,14 @@
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/Driver_Flash.h>
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/build_dependencies/flash_layout.h>
 
-#include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/dpl/HwiP.h>
-#include <DeviceFamily.h>
+#include <ti/drivers/dpl/HwiP.h>
+#include <ti/devices/DeviceFamily.h>
 
 
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #include DeviceFamily_constructPath(driverlib/flash.h) /* FAPI status codes */
     #include DeviceFamily_constructPath(driverlib/hapi.h) /* HAPI functions */
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     typedef struct
     {
         size_t regionBase;      /*!< physical Offset from base of Ext flash*/
@@ -79,8 +79,8 @@
 struct arm_flash_dev_t {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     const uint32_t memory_base;   /*!< FLASH memory base address */
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    uint32_t memory_base;         /*!< FLASH memory base address - must be set at runtime for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    uint32_t memory_base;         /*!< FLASH memory base address - must be set at runtime for WFF3 */
 #else
     #error "Device family not currently supported"
 #endif
@@ -136,8 +136,8 @@ static ARM_FLASH_INFO ARM_FLASH0_DEV_DATA =
     .sector_info  = NULL,  /* Uniform sector layout */
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     .sector_count = FLASH0_SIZE / FLASH0_SECTOR_SIZE,
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Since FLASH0_SIZE is a link-time variable for CC35XX,
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Since FLASH0_SIZE is a link-time variable for WFF3,
      * we cannot determine the sector count at compile-time.
      */
 #else
@@ -153,8 +153,8 @@ static struct arm_flash_dev_t ARM_FLASH0_DEV =
 {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     .memory_base = FLASH0_BASE_S,
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Since FLASH0_BASE_S is a link-time variable for CC35XX,
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Since FLASH0_BASE_S is a link-time variable for WFF3,
      * we cannot determine the memory_base at compile-time.
      */
 #else
@@ -216,8 +216,8 @@ static int32_t translateFAPIStatus(uint32_t fapiStatus)
 
     return status;
 }
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* CC35XX does not have a Flash API, so no implementation is needed. */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* WFF3 does not have a Flash API, so no implementation is needed. */
 #else
     #error "Device family not currently supported"
 #endif
@@ -240,7 +240,7 @@ static int32_t ARM_Flash_Initialize(ARM_Flash_SignalEvent_t cb_event)
         return ARM_DRIVER_ERROR;
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     /* Set link-time variable values for FLASH0_DEV structure */
     FLASH0_DEV->memory_base = (uint32_t) FLASH0_BASE_S;
     FLASH0_DEV->data->sector_count = FLASH0_SIZE / FLASH0_SECTOR_SIZE;
@@ -271,7 +271,7 @@ static int32_t ARM_Flash_Initialize(ARM_Flash_SignalEvent_t cb_event)
 
 static int32_t ARM_Flash_Uninitialize(void)
 {
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     XMEMWFF3_close(handle);
     handle = NULL;
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
@@ -315,7 +315,7 @@ static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
 
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     (void)memcpy(data, (void *)addr, cnt);
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     int_fast16_t status;
     /* addr is passed as a physical address. Subtract the physical base
      * address to get the offset into the KeyStore XMEM region.
@@ -357,7 +357,7 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
     HwiP_restore(key);
 
     status = translateFAPIStatus(fapi_status);
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     /* addr is passed as a physical address. Subtract the physical base
      * address to get the offset into the KeyStore XMEM region.
      * Have to discard const qualifer on data to match XMEMWFF3_write()
@@ -397,7 +397,7 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
     HwiP_restore(key);
 
     return status;
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     status = XMEMWFF3_erase(handle, (addr - FLASH0_DEV->memory_base), FLASH0_SECTOR_SIZE);
 
     HwiP_restore(key);
@@ -428,7 +428,7 @@ static int32_t ARM_Flash_EraseChip(void)
     HwiP_restore(key);
 
     return translateFAPIStatus(status);
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     /* Not supported for Osprey - only eraseSector present in flash driver */
     return ARM_DRIVER_ERROR;
 #else

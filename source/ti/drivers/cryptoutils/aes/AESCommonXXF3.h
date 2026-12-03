@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2025, Texas Instruments Incorporated
+ * Copyright (c) 2021-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -95,9 +95,9 @@ extern "C" {
 /* Max key length supported by HSM - needed for KeyStore material retrieval */
 #define AESCommonXXF3_256_KEY_LENGTH_BYTES (256U / 8U)
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     /* For CC27XX and CC23XX devices, below AES defines come from driverlib headers.
-     * For CC35XX devices, driverlib does NOT contain these defines.
+     * For WFF3 devices, driverlib does NOT contain these defines.
      * So, below defines are added.
      */
     #define AES_BLOCK_SIZE                          16U //!< Block size in number of bytes
@@ -201,8 +201,7 @@ typedef uint32_t KeyStore_PSA_KeyUsage;
  *
  *  @brief  Loads a key from the Key Store into the AES HW
  *
- *  @param [in]  key         Pointer to the CryptoKey object
- *  @param [out] keyAssetID  Pointer to the key asset ID
+ *  @param [in]  key         Pointer to a CryptoKey object
  *  @param [in]  targetAlg   The target algorithm
  *  @param [in]  targetUsage The target usage
  *
@@ -211,7 +210,6 @@ typedef uint32_t KeyStore_PSA_KeyUsage;
  *  @retval AES_STATUS_KEYSTORE_GENERIC_ERROR  Generic error
  */
 int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
-                                               uint32_t *keyAssetID,
                                                KeyStore_PSA_Algorithm targetAlg,
                                                KeyStore_PSA_KeyUsage targetUsage);
 /*! @endcond */

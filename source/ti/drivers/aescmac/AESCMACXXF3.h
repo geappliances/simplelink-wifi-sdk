@@ -60,7 +60,7 @@
  *  is in external PSRAM and exceeds the HSM input bounce-buffer size.
  *  Returns #AESCMAC_STATUS_FEATURE_NOT_SUPPORTED in that case.
  *  Use #AESCMAC_RETURN_BEHAVIOR_BLOCKING or #AESCMAC_RETURN_BEHAVIOR_POLLING instead.
- *  See #HSMXXF3_BounceBuffers.
+ *  See @ref HSMXXF3_BounceBuffers.
  *
  *  # Runtime Parameter Validation #
  *  The driver implementation does not perform runtime checks for most input parameters.
@@ -81,7 +81,7 @@
 
 #include <ti/devices/DeviceFamily.h>
 
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
     #include DeviceFamily_constructPath(inc/hw_types.h)
     #include DeviceFamily_constructPath(driverlib/aes.h)
 #endif
@@ -100,8 +100,8 @@ extern "C" {
     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define AESCMACXXF3_DEFAULT_AUTOCFG \
         ((uint32_t)AES_AUTOCFG_AESSRC_TXTXBUF | (uint32_t)AES_AUTOCFG_TRGAES_WRBUF3 | (uint32_t)AES_AUTOCFG_BUSHALT_EN)
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Not used for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Not used for WFF3 */
 #else
     #error "Unsupported DeviceFamily_Parent for AESCMACXXF3!"
 #endif
@@ -114,8 +114,8 @@ extern "C" {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X0) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define AESCMACXXF3_DMA_CONFIG ((uint32_t)AES_DMA_ADRCHA_BUF0 | (uint32_t)AES_DMA_TRGCHA_AESSTART)
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Not used for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Not used for WFF3 */
 #else
     #error "Unsupported DeviceFamily_Parent for AESCMACXXF3!"
 #endif
@@ -146,7 +146,7 @@ typedef struct
     AESCMAC_OperationType operationType;
     AESCMAC_OperationalMode operationalMode;
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     uint8_t *input;
     size_t inputLength;
     uint32_t tempAssetID;

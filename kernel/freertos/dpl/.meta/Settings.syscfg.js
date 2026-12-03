@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -102,6 +102,13 @@ var cc35xxDeviceFiles = [
     "dpl/TimestampPWFF3_freertos.c"
 ];
 
+var cc37xxDeviceFiles = [
+    "dpl/ClockPWFF3_freertos.c",
+    "dpl/HwiPWFF3_freertos.c",
+    "dpl/PowerWFF3_freertos.c",
+    "dpl/TimestampPWFF3_freertos.c"
+];
+
 function getStartupFiles(family)
 {
     var startupFile;
@@ -130,7 +137,7 @@ function getCFiles(kernel)
         return dplFiles.concat(cc23x0r2DeviceFiles, getStartupFiles("cc23x0r2"));
     } else if (system.deviceData.deviceId.match(/CC23.0R5/)) {
         return dplFiles.concat(cc23x0r5DeviceFiles, getStartupFiles("cc23x0r5"));
-    } else if (system.deviceData.deviceId.match(/CC23.1R10/)) {
+    } else if (system.deviceData.deviceId.match(/CC23.1R(7|10)/)) {
         return dplFiles.concat(cc23x1r10DeviceFiles, getStartupFiles("cc23x1r10"));
     } else if (system.deviceData.deviceId.match(/CC27../)) {
         return dplFiles.concat(cc27xxDeviceFiles, getStartupFiles("cc27xx"));
@@ -138,6 +145,8 @@ function getCFiles(kernel)
         return dplFiles.concat(cc283xDeviceFiles, getStartupFiles("cc283x"));
     } else if (system.deviceData.deviceId.match(/CC35../)) {
         return dplFiles.concat(cc35xxDeviceFiles, getStartupFiles("cc35xx"));
+    } else if (system.deviceData.deviceId.match(/CC37../)) {
+        return dplFiles.concat(cc37xxDeviceFiles, getStartupFiles("cc37xx"));
     } else {
         return dplFiles;
     }

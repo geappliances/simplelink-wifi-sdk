@@ -51,10 +51,10 @@
 #include <third_party/hsmddk/include/Config/cs_driver.h>
 #include <third_party/hsmddk/include/Config/cs_adapter.h>
 
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 
 // Host hardware platform specific extensions
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <third_party/hsmddk/include/Config/cc35xx/cs_hwpal_ext.h>
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #include <third_party/hsmddk/include/Config/cc27xx/cs_hwpal_ext.h>

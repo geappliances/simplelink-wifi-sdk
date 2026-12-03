@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2025, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -335,7 +335,7 @@ typedef void (*Watchdog_InitFxn)(Watchdog_Handle handle);
  *  @brief      A function pointer to a driver specific implementation of
  *              Watchdog_open().
  */
-typedef Watchdog_Handle (*Watchdog_OpenFxn)(Watchdog_Handle handle, Watchdog_Params *params);
+typedef Watchdog_Handle (*Watchdog_OpenFxn)(Watchdog_Handle handle, const Watchdog_Params *params);
 
 /*!
  *  @brief      A function pointer to a driver specific implementation of
@@ -482,7 +482,7 @@ extern void Watchdog_init(void);
  *  @sa     Watchdog_init()
  *  @sa     Watchdog_close()
  */
-extern Watchdog_Handle Watchdog_open(uint_least8_t index, Watchdog_Params *params);
+extern Watchdog_Handle Watchdog_open(uint_least8_t index, const Watchdog_Params *params);
 
 /*!
  *  @brief  Function to initialize the #Watchdog_Params structure to its defaults

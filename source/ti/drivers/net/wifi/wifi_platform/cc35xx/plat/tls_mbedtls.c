@@ -396,10 +396,8 @@ void tls_deinit(void *tls_ctx)
 	tls_conf_deinit(tls_ctx_global.tls_conf);
 	os_free(tls_ctx_global.ca_cert_file);
 	os_free(tls_ctx_global.ocsp_stapling_response);
-	char *openssl_ciphers; /*(allocated in tls_init())*/
-	*(const char **)&openssl_ciphers =
-	  tls_ctx_global.init_conf.openssl_ciphers;
-	os_free(openssl_ciphers);
+	/*(cast away const: buffer allocated mutable in tls_init())*/
+	os_free((void *)tls_ctx_global.init_conf.openssl_ciphers);
   #ifdef MBEDTLS_SSL_SESSION_TICKETS
 	mbedtls_ssl_ticket_free(&tls_ctx_global.ticket_ctx);
   #endif
@@ -1184,6 +1182,8 @@ static const mbedtls_ecp_group_id grp_suiteb_192[] = {
         MBEDTLS_ECP_DP_NONE
 };
 
+static const int sig_hashes_suiteb192[] = { MBEDTLS_MD_SHA384, MBEDTLS_MD_NONE };
+
 __attribute_noinline__
 static int
 tls_mbedtls_append_ciphersuite (int *ids, int nids, int idsz, const int *x, int xsz)
@@ -1732,13 +1732,14 @@ static int tls_mbedtls_set_certs(struct tls_conf *tls_conf,
 
 	if (params->private_key || params->private_key_blob) {
 		size_t len = params->private_key_blob_len;
-		u8 *data;
-		*(const u8 **)&data = params->private_key_blob;
+		const u8 *data = params->private_key_blob;
+		u8 *file_data = NULL;
 		if (len && data[len-1] != '\0' && tls_mbedtls_data_is_pem(data))
 			++len; /*(include '\0' in len for PEM)*/
-		if (params->private_key
-		    && tls_mbedtls_readfile(params->private_key, &data, &len)) {
-			return -1;
+		if (params->private_key) {
+			if (tls_mbedtls_readfile(params->private_key, &file_data, &len))
+				return -1;
+			data = file_data;
 		}
 		const char *pwd = params->private_key_passwd;
 	  #if MBEDTLS_VERSION_NUMBER >= 0x03000000 /* mbedtls 3.0.0 */
@@ -1755,8 +1756,8 @@ static int tls_mbedtls_set_certs(struct tls_conf *tls_conf,
 			pwd ? os_strlen(pwd) : 0);
 	  #endif
 		if (params->private_key) {
-			forced_memzero(data, len);
-			os_free(data);
+			forced_memzero(file_data, len);
+			os_free(file_data);
 		}
 		if (ret < 0) {
 			elog(ret, "mbedtls_pk_parse_key");
@@ -1923,7 +1924,7 @@ static int tls_mbedtls_set_params(struct tls_conf *tls_conf,
 		  grp_suiteb_192);
 
           mbedtls_ssl_conf_sig_hashes(&tls_conf->conf,
-                 (int[]){ MBEDTLS_MD_SHA384, MBEDTLS_MD_NONE });
+                 sig_hashes_suiteb192);
 
 	}
 	else
@@ -3271,10 +3272,8 @@ tls_mbedtls_verify_cert_event (struct tls_connection *conn,
 	init_conf->event_cb(init_conf->cb_ctx, TLS_PEER_CERTIFICATE, &ev);
 
 	wpabuf_free(certbuf);
-	char **altsubject;
-	*(const char ***)&altsubject = ev.peer_cert.altsubject;
 	for (size_t i = 0; i < ev.peer_cert.num_altsubject; ++i)
-		os_free(altsubject[i]);
+		os_free((void *)ev.peer_cert.altsubject[i]);
 }
 
 

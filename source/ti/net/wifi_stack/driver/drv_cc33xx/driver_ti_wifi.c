@@ -114,10 +114,10 @@
 #define SCHED_MAX_W_SIZE (0x3FFFFFFF) //microSec  63x16M ~ 1000sec ~ 16 min.-- this is the FW limit
 #define SCHED_MAX_W_SIZE_HOST (900000) //15 mintes taking gap form FW:SCHED_MAX_W_SIZE
 
-// for MBO:
-// if a related packet is received while the action it requires cannot be started due to other ongoing operation,
-// we reinsert it into the CME queue. To prevent endless retries, we drop the packet once this threshold is reached.
-#define RX_PACKET_REINSERTION_THRESHOLD (8000)
+// For MBO BTM processing:
+// When BTM packet arrives but wlan_operation protection blocks processing, the packet is stored
+// and retried when protection clears. This threshold prevents endless retries by limiting attempts.
+#define RX_PACKET_REINSERTION_THRESHOLD (500)
 
 
 #define EAPOLS_TX_TIMEOUT (200)
@@ -264,6 +264,11 @@ ti_driver_ifData_t * getDriverForRoleId(uint32_t aRoleId, struct wpa_global *apG
     struct wpa_supplicant *wpa_s;
     ti_driver_ifData_t *pDrv;
 
+    // Role is not up (e.g. already removed while frames are still in queue).
+    // Must be checked before the iface walk: a not-yet-enabled interface also
+    // holds roleId == ROLE_ID_NONE and would otherwise be returned by mistake.
+    if (ROLE_ID_NONE == aRoleId)
+        return NULL;
 
     // Make sure ifaces is valid. It may be NULL in case of a race where interface
     // is down before a received packet is handled
@@ -985,7 +990,7 @@ static int32_t buildApChannelsCapability(RoleType_e roleType,
     uint8_t *pChanList = NULL;
     uint32_t freqBase = 0;
     uint8_t chanListLen = 0, j = 0;
-    int8_t  maxTxPower = 0;
+    int8_t  regulatoryMaxTxPower = 0;
     uint8_t numSupported = 0, i = 0;
     channelCapability_t channelCapability = {0};
     int32_t ret = 0;
@@ -1071,15 +1076,15 @@ static int32_t buildApChannelsCapability(RoleType_e roleType,
         hwMode->channels[j].chan = pChanList[i];
         hwMode->channels[j].freq = (hwMode->channels[j].chan * 5) + freqBase;
 
-        ret = regulatoryDomain_getChMaxPower(hwMode->channels[j].chan, &maxTxPower);
+        ret = regulatoryDomain_getChMaxPower(hwMode->channels[j].chan, NULL, &regulatoryMaxTxPower);
         if (ret)
         {
-            if (maxTxPower < 0)
+            if (regulatoryMaxTxPower < 0)
             {
                 GTRACE(GRP_GENERAL_ERROR, "channel %d: negative max_tx_power %d dBm, clamping to 0",
-                       hwMode->channels[j].chan, maxTxPower);
+                       hwMode->channels[j].chan, regulatoryMaxTxPower);
             }
-            hwMode->channels[j].max_tx_power = (u8)MAX((int8_t)0, maxTxPower);
+            hwMode->channels[j].max_tx_power = (u8)MAX((int8_t)0, regulatoryMaxTxPower);
         }
 
         /* Channel 14 frequency breaks frequency offset calculation */
@@ -1720,6 +1725,13 @@ int ti_driver_send_l2_data(ti_driver_ifData_t *pDrv,
         goto fail;
     }
 
+    if (link >= WLANLINKS_MAX_LINKS)
+    {
+        GTRACE(GRP_DRIVER_CC33, "ti_driver_send_l2_data: hlid out of bounds!  NetifId = %d\n\r", link);
+        status = -1;
+        goto fail;
+    }
+
     ///////////////////////////////////////////////////////
     /* Insert Tx MGMT packet from hostap to the driver without the Ethernet header (having WLAN header under it) */
     if (TIWDRV_MGMT_ETH_TYPE == proto)
@@ -1734,7 +1746,7 @@ int ti_driver_send_l2_data(ti_driver_ifData_t *pDrv,
         if (!pMgmtPkt)
         {
             GTRACE(GRP_DRIVER_CC33, "ti_driver_send_l2_data: Failed to allocate TMgmtPktDesc for Tx MGMT packet\n\r");
-            CME_PRINT_REPORT_ERROR ("\r\nti_driver_send_l2_data: Failed to allocate TMgmtPktDesc for Tx MGMT packet\n\r");
+            CME_PRINT_REPORT_ERROR ("\n\rti_driver_send_l2_data: Failed to allocate TMgmtPktDesc for Tx MGMT packet\n\r");
             status = -1;
             goto fail;
         }
@@ -1849,7 +1861,7 @@ int ti_driver_send_l2_data(ti_driver_ifData_t *pDrv,
         pEthHead  = os_malloc(sizeof(TEthernetHeader));
         if (!pEthHead)
         {
-            TX_DATA_SEND_PRINT("ti_driver_send_l2_data: Failed to allocate TEthernetHeader for Tx data packet:%s\n\r", __FUNCTION__);
+            TX_DATA_SEND_PRINT("\n\rti_driver_send_l2_data: Failed to allocate TEthernetHeader for Tx data packet:%s\n\r", __FUNCTION__);
             status = -1;
             goto fail;
         }
@@ -2329,6 +2341,7 @@ int Wlan_RoleDown_from_CME_thread(WlanRole_e roleType, unsigned long int timeout
     uint32_t role_bitmap;
     int32_t ret = 0;
     uint8_t calledFromCmeThread = 1;
+    RoleType_e cmeRoleType = Role_getTypeFromWlanRole(roleType);
 
     HOOK(HOOK_WLAN_IF);
 
@@ -2353,19 +2366,19 @@ int Wlan_RoleDown_from_CME_thread(WlanRole_e roleType, unsigned long int timeout
     role_bitmap = CME_GetStartedRoleBitmap();
 
 
-    if (ROLE_IS_TYPE_STA(roleType))
+    if (ROLE_IS_TYPE_STA(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_STA);
 
         ret = CME_WlanSetMode(calledFromCmeThread,role_bitmap, timeout, 0);
     }
-    else if (ROLE_IS_TYPE_AP(roleType))
+    else if (ROLE_IS_TYPE_AP(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_AP);
 
         ret = CME_WlanSetMode(calledFromCmeThread,role_bitmap, timeout, 0);
     }
-    else if (ROLE_IS_TYPE_TRANSCEIVER(roleType))
+    else if (ROLE_IS_TYPE_TRANSCEIVER(cmeRoleType))
     {
         if (0 == (role_bitmap & BIT_x(ROLE_TRANSCEIVER)))
         {
@@ -2385,7 +2398,7 @@ int Wlan_RoleDown_from_CME_thread(WlanRole_e roleType, unsigned long int timeout
         role_bitmap = CME_GetStartedRoleBitmap();
 
     }
-    else if (ROLE_IS_TYPE_DEVICE(roleType))
+    else if (ROLE_IS_TYPE_DEVICE(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_DEVICE);
 
@@ -3044,6 +3057,11 @@ int ti_driver_cancel_remain_on_channel(void *apPriv)
     Channel_e chan;
     uint8_t/*RadioBand_e*/ band;
 
+    if (NULL == pDrv)
+    {
+        return -1;
+    }
+
     //wpa_printf(MSG_ERROR, "ti_driver: lock3");
     osi_LockObjLock(&g_offChannelDev.p_remain_channel_mutex , OSI_WAIT_FOREVER);
 
@@ -3078,8 +3096,9 @@ int ti_driver_cancel_remain_on_channel(void *apPriv)
     }
 
     //if the cancel is for off-channel device
-    if(ROLE_IS_TYPE_AP_BASED_OR_DEVICE(pDrv->roleType) &&
-            (pDrv->capa.flags & WPA_DRIVER_FLAGS_OFFCHANNEL_TX) && pDrv)
+    if(pDrv &&
+            ROLE_IS_TYPE_AP_BASED_OR_DEVICE(pDrv->roleType) &&
+            (pDrv->capa.flags & WPA_DRIVER_FLAGS_OFFCHANNEL_TX))
     {
        wpa_printf(MSG_INFO, "ti_driver_cancel_remain_on_channel stopDevOffchannelRole");
        stopDevOffchannelRole(pDrv);
@@ -3279,6 +3298,13 @@ int ti_send_mgmt_frame(void *apPriv,
         status = -1;
         goto fail;
     }
+    if (link >= WLANLINKS_MAX_LINKS)
+    {
+        GTRACE(GRP_DRIVER_CC33, "ti_driver_send_l2_data: hlid out of bounds!  NetifId = %d", link);
+        CME_PRINT_REPORT_ERROR("\n\rERROR !!!rti_driver_send_l2_data: hlid out of bounds!  NetifId = %d\n\r", link);
+        status = -1;
+        goto fail;
+    }
      //CME_PRINT_REPORT("\n\rti_driver:  roleType:%d hlid:%d  NetifId:%d\n\r", pDrv->roleType,link,uNetIfId);
 
     if( (pTxCtrl->aEncryptMgmt[link]) &&
@@ -3367,7 +3393,7 @@ RoleType_e drv_getStaIface(struct wpa_global *apGlobal, struct wpa_supplicant **
     // Expected mainly for irrelevant driver commands, still we shouldn't crush.
     //
     //
-    if ((apGlobal==NULL) || (NULL == apGlobal->ifaces))
+    if ((NULL == apGlobal) || (NULL == apGlobal->ifaces))
     {
         CME_PRINT_REPORT_ERROR("\r\nERROR ! apGlobal or apGlobal->ifaces is NULL");
         return ROLE_TYPE_NONE;
@@ -3375,23 +3401,30 @@ RoleType_e drv_getStaIface(struct wpa_global *apGlobal, struct wpa_supplicant **
 
     wpa_s = apGlobal->ifaces;
     pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
+    if (NULL == pDrv)
+    {
+        return ROLE_TYPE_NONE;
+    }
 
     if (ROLE_IS_TYPE_STA_BASED(pDrv->roleType))
     {
         roleType = pDrv->roleType;
     }
     else
-    // supports 2 roles at most. If first role isn't a STA based role,
-    // check if there's another role.
     {
         while (NULL != wpa_s->next)
         {
             wpa_s = wpa_s->next;
             pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
+            if (NULL == pDrv)
+            {
+                return ROLE_TYPE_NONE;
+            }
 
             if (ROLE_IS_TYPE_STA_BASED(pDrv->roleType))
             {
                 roleType = pDrv->roleType;
+                break;
             }
         }
     }
@@ -3418,30 +3451,37 @@ RoleType_e drv_getDeviceIface(struct wpa_global *apGlobal, struct wpa_supplicant
     // Expected mainly for irrelevant driver commands, still we shouldn't crush.
     //
     //
-    if ((apGlobal==NULL) || (NULL == apGlobal->ifaces))
+    if ((NULL == apGlobal) || (NULL == apGlobal->ifaces))
     {
         CME_PRINT_REPORT_ERROR("\r\nERROR ! apGlobal or apGlobal->ifaces is NULL");
         return ROLE_TYPE_NONE;
     }
     wpa_s = apGlobal->ifaces;
     pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
+    if (NULL == pDrv)
+    {
+        return ROLE_TYPE_NONE;
+    }
 
     if (ROLE_IS_TYPE_DEVICE(pDrv->roleType))
     {
         roleType = pDrv->roleType;
     }
     else
-    // supports 2 roles at most. If first role isn't a STA based role,
-    // check if there's another role.
     {
         while (NULL != wpa_s->next)
         {
             wpa_s = wpa_s->next;
             pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
+            if (NULL == pDrv)
+            {
+                return ROLE_TYPE_NONE;
+            }
 
             if (ROLE_IS_TYPE_DEVICE(pDrv->roleType))
             {
                 roleType = pDrv->roleType;
+                break;
             }
         }
     }
@@ -3898,7 +3938,8 @@ static int setDriverCapabilities(ti_driver_ifData_t *apDrv)
                          | WPA_DRIVER_CAPA_KEY_MGMT_SAE
 #endif                         
                          | WPA_DRIVER_CAPA_KEY_MGMT_FT
-                         | WPA_DRIVER_CAPA_KEY_MGMT_FT_PSK;
+                         | WPA_DRIVER_CAPA_KEY_MGMT_FT_PSK
+                         | WPA_DRIVER_CAPA_KEY_MGMT_FT_802_1X_SHA384;
 
     apDrv->capa.enc = WPA_DRIVER_CAPA_ENC_CCMP
 #ifdef CONFIG_IEEE80211W
@@ -4127,8 +4168,8 @@ static void sendEventDeauthDisassoc(ti_driver_ifData_t *apDrv, uint32_t aType,
     char macStr[MAC_STR_LEN];
     union wpa_event_data event;
     uint32  minLen = WLAN_HDR_LEN + sizeof(apMngPack->u.deauth);
-    uint16 reason_code;
-    enum wpa_event_type   type;
+    uint16 reason_code = 0;
+    enum wpa_event_type   type = -1;
 
     GET_MAC_STR(apMngPack->bssid, macStr);
 
@@ -4152,6 +4193,13 @@ static void sendEventDeauthDisassoc(ti_driver_ifData_t *apDrv, uint32_t aType,
                     apDrv->associated,MAC2STR(apMngPack->bssid),  MAC2STR(apDrv->authBssid), MAC2STR(apDrv->currBssid));
 
         return;
+    }
+
+    /* Close RX data path before markDisconnected() zeroes currBssid (OSPREY_MX-1679) */
+    if (apDrv->associated)
+    {
+        uint32_t apLink = udataNet_GetTxMgmtLink(TIWDRV_NETIF_ID_STA, apDrv->currBssid);
+        udata_SetRxState(apLink, LINK_STATE_CLOSED);
     }
 
     markDisconnected(apDrv, 2238);
@@ -4221,7 +4269,7 @@ static void sendEventUnprotDeauthDisassoc(ti_driver_ifData_t *apDrv, uint32_t aT
     char macStr[MAC_STR_LEN];
     union wpa_event_data event;
     uint32  minLen = WLAN_HDR_LEN + sizeof(apMngPack->u.deauth);
-    uint16 reason_code;
+    uint16 reason_code = 0;
     enum wpa_event_type  type;
 
     GET_MAC_STR(apMngPack->bssid, macStr);
@@ -4417,14 +4465,19 @@ ti_driver_ifData_t * drv_getDriverFromDescriptor (void *descriptor)
     //scan results coming on the system hlid
     if (desc->hlid == WLANLINKS_SYSTEM_HLID)
     {
-        /* we are not have any link id yet ROLE_STA */
+        //this is a STA based link
         roleId = drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_STA);
         if(roleId == ROLE_ID_NONE)
         {
-        	//can happen right after role is down if some frames are still in queue
-            GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
-            CME_PRINT_REPORT_ERROR("\n\rdrv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
-        	goto fail;
+            //it still can be p2p cl link
+            roleId = drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_P2P_CL);
+            if(roleId == ROLE_ID_NONE)
+            {
+                //can happen right after role is down if some frames are still in queue
+                GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
+                CME_PRINT_REPORT_ERROR("\n\rdrv_getDriverFromDescriptor :ROLE_STA was deactivate, drop frame");
+                goto fail;
+            }
         }
         pDrv   = getDriverForRoleId(roleId, gpSupplicantGlobals);
     }
@@ -4534,14 +4587,19 @@ void drv_handleRxMngPacket(void *descriptor)
     //scan results coming on the system hlid
     if (desc->hlid == WLANLINKS_SYSTEM_HLID)
     {
-        /* we are not have any link id yet ROLE_STA */
+       //this is a STA BASED link
         roleId = drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_STA);
         if(roleId == ROLE_ID_NONE)
         {
-        	//can happen right after role is down if some frames are still in queue
-            GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
-            CME_PRINT_REPORT_ERROR("\n\rdrv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
-        	goto fail;
+            //maybe this is a p2p cl link
+            roleId = drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_P2P_CL);
+            if(roleId == ROLE_ID_NONE)
+            {
+                //can happen right after role is down if some frames are still in queue
+                GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
+                CME_PRINT_REPORT_ERROR("\n\rdrv_handleRxMngPacket :ROLE_STA was deactivate, drop frame");
+                goto fail;
+            }
         }
         pDrv   = getDriverForRoleId(roleId, gpSupplicantGlobals);
     }
@@ -4617,6 +4675,12 @@ void drv_handleRxMngPacket(void *descriptor)
         }
     }
 
+    if (NULL == pDrv)
+    {
+        GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket : NULL driver pointer, drop packet");
+        goto fail;
+    }
+
     //GTRACE(GRP_DRIVER_CC33, "drv_handleRxMngPacket Handle Mgmt packets");
     // Handle management packets
     fc = le_to_host16(pMngPack->frame_control);
@@ -4661,7 +4725,7 @@ void drv_handleRxMngPacket(void *descriptor)
     }
 
     // For AP role, just forward the packet to supplicant
-    if (ROLE_IS_TYPE_AP_BASED(pDrv->roleType))
+    if (pDrv && ROLE_IS_TYPE_AP_BASED(pDrv->roleType))
     {
         Bool32 notifySupp = ( (WLAN_FC_STYPE_AUTH == stype)         ||
                               (WLAN_FC_STYPE_ASSOC_REQ == stype)    ||
@@ -5176,9 +5240,10 @@ void drv_handleRxMngPacket(void *descriptor)
                                 gBtmCtr = 0;
                                 GTRACE(GRP_DRIVER_CC33, "BTM: retries threshold exceeded, dropping the frame");
                                 gBssTransitionState = NO_TRANSITION;
+                                CME_SetBtmPending(NULL);
                                 break;
                             }
-                            
+
                             // In case of protected frames, the security header is removed during processing.
                             // Since we are resending the frame to the function, we must clear the protection bit the first
                             // time to prevent attemting to remove the security header again.
@@ -5187,8 +5252,15 @@ void drv_handleRxMngPacket(void *descriptor)
                                 pMngPack->frame_control &= ~(1 << DOT11_FC_WEP_SHIFT);
                             }
 
-                            GTRACE(GRP_DRIVER_CC33, "BTM: starting wlan_supplicant_operation failed, reinserting packet to queue, gBtmCtr: %d", gBtmCtr);
-                            CME_NotifyRxMngPack(descriptor);
+                            GTRACE(GRP_DRIVER_CC33, "BTM: starting wlan_supplicant_operation failed, storing descriptor for deferred processing, gBtmCtr: %d", gBtmCtr);
+                            // If there's already a pending descriptor, free it (new BTM takes priority)
+                            if (CME_IsBtmPending())
+                            {
+                                GTRACE(GRP_DRIVER_CC33, "BTM: Freeing previous pending descriptor");
+                                RxBufFree(CME_GetBtmPendingDescriptor());
+                            }
+                            CME_SetBtmPending(descriptor);
+
                             rc = RX_DONT_FREE;
                         }
                     }
@@ -5304,6 +5376,11 @@ void drv_handleUnprotRxDeauth (void *descriptor, uint32 roleId)
     ti_driver_ifData_t      *pDrv;
 
     pDrv   = getDriverForRoleId(roleId, gpSupplicantGlobals);
+    if (NULL == pDrv)
+    {
+        RxBufFree(desc);
+        return;
+    }
     /* Get the mac header location in the packet Buffer */
     pMngPack = (struct ieee80211_mgmt *)(uint8_t*)RX_BUF_DATA(desc);
 
@@ -5403,7 +5480,7 @@ void drv_handleRxEapol(void *aDesc)
     HOOK(HOOK_IN_DRIVER_TI_WIFI);
 
     RxIfDescriptor_t *desc = (RxIfDescriptor_t *)aDesc;
-    ti_driver_ifData_t     *pDrv;
+    ti_driver_ifData_t     *pDrv = NULL;
     uint8_t netif = TIWDRV_NETIF_NUM;
     tiwdrv_if_mode_e netifMode = TIWDRV_IF_MODE_UNKNOWN;
     uint32_t roleId = 0;
@@ -5542,6 +5619,8 @@ void drv_lowAck(struct wpa_global *apGlobal, uint32_t aRoleId,
     char macStr[MAC_STR_LEN];
     TMacAddr        pPeerAdd;
     uint32_t i, staBitsMask=1;
+
+    os_memset(pPeerAdd, 0, sizeof(pPeerAdd));
     ti_driver_ifData_t *pDrv;
     union wpa_event_data eventData;
 
@@ -6036,7 +6115,7 @@ void ti_driver_p2p_group_removed(struct wpa_supplicant *wpa_s)
     ti_driver_ifData_t *pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
     RoleType_e roleType = pDrv->roleType;
 
-    CME_PRINT_REPORT("\n\r P2P Group REMOVED roleType:%d gP2pGroupRoleType=%d gP2pGroupRole=%d",roleType, gP2pGroupRoleType, gP2pGroupRole);
+    CME_PRINT_REPORT("\n\rti_driver: P2P Group REMOVED roleType:%d gP2pGroupRoleType=%d gP2pGroupRole=%d",roleType, gP2pGroupRoleType, gP2pGroupRole);
     GTRACE(GRP_DRIVER_CC33, "ti_driver: P2P Group REMOVED roleid=%d roleType=%d, wpa_s=%p",
             pDrv->roleId, roleType, wpa_s);
 
@@ -6047,11 +6126,9 @@ void ti_driver_p2p_group_removed(struct wpa_supplicant *wpa_s)
     gCmeP2pInfo.p2pFindStopping = FALSE;
     gCmeP2pInfo.p2pConnectPending = FALSE;
 
-    // release connection related flags on device role
-    cmeP2pClearAll();
-        
-    //notify host that group was removed
-    CmeP2pGroupRemovedNotify(roleType);
+    // Host notification (and device role flags cleanup) is done from the CME context,
+    // after the removal teardown that is still running here completes
+    CME_P2pGroupRemoved(pDrv->roleId, roleType);
 }
 #endif
 

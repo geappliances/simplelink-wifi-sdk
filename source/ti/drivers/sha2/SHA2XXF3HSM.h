@@ -43,7 +43,7 @@
  *  buffer is in PSRAM or external flash and the input length exceeds the input
  *  bounce buffer size. Returns #SHA2_STATUS_UNSUPPORTED in that case.
  *  Use #SHA2_RETURN_BEHAVIOR_BLOCKING or #SHA2_RETURN_BEHAVIOR_POLLING instead.
- *  See #HSMXXF3_BounceBuffers.
+ *  See @ref HSMXXF3_BounceBuffers.
  */
 #ifndef ti_drivers_sha2_SHA2XXF3HSM__include
 #define ti_drivers_sha2_SHA2XXF3HSM__include
@@ -108,7 +108,7 @@ typedef struct
     bool isOpen;
     volatile bool operationInProgress;
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     bool driverCreatedKeyAsset;
 #endif
 } SHA2XXF3HSM_Object;

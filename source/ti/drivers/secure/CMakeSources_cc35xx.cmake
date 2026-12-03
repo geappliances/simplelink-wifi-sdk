@@ -38,6 +38,8 @@ set(SOURCES_SEC_ONLY_CC35XX
     ../cryptoutils/cryptokey/CryptoKeyKeyStore_PSA_helpers.c
     ../cryptoutils/cryptokey/CryptoKeyKeyStore_PSA.c
     ../ecdsa/ECDSAXXF3HSM.c
+    ../ECIES.c
+    ../ecies/ECIESXXF3HSM.c
     # ../ecjpake/ECJPAKECC26X2.c
     ../eddsa/EDDSAXXF3HSM.c
     ../psa/ti_psa_crypto.c

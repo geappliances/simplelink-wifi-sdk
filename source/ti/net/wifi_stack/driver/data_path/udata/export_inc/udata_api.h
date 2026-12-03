@@ -527,6 +527,10 @@ void udata_RegisterSecuritySeqHandler(TSecuritySeqHandler cb, void *ctx);
  */
 TMgmtPktDesc *udata_AllocTxMgmtPacket(uint32_t uHeaderLen,uint32_t uPayloadLen,TEthernetHeader *pEthHead);
 TTxCtrlBlk *udata_AllocTxDataPacket( uint32_t uPayloadLen,uint32_t uHeaderLen,TEthernetHeader *pEthHead );
+#ifdef TI_ZERO_COPY_TX
+TTxCtrlBlk *udata_AllocTxDataPacketZeroCopy(uint32_t uPayloadLen, uint32_t uHeaderLen,
+                                              TEthernetHeader *pEthHead, uint8_t *pPayloadPtr);
+#endif /* TI_ZERO_COPY_TX */
 
 
 /* \brief   submits a management packet for transmission. The TMgmtPktDesc with its

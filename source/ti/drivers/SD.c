@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2017, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -114,7 +114,7 @@ int_fast16_t SD_initialize(SD_Handle handle)
 /*
  *  ======== SD_open ========
  */
-SD_Handle SD_open(uint_least8_t index, SD_Params *params)
+SD_Handle SD_open(uint_least8_t index, const SD_Params *params)
 {
     SD_Handle handle = NULL;
 
@@ -124,7 +124,7 @@ SD_Handle SD_open(uint_least8_t index, SD_Params *params)
         /* If params are NULL use defaults */
         if (params == NULL)
         {
-            params = (SD_Params *)&SD_defaultParams;
+            params = &SD_defaultParams;
         }
 
         /* Get handle for this driver instance */

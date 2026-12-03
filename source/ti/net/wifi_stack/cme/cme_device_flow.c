@@ -304,6 +304,12 @@ static void supplicantRunDevice()
 #endif
         params.wpa_debug_show_keys = 0;
         pGlobal = wpa_supplicant_init(&params);
+        if (NULL == pGlobal)
+        {
+            CME_PRINT_REPORT_ERROR("\n\rwpa_supplicant_init failed");
+            return;
+        }
+
         pGlobal->p2p_disabled = 0;
     }
     else

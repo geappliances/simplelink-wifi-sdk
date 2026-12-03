@@ -1,6 +1,6 @@
 /*
- *  Copyright The Mbed TLS Contributors
  *  Copyright (c) 2022-2026 Texas Instruments Incorporated
+ *  Copyright The Mbed TLS Contributors
  *  SPDX-License-Identifier: Apache-2.0
  *
  *  Licensed under the Apache License, Version 2.0 (the "License"); you may
@@ -80,7 +80,7 @@
     #include <ti/drivers/sha2/SHA2CC26X2.h>
     #include <ti/drivers/trng/TRNGCC26XX.h>
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #include <ti/drivers/aescbc/AESCBCXXF3.h>
     #include <ti/drivers/aesccm/AESCCMXXF3.h>
     #include <ti/drivers/aescmac/AESCMACXXF3.h>
@@ -95,6 +95,10 @@
     #ifdef ENABLE_TI_CRYPTO_SHA3
         #include <ti/drivers/SHA3.h>
         #include <ti/drivers/sha3/SHA3XXF3HSM.h>
+    #endif
+    #ifdef ENABLE_TI_CRYPTO_RSA
+        #include <ti/drivers/RSA.h>
+        #include <ti/drivers/rsa/RSAXXF3HSM.h>
     #endif
 
     #include <ti/drivers/cryptoutils/utils/CryptoUtils.h>
@@ -144,20 +148,6 @@ static uint8_t keyAlgorithmsLength = 0;
 #ifndef PSA_OUTPUT_BUF_SIZE
     #define PSA_OUTPUT_BUF_SIZE PSA_KEY_EXPORT_ECC_PUBLIC_KEY_MAX_SIZE(PSA_ECC_MAX_CURVE_BITS)
 #endif
-
-/* Memory buffer for largest supported generated key, hash, shared secret, or
- * MAC to avoid malloc. Word-aligned to support HSM output buffer address
- * requirement.
- */
-static uint8_t localBuf[PSA_OUTPUT_BUF_SIZE] __attribute__((aligned(4)));
-
-#ifdef ENABLE_TI_CRYPTO_RNG
-    #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
-/* Buffer used to byte-swap ECC curve order for key generation */
-static uint8_t curveOrder[PSA_BITS_TO_BYTES(PSA_ECC_MAX_CURVE_BITS)] __attribute__((aligned(4)));
-    #endif
-#endif /* ENABLE_TI_CRYPTO_RNG */
 
 /* The default value of psa_crypto_ns_caller must be false to support S-only builds.
  * For TFM-enabled builds, tfm_crypto_api_dispatcher() will set this flag for each PSA call.
@@ -217,7 +207,7 @@ typedef enum
     #define TRNG_Object    TRNGCC26XX_Object
 
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 
     #define AESCBC_Object  AESCBCXXF3_Object
     #define AESCCM_Object  AESCCMXXF3_Object
@@ -231,6 +221,9 @@ typedef enum
     #define RNG_Object     RNGXXF3HSM_Object
     #define SHA2_Object    SHA2XXF3HSM_Object
     #define TRNG_Object    TRNGXXF3HSM_Object
+    #ifdef ENABLE_TI_CRYPTO_RSA
+        #define RSA_Object RSAXXF3HSM_Object
+    #endif
 
 #else
     #error "Device family not supported"
@@ -322,7 +315,7 @@ static TRNGCC26XX_HWAttrs trngHWAttrs = {.intPriority = (~0), .swiPriority = 0, 
     #endif
 
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 
     #ifdef ENABLE_TI_CRYPTO_AESCBC
 static const AESCBCXXF3_HWAttrs aescbcHWAttrs     = {.intPriority = (~0)};
@@ -426,7 +419,7 @@ extern PSACrypto_s_SecureCallback *PSACrypto_s_secureCB;
 #endif /* TFM_ENABLED */
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 
 /* Externs for KeyMgmt functions */
 extern psa_status_t KeyMgmt_psa_copy_key(mbedtls_svc_key_id_t source_key,
@@ -485,7 +478,8 @@ extern psa_status_t tfm_its_init(void);
 static psa_status_t psa_key_attributes_usage_check(psa_key_attributes_t *attributes,
                                                    psa_key_usage_t usage,
                                                    psa_algorithm_t alg);
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+static psa_status_t psa_sign_verify_check_alg(int input_is_message, psa_algorithm_t alg);
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 static void *psa_aligned_malloc(size_t size, void **free_address);
 #endif
 
@@ -517,7 +511,7 @@ void psa_debug_set_iv(uint8_t *new_iv)
 }
 #endif
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 static void *psa_aligned_malloc(size_t size, void **free_address)
 {
     *free_address = malloc(size + 3);
@@ -1024,8 +1018,290 @@ static ECDSA_Handle psa_ecdsa_construct(ECDSA_Config *ecdsaConfig, ECDSA_Object 
 
     return ECDSA_construct(ecdsaConfig, &ecdsaParams);
 }
+#endif /* ENABLE_TI_CRYPTO_ECDSA */
 
-#endif
+#ifdef ENABLE_TI_CRYPTO_RSA
+/*
+ *  ======== psa_rsa_construct ========
+ */
+static RSA_Handle psa_rsa_construct(RSA_Config *rsaConfig, RSA_Object *rsaObject)
+{
+    RSA_Params rsaParams;
+
+    RSA_Params_init(&rsaParams);
+
+    /* RSA HSM acceleration is only reachable outside of TFM_BUILD (see
+     * crypto_config.h), so blocking mode is always used here.
+     */
+    rsaParams.returnBehavior = RSA_RETURN_BEHAVIOR_BLOCKING;
+
+    memset(rsaObject, 0x0, sizeof(RSA_Object));
+    rsaConfig->object  = rsaObject;
+    rsaConfig->hwAttrs = NULL; /* Unused by RSAXXF3HSM. */
+
+    return RSA_construct(rsaConfig, &rsaParams);
+}
+
+/*
+ *  ======== map_PSA_hash_alg_to_RSA_HashAlgorithm ========
+ *  Returns false if the PSA hash algorithm has no RSA_HashAlgorithm mapping.
+ */
+static bool map_PSA_hash_alg_to_RSA_HashAlgorithm(psa_algorithm_t hashAlg, RSA_HashAlgorithm *rsaHashAlg)
+{
+    bool found = true;
+
+    switch (hashAlg)
+    {
+        case PSA_ALG_SHA_224:
+            *rsaHashAlg = RSA_HASH_ALGORITHM_SHA224;
+            break;
+
+        case PSA_ALG_SHA_256:
+            *rsaHashAlg = RSA_HASH_ALGORITHM_SHA256;
+            break;
+
+        case PSA_ALG_SHA_384:
+            *rsaHashAlg = RSA_HASH_ALGORITHM_SHA384;
+            break;
+
+        case PSA_ALG_SHA_512:
+            *rsaHashAlg = RSA_HASH_ALGORITHM_SHA512;
+            break;
+
+        default:
+            found = false;
+            break;
+    }
+
+    return found;
+}
+
+/*
+ *  ======== ti_psa_rsa_sign_hash ========
+ *  RSA HSM-accelerated hash signing. Only RSA_MODULUS_LENGTH_3072-bit keys
+ *  are supported, since RSAXXF3HSM is the only RSA HSM driver implementation.
+ */
+static psa_status_t ti_psa_rsa_sign_hash(mbedtls_svc_key_id_t key,
+                                         psa_algorithm_t alg,
+                                         psa_key_usage_t usage,
+                                         const uint8_t *hash,
+                                         size_t hash_length,
+                                         uint8_t *signature,
+                                         size_t signature_size,
+                                         size_t *signature_length)
+{
+    int_fast16_t ret;
+    psa_status_t status             = PSA_ERROR_CORRUPTION_DETECTED;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_type_t privateKeyType;
+    size_t keyBits;
+    size_t outputSize;
+    CryptoKey privateKey;
+    RSA_HashAlgorithm rsaHashAlg;
+
+    *signature_length = 0;
+
+    status = psa_sign_verify_check_alg(0, alg);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    if (signature_size == 0)
+    {
+        return PSA_ERROR_BUFFER_TOO_SMALL;
+    }
+
+    status = ti_psa_get_key_attributes(key, &attributes);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    status = psa_key_attributes_usage_check(&attributes, usage, alg);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    privateKeyType = psa_get_key_type(&attributes);
+    keyBits        = psa_get_key_bits(&attributes);
+
+    if (privateKeyType != PSA_KEY_TYPE_RSA_KEY_PAIR)
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (!(PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg) || PSA_ALG_IS_RSA_PSS(alg)))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    /* RSAXXF3HSM only supports 3072-bit keys. */
+    if (keyBits != (RSA_MODULUS_LENGTH_3072 * 8U))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    if (!map_PSA_hash_alg_to_RSA_HashAlgorithm(PSA_ALG_SIGN_GET_HASH(alg), &rsaHashAlg))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    if (hash_length != PSA_HASH_LENGTH(PSA_ALG_SIGN_GET_HASH(alg)))
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    outputSize = PSA_SIGN_OUTPUT_SIZE(privateKeyType, keyBits, alg);
+    if (signature_size < outputSize)
+    {
+        return PSA_ERROR_BUFFER_TOO_SMALL;
+    }
+
+    KeyStore_PSA_initKey(&privateKey, key, RSAXXF3HSM_MAX_KEY_MATERIAL_LENGTH, NULL);
+
+    RSA_OperationSign rsaSignOp;
+
+    RSA_OperationSign_init(&rsaSignOp);
+
+    rsaSignOp.common.algorithm     = RSA_ALGORITHM_RSASSA_PKCS1_V1_5;
+    rsaSignOp.common.key           = &privateKey;
+    rsaSignOp.common.modulusLength = PSA_BITS_TO_BYTES(keyBits);
+    rsaSignOp.common.hash          = hash;
+    rsaSignOp.common.hashLength    = hash_length;
+    rsaSignOp.common.hashAlgorithm = rsaHashAlg;
+    rsaSignOp.signature            = signature;
+
+    RSA_Config rsaConfig;
+    RSA_Object rsaObject;
+    RSA_Handle rsaHandle = psa_rsa_construct(&rsaConfig, &rsaObject);
+
+    if (rsaHandle == NULL)
+    {
+        return PSA_ERROR_BAD_STATE;
+    }
+
+    ret    = RSA_sign(rsaHandle, &rsaSignOp);
+    status = map_RSA_status(ret);
+
+    if (status == PSA_SUCCESS)
+    {
+        *signature_length = outputSize;
+    }
+
+    RSA_close(rsaHandle);
+
+    return status;
+}
+
+/*
+ *  ======== ti_psa_rsa_verify_hash ========
+ *  RSA HSM-accelerated hash verification. Only RSA_MODULUS_LENGTH_3072-bit
+ *  keys are supported, since RSAXXF3HSM is the only RSA HSM driver
+ *  implementation.
+ */
+static psa_status_t ti_psa_rsa_verify_hash(mbedtls_svc_key_id_t key,
+                                           psa_algorithm_t alg,
+                                           psa_key_usage_t usage,
+                                           const uint8_t *hash,
+                                           size_t hash_length,
+                                           const uint8_t *signature,
+                                           size_t signature_length)
+{
+    int_fast16_t ret;
+    psa_status_t status             = PSA_ERROR_CORRUPTION_DETECTED;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_type_t keyType;
+    size_t keyBits;
+    size_t expectedOutputSize;
+    CryptoKey publicKey;
+    RSA_HashAlgorithm rsaHashAlg;
+
+    status = psa_sign_verify_check_alg(0, alg);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    status = ti_psa_get_key_attributes(key, &attributes);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    status = psa_key_attributes_usage_check(&attributes, usage, alg);
+    if (status != PSA_SUCCESS)
+    {
+        return status;
+    }
+
+    keyType = psa_get_key_type(&attributes);
+    keyBits = psa_get_key_bits(&attributes);
+
+    if (keyType != PSA_KEY_TYPE_RSA_PUBLIC_KEY)
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (!(PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg) || PSA_ALG_IS_RSA_PSS(alg)))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    /* RSAXXF3HSM only supports 3072-bit keys. */
+    if (keyBits != (RSA_MODULUS_LENGTH_3072 * 8U))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    if (!map_PSA_hash_alg_to_RSA_HashAlgorithm(PSA_ALG_SIGN_GET_HASH(alg), &rsaHashAlg))
+    {
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    if (hash_length != PSA_HASH_LENGTH(PSA_ALG_SIGN_GET_HASH(alg)))
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    expectedOutputSize = PSA_SIGN_OUTPUT_SIZE(keyType, keyBits, alg);
+    if (signature_length != expectedOutputSize)
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    KeyStore_PSA_initKey(&publicKey, key, RSAXXF3HSM_MAX_KEY_MATERIAL_LENGTH, NULL);
+
+    RSA_OperationVerify rsaVerifyOp;
+
+    RSA_OperationVerify_init(&rsaVerifyOp);
+
+    rsaVerifyOp.common.algorithm     = RSA_ALGORITHM_RSASSA_PKCS1_V1_5;
+    rsaVerifyOp.common.key           = &publicKey;
+    rsaVerifyOp.common.modulusLength = PSA_BITS_TO_BYTES(keyBits);
+    rsaVerifyOp.common.hash          = hash;
+    rsaVerifyOp.common.hashLength    = hash_length;
+    rsaVerifyOp.common.hashAlgorithm = rsaHashAlg;
+    rsaVerifyOp.signature            = signature;
+
+    RSA_Config rsaConfig;
+    RSA_Object rsaObject;
+    RSA_Handle rsaHandle = psa_rsa_construct(&rsaConfig, &rsaObject);
+
+    if (rsaHandle == NULL)
+    {
+        return PSA_ERROR_BAD_STATE;
+    }
+
+    ret    = RSA_verify(rsaHandle, &rsaVerifyOp);
+    status = map_RSA_status(ret);
+
+    RSA_close(rsaHandle);
+
+    return status;
+}
+#endif /* ENABLE_TI_CRYPTO_RSA */
 
 #ifdef ENABLE_TI_CRYPTO_EDDSA
 /*
@@ -1192,7 +1468,7 @@ static RNG_Handle psa_rng_construct(RNG_Config *rngConfig, RNG_Object *rngObject
     else
     {
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
         /* RNG_construct() will return NULL if RNG_RETURN_BEHAVIOR_CALLBACK is
          * specified so set to polling to match SysConfig default.
          */
@@ -1594,7 +1870,7 @@ static psa_status_t psa_key_attributes_usage_check(psa_key_attributes_t *attribu
 }
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 
 /*
  *  ======== ti_psa_destroy_key ========
@@ -2334,6 +2610,7 @@ psa_status_t ti_psa_hash_resume(psa_hash_operation_t *psa_operation,
     SHA2CC26X2_Object *object          = (SHA2CC26X2_Object *)operation->sha2Config.object;
         #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
                (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || \
                (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     SHA2XXF3HSM_Object *object = (SHA2XXF3HSM_Object *)operation->sha2Config.object;
         #else
@@ -2447,6 +2724,7 @@ psa_status_t ti_psa_hash_suspend(psa_hash_operation_t *psa_operation,
     SHA2CC26X2_Object *object          = (SHA2CC26X2_Object *)operation->sha2Config.object;
         #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
                (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+               (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || \
                (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     SHA2XXF3HSM_Object *object = (SHA2XXF3HSM_Object *)operation->sha2Config.object;
         #else
@@ -2474,6 +2752,7 @@ psa_status_t ti_psa_hash_suspend(psa_hash_operation_t *psa_operation,
          */
         #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
              (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+             (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || \
              (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     if (object->bytesInBuffer == PSA_HASH_BLOCK_LENGTH(alg))
     {
@@ -2820,6 +3099,8 @@ psa_status_t ti_psa_hash_finish(psa_hash_operation_t *psa_operation,
  */
 psa_status_t ti_psa_hash_verify(psa_hash_operation_t *psa_operation, const uint8_t *hash, size_t hash_length)
 {
+    /* Word-aligned for the HSM output buffer address requirement. */
+    uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
     uint8_t *actual_hash = &localBuf[0];
     size_t actual_hash_length;
     psa_status_t status;
@@ -4473,10 +4754,19 @@ psa_status_t ti_psa_mac_verify(mbedtls_svc_key_id_t key,
     else if (PSA_ALG_IS_HMAC(alg))
     {
 #ifdef ENABLE_TI_CRYPTO_SHA2
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
         psa_algorithm_t hashAlg = PSA_ALG_HMAC_GET_HASH(alg);
         SHA2_Config sha2Config;
         SHA2_Object sha2Object;
-        SHA2_Handle sha2Handle = psa_sha2_construct(&sha2Config, &sha2Object);
+        SHA2_Handle sha2Handle;
+
+        if (mac_length > sizeof(localBuf))
+        {
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+        }
+
+        sha2Handle = psa_sha2_construct(&sha2Config, &sha2Object);
 
         if (sha2Handle == NULL)
         {
@@ -4489,6 +4779,12 @@ psa_status_t ti_psa_mac_verify(mbedtls_svc_key_id_t key,
         {
             SHA2_close(sha2Handle);
             return status;
+        }
+
+        if (mac_length > PSA_HASH_LENGTH(hashAlg))
+        {
+            SHA2_close(sha2Handle);
+            return PSA_ERROR_INVALID_SIGNATURE;
         }
 
     #ifdef TFM_BUILD
@@ -4692,6 +4988,8 @@ psa_status_t ti_psa_sign_message(mbedtls_svc_key_id_t key,
     if (alg == PSA_ALG_PURE_EDDSA)
     {
 #ifdef ENABLE_TI_CRYPTO_EDDSA
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[ECCParams_CURVE25519_LENGTH] __attribute__((aligned(4)));
         /* The twisted Edwards curves Ed25519 */
         uint8_t *myPublicKeyMaterial;
 
@@ -4785,6 +5083,8 @@ psa_status_t ti_psa_sign_message(mbedtls_svc_key_id_t key,
     else if (PSA_ALG_IS_RANDOMIZED_ECDSA(alg) && PSA_KEY_TYPE_IS_ECC(keyType))
     {
 #ifdef ENABLE_TI_CRYPTO_ECDSA
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
         psa_algorithm_t hash_alg = PSA_ALG_SIGN_GET_HASH(alg);
         size_t hash_length;
         size_t hash_size;
@@ -4795,7 +5095,7 @@ psa_status_t ti_psa_sign_message(mbedtls_svc_key_id_t key,
         ECDSA_OperationSign_init(&ecdsaSignOp);
 
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
         ecdsaSignOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
         if (ecdsaSignOp.curveType == (ECDSA_CurveType)0)
@@ -4935,6 +5235,74 @@ psa_status_t ti_psa_sign_message(mbedtls_svc_key_id_t key,
         }
 #endif /* ENABLE_TI_CRYPTO_ECDSA */
     }
+    else if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg))
+    {
+#ifdef ENABLE_TI_CRYPTO_RSA
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
+        psa_algorithm_t hash_alg = PSA_ALG_SIGN_GET_HASH(alg);
+        size_t hash_length;
+        size_t hash_size;
+        uint8_t *hash = NULL;
+
+        status = psa_get_hash_length(hash_alg, &hash_size);
+
+        if (status != PSA_SUCCESS)
+        {
+            return status;
+        }
+
+        if (hash_size <= sizeof(localBuf))
+        {
+            hash = &localBuf[0];
+        }
+        else
+        {
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+        }
+
+    #ifdef ENABLE_TI_CRYPTO_SHA2
+        {
+            /* Construct our own SHA2 handle for control over the return behavior. */
+            SHA2_Config sha2Config;
+            SHA2_Object sha2Object;
+            SHA2_Handle sha2Handle = psa_sha2_construct(&sha2Config, &sha2Object);
+
+            if (sha2Handle == NULL)
+            {
+                return PSA_ERROR_BAD_STATE;
+            }
+
+            /* Compute the hash - this function will close the handle for us. */
+            status = ti_psa_hash_compute_sha2_internal(sha2Handle,
+                                                       hash_alg,
+                                                       input,
+                                                       input_length,
+                                                       hash,
+                                                       hash_size,
+                                                       &hash_length);
+        }
+    #else
+        {
+            return PSA_ERROR_NOT_SUPPORTED;
+        }
+    #endif
+
+        if (status != PSA_SUCCESS)
+        {
+            return status;
+        }
+
+        status = ti_psa_rsa_sign_hash(key,
+                                      alg,
+                                      PSA_KEY_USAGE_SIGN_MESSAGE,
+                                      hash,
+                                      hash_length,
+                                      signature,
+                                      signature_size,
+                                      signature_length);
+#endif /* ENABLE_TI_CRYPTO_RSA */
+    }
     else
     {
         (void)ret;
@@ -5065,6 +5433,8 @@ psa_status_t ti_psa_verify_message(mbedtls_svc_key_id_t key,
     else if (PSA_ALG_IS_RANDOMIZED_ECDSA(alg) && PSA_KEY_TYPE_IS_ECC(keyType))
     {
 #ifdef ENABLE_TI_CRYPTO_ECDSA
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
         psa_algorithm_t hash_alg = PSA_ALG_SIGN_GET_HASH(alg);
         size_t hash_length;
         uint8_t *hash = NULL;
@@ -5075,7 +5445,7 @@ psa_status_t ti_psa_verify_message(mbedtls_svc_key_id_t key,
         ECDSA_OperationVerify_init(&ecdsaVerifyOp);
 
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
         ecdsaVerifyOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
         if (ecdsaVerifyOp.curveType == (ECDSA_CurveType)0)
@@ -5215,6 +5585,73 @@ psa_status_t ti_psa_verify_message(mbedtls_svc_key_id_t key,
         }
 #endif /* ENABLE_TI_CRYPTO_ECDSA */
     }
+    else if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg))
+    {
+#ifdef ENABLE_TI_CRYPTO_RSA
+        /* Word-aligned for the HSM output buffer address requirement. */
+        uint8_t localBuf[SHA2_DIGEST_LENGTH_BYTES_512] __attribute__((aligned(4)));
+        psa_algorithm_t hash_alg = PSA_ALG_SIGN_GET_HASH(alg);
+        size_t hash_length;
+        size_t hash_size;
+        uint8_t *hash = NULL;
+
+        status = psa_get_hash_length(hash_alg, &hash_size);
+
+        if (status != PSA_SUCCESS)
+        {
+            return status;
+        }
+
+        if (hash_size <= sizeof(localBuf))
+        {
+            hash = &localBuf[0];
+        }
+        else
+        {
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+        }
+
+    #ifdef ENABLE_TI_CRYPTO_SHA2
+        {
+            /* Construct our own SHA2 handle for control over the return behavior. */
+            SHA2_Config sha2Config;
+            SHA2_Object sha2Object;
+            SHA2_Handle sha2Handle = psa_sha2_construct(&sha2Config, &sha2Object);
+
+            if (sha2Handle == NULL)
+            {
+                return PSA_ERROR_BAD_STATE;
+            }
+
+            /* Compute the hash - this function will close the handle for us. */
+            status = ti_psa_hash_compute_sha2_internal(sha2Handle,
+                                                       hash_alg,
+                                                       input,
+                                                       input_length,
+                                                       hash,
+                                                       hash_size,
+                                                       &hash_length);
+        }
+    #else
+        {
+            return PSA_ERROR_NOT_SUPPORTED;
+        }
+    #endif
+
+        if (status != PSA_SUCCESS)
+        {
+            return status;
+        }
+
+        status = ti_psa_rsa_verify_hash(key,
+                                        alg,
+                                        PSA_KEY_USAGE_VERIFY_MESSAGE,
+                                        hash,
+                                        hash_length,
+                                        signature,
+                                        signature_length);
+#endif /* ENABLE_TI_CRYPTO_RSA */
+    }
     else
     {
         (void)ret;
@@ -5235,6 +5672,20 @@ psa_status_t ti_psa_sign_hash(mbedtls_svc_key_id_t key,
                               size_t signature_size,
                               size_t *signature_length)
 {
+#ifdef ENABLE_TI_CRYPTO_RSA
+    if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg))
+    {
+        return ti_psa_rsa_sign_hash(key,
+                                    alg,
+                                    PSA_KEY_USAGE_SIGN_HASH,
+                                    hash,
+                                    hash_length,
+                                    signature,
+                                    signature_size,
+                                    signature_length);
+    }
+#endif /* ENABLE_TI_CRYPTO_RSA */
+
 #ifndef ENABLE_TI_CRYPTO_ECDSA
     return PSA_ERROR_NOT_SUPPORTED;
 #else
@@ -5337,7 +5788,7 @@ psa_status_t ti_psa_sign_hash(mbedtls_svc_key_id_t key,
     KeyStore_PSA_initKey(&privateKey, key, PSA_BITS_TO_BYTES(keyBits), NULL);
 
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     ecdsaSignOp.curveType = map_keyTypeToECDSACurveTypeHSM(privateKeyType, keyBits);
 
     if (ecdsaSignOp.curveType == (ECDSA_CurveType)0)
@@ -5403,6 +5854,19 @@ psa_status_t ti_psa_verify_hash(mbedtls_svc_key_id_t key,
                                 const uint8_t *signature,
                                 size_t signature_length)
 {
+#ifdef ENABLE_TI_CRYPTO_RSA
+    if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg))
+    {
+        return ti_psa_rsa_verify_hash(key,
+                                      alg,
+                                      PSA_KEY_USAGE_VERIFY_HASH,
+                                      hash,
+                                      hash_length,
+                                      signature,
+                                      signature_length);
+    }
+#endif /* ENABLE_TI_CRYPTO_RSA */
+
 #ifndef ENABLE_TI_CRYPTO_ECDSA
     return PSA_ERROR_NOT_SUPPORTED;
 #else
@@ -5487,7 +5951,7 @@ psa_status_t ti_psa_verify_hash(mbedtls_svc_key_id_t key,
     KeyStore_PSA_initKey(&publicKey, key, publicKeyBytes, NULL);
 
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     ecdsaVerifyOp.curveType = map_keyTypeToECDSACurveTypeHSM(keyType, keyBits);
 
     if (ecdsaVerifyOp.curveType == (ECDSA_CurveType)0)
@@ -5672,7 +6136,7 @@ psa_status_t ti_psa_cipher_encrypt(mbedtls_svc_key_id_t key,
 
     keyBits = psa_get_key_bits(&attributes);
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(output))
     {
         /* Handle unaligned address case */
@@ -5985,7 +6449,7 @@ psa_status_t ti_psa_cipher_decrypt(mbedtls_svc_key_id_t key,
 
     keyBits = psa_get_key_bits(&attributes);
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(output))
     {
         /* Handle unaligned address case */
@@ -6811,7 +7275,7 @@ psa_status_t ti_psa_cipher_update(psa_cipher_operation_t *psa_operation,
         return psa_cipher_error(operation, PSA_ERROR_BUFFER_TOO_SMALL, NULL);
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(output))
     {
         /* Handle unaligned address case */
@@ -6911,7 +7375,7 @@ psa_status_t ti_psa_cipher_finish(psa_cipher_operation_t *psa_operation,
         }
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(output))
     {
         /* Handle unaligned address case */
@@ -7710,16 +8174,21 @@ psa_status_t ti_psa_aead_update(psa_aead_operation_t *psa_operation,
 
     totalUnprocessedLen = operation->unprocessed_len + input_length;
 
-    /* SL CCM and GCM drivers only support adding full blocks of data */
-    *output_length = (totalUnprocessedLen / PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE) * PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE;
+    /* Keep the last full block for finalize so decryption does not check the tag before verify supplies it. */
+    size_t heldBackLen = totalUnprocessedLen % PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE;
+    if ((heldBackLen == 0U) && (totalUnprocessedLen > 0U) &&
+        (operation->runningPlaintextLength == operation->plaintextLength))
+    {
+        heldBackLen = PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE;
+    }
+    *output_length = totalUnprocessedLen - heldBackLen;
 
     if (output_size < *output_length)
     {
         return ti_psa_aead_error(operation, PSA_ERROR_BUFFER_TOO_SMALL, NULL);
     }
 
-    /* Not enough total data to make up one block */
-    if (totalUnprocessedLen < PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE)
+    if (*output_length == 0U)
     {
         /* Buffer the data */
         (void)memcpy(operation->curr_unprocessed_data + operation->unprocessed_len, input, input_length);
@@ -7732,7 +8201,7 @@ psa_status_t ti_psa_aead_update(psa_aead_operation_t *psa_operation,
 #endif
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(output))
     {
         /* Handle unaligned address case - the tag is provided in the output token,
@@ -7759,7 +8228,7 @@ psa_status_t ti_psa_aead_update(psa_aead_operation_t *psa_operation,
         /* If there will be less than a full block remaining, then this is final
          * operation to be issued to the SL driver for this call to ti_psa_aead_update().
          */
-        if ((totalUnprocessedLen - PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE) < PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE)
+        if (*output_length == PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE)
         {
             isFinalOp = true;
         }
@@ -7802,8 +8271,7 @@ psa_status_t ti_psa_aead_update(psa_aead_operation_t *psa_operation,
 #endif
     }
 
-    /* Get the largest block size multiple of the remaining data to process */
-    size_t amountToAdd = (totalUnprocessedLen / PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE) * PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE;
+    size_t amountToAdd = totalUnprocessedLen - heldBackLen;
 
     if (amountToAdd > 0)
     {
@@ -7896,7 +8364,7 @@ psa_status_t ti_psa_aead_update_ad(psa_aead_operation_t *psa_operation, const ui
         (void)memcpy(operation->curr_unprocessed_data + operation->unprocessed_len, input, amountToCopy);
         input += amountToCopy;
 
-        if ((totalUnprocessedLen - PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE) == 0)
+        if ((totalUnprocessedLen - PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE) < PSA_BLOCK_CIPHER_BLOCK_MAX_SIZE)
         {
             isFinalOp = true;
         }
@@ -8042,7 +8510,7 @@ psa_status_t ti_psa_aead_generate_nonce(psa_aead_operation_t *psa_operation,
     psa_status_t status;
     ti_psa_aead_operation_t *operation = &psa_operation->MBEDTLS_PRIVATE(ctx).ti_ctx;
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     uint8_t buffer[16]; /* word multiple buffer as required by HSM */
 #endif
 
@@ -8074,7 +8542,7 @@ psa_status_t ti_psa_aead_generate_nonce(psa_aead_operation_t *psa_operation,
     }
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     status = ti_psa_generate_random(buffer, sizeof(buffer));
 #else
     status = ti_psa_generate_random(nonce, *nonce_length);
@@ -8086,7 +8554,7 @@ psa_status_t ti_psa_aead_generate_nonce(psa_aead_operation_t *psa_operation,
     }
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     (void)memcpy(nonce, buffer, *nonce_length);
 #endif
 
@@ -8153,7 +8621,7 @@ psa_status_t ti_psa_aead_finish(psa_aead_operation_t *psa_operation,
         operation->unprocessed_len  = 0;
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(ciphertext))
     {
         /* Handle unaligned address case - the tag is provided in the output token,
@@ -8293,7 +8761,7 @@ psa_status_t ti_psa_aead_verify(psa_aead_operation_t *psa_operation,
         operation->unprocessed_len  = 0;
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(plaintext))
     {
         /* Handle unaligned address case */
@@ -8480,7 +8948,7 @@ psa_status_t ti_psa_aead_encrypt(mbedtls_svc_key_id_t key,
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(ciphertext))
     {
         /* Handle unaligned address case */
@@ -8725,7 +9193,7 @@ psa_status_t ti_psa_aead_decrypt(mbedtls_svc_key_id_t key,
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     if (!IS_WORD_ALIGNED(plaintext))
     {
         /* Handle unaligned address case */
@@ -8910,7 +9378,7 @@ psa_status_t ti_psa_aead_decrypt(mbedtls_svc_key_id_t key,
 psa_status_t ti_psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -8936,7 +9404,7 @@ psa_status_t ti_psa_key_derivation_abort(psa_key_derivation_operation_t *operati
 psa_status_t ti_psa_key_derivation_get_capacity(const psa_key_derivation_operation_t *operation, size_t *capacity)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -8962,7 +9430,7 @@ psa_status_t ti_psa_key_derivation_get_capacity(const psa_key_derivation_operati
 psa_status_t ti_psa_key_derivation_set_capacity(psa_key_derivation_operation_t *operation, size_t capacity)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -8990,7 +9458,7 @@ psa_status_t ti_psa_key_derivation_output_bytes(psa_key_derivation_operation_t *
                                                 size_t output_length)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -9054,7 +9522,7 @@ psa_status_t ti_psa_key_derivation_output_key(const psa_key_attributes_t *attrib
 psa_status_t ti_psa_key_derivation_setup(psa_key_derivation_operation_t *operation, psa_algorithm_t alg)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -9083,7 +9551,7 @@ psa_status_t ti_psa_key_derivation_input_bytes(psa_key_derivation_operation_t *o
                                                size_t data_length)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -9114,7 +9582,7 @@ psa_status_t ti_psa_key_derivation_input_integer(psa_key_derivation_operation_t 
                                                  uint64_t value)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -9142,7 +9610,7 @@ psa_status_t ti_psa_key_derivation_input_key(psa_key_derivation_operation_t *ope
                                              mbedtls_svc_key_id_t key)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     psa_status_t status;
 
     if (KeyStore_acquireLock())
@@ -9170,7 +9638,7 @@ psa_status_t ti_psa_key_derivation_verify_bytes(psa_key_derivation_operation_t *
                                                 size_t output_length)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -9183,7 +9651,7 @@ psa_status_t ti_psa_key_derivation_verify_bytes(psa_key_derivation_operation_t *
 psa_status_t ti_psa_key_derivation_verify_key(psa_key_derivation_operation_t *operation, mbedtls_svc_key_id_t expected)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     return PSA_ERROR_NOT_SUPPORTED;
 #else
     return PSA_ERROR_NOT_SUPPORTED;
@@ -9208,6 +9676,8 @@ psa_status_t ti_psa_raw_key_agreement(psa_algorithm_t alg,
 #ifndef ENABLE_TI_CRYPTO_ECDH
     return PSA_ERROR_NOT_SUPPORTED;
 #else
+    /* Word-aligned for the HSM output buffer address requirement. */
+    uint8_t localBuf[PSA_KEY_EXPORT_ECC_PUBLIC_KEY_MAX_SIZE(PSA_ECC_MAX_CURVE_BITS)] __attribute__((aligned(4)));
     int_fast16_t ret;
     psa_ecc_family_t curveFamily;
     psa_key_attributes_t privateKeyAttr = PSA_KEY_ATTRIBUTES_INIT;
@@ -9259,7 +9729,7 @@ psa_status_t ti_psa_raw_key_agreement(psa_algorithm_t alg,
     ECDH_OperationComputeSharedSecret_init(&computeSharedSecretOp);
 
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     computeSharedSecretOp.curveType = map_keyTypeToECDHCurveTypeHSM(privateKeyType, keyBits);
 
     if (computeSharedSecretOp.curveType == 0)
@@ -9331,6 +9801,11 @@ psa_status_t ti_psa_raw_key_agreement(psa_algorithm_t alg,
     else
     #endif
     {
+        if (publicKeyBytes > sizeof(localBuf))
+        {
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+        }
+
         CryptoKeyPlaintext_initBlankKey(&sharedSecret, &localBuf[0], publicKeyBytes);
     }
 
@@ -9411,7 +9886,7 @@ psa_status_t ti_psa_key_derivation_key_agreement(psa_key_derivation_operation_t 
 psa_status_t ti_psa_generate_random(uint8_t *output, size_t output_size)
 {
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #ifndef ENABLE_TI_CRYPTO_RNG
     return PSA_ERROR_NOT_SUPPORTED;
     #else
@@ -9459,7 +9934,7 @@ psa_status_t ti_psa_generate_random(uint8_t *output, size_t output_size)
 
 #ifdef ENABLE_TI_CRYPTO_RNG
     #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+         (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 /*
  *  ======== psa_get_curve_order ========
  *  Returns a pointer to the curve order in little-endian.
@@ -9494,8 +9969,10 @@ static psa_status_t psa_get_curve_order(const uint8_t **order, psa_key_type_t ke
  */
 psa_status_t ti_psa_generate_key(const psa_key_attributes_t *attributes, mbedtls_svc_key_id_t *key)
 {
+    /* Word-aligned for the HSM output buffer address requirement. */
+    uint8_t localBuf[PSA_OUTPUT_BUF_SIZE] __attribute__((aligned(4)));
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #ifndef ENABLE_TI_CRYPTO_RNG
     return PSA_ERROR_NOT_SUPPORTED;
     #else
@@ -9555,6 +10032,8 @@ psa_status_t ti_psa_generate_key(const psa_key_attributes_t *attributes, mbedtls
             /* Private keys are big-endian for Weierstrass (Brainpool and
              * SECP/NIST) curves.
              */
+
+            uint8_t curveOrder[PSA_BITS_TO_BYTES(PSA_ECC_MAX_CURVE_BITS)] __attribute__((aligned(4)));
 
             /* Convert curve order to big-endian format for upper limit */
             CryptoUtils_reverseCopy(upperLimit, &curveOrder[0], keyBytes);
@@ -9648,7 +10127,7 @@ psa_status_t psa_crypto_init(void)
     HSMXXF3_constructRTOSObjects();
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     if (HSMXXF3_init() != HSMXXF3_STATUS_SUCCESS)
     {
         return PSA_ERROR_HARDWARE_FAILURE;
@@ -9691,6 +10170,10 @@ psa_status_t psa_crypto_init(void)
 
 #ifdef ENABLE_TI_CRYPTO_EDDSA
     EDDSA_init();
+#endif
+
+#ifdef ENABLE_TI_CRYPTO_RSA
+    RSA_init();
 #endif
 
 #ifdef ENABLE_TI_CRYPTO_SHA2

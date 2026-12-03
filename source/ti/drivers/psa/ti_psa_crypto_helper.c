@@ -53,13 +53,18 @@
 #include <ti/devices/DeviceFamily.h>
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #include <ti/drivers/EDDSA.h>
     #include <ti/drivers/ecdh/ECDHXXF3HSM.h>
     #include <ti/drivers/ecdsa/ECDSAXXF3HSM.h>
     #include <ti/drivers/rng/RNGXXF3HSM.h>
     #include <ti/drivers/trng/TRNGXXF3HSM.h>
     #include <ti/drivers/eddsa/EDDSAXXF3HSM.h>
+#endif
+
+#ifdef ENABLE_TI_CRYPTO_RSA
+    #include <ti/drivers/RSA.h>
+    #include <ti/drivers/rsa/RSAXXF3HSM.h>
 #endif
 
 #ifdef TFM_BUILD
@@ -308,6 +313,61 @@ psa_status_t map_EDDSA_status(int_fast16_t status, bool isVerifyOp)
 }
 #endif
 
+#ifdef ENABLE_TI_CRYPTO_RSA
+/*
+ *  ======== map_RSA_status ========
+ */
+psa_status_t map_RSA_status(int_fast16_t status)
+{
+    psa_status_t psaStatus;
+
+    switch (status)
+    {
+        case RSA_STATUS_SUCCESS:
+            psaStatus = PSA_SUCCESS;
+            break;
+
+        case RSA_STATUS_INVALID_SIGNATURE:
+            psaStatus = PSA_ERROR_INVALID_SIGNATURE;
+            break;
+
+        case RSA_STATUS_ERROR:
+            psaStatus = PSA_ERROR_GENERIC_ERROR;
+            break;
+
+        case RSA_STATUS_RESOURCE_UNAVAILABLE:
+            psaStatus = PSA_ERROR_HARDWARE_FAILURE;
+            break;
+
+        case RSA_STATUS_INVALID_ALGORITHM:
+        case RSA_STATUS_INVALID_KEY_SIZE:
+        case RSA_STATUS_INVALID_CRYPTOKEY_ENCODING:
+        case RSA_STATUS_INVALID_DER_KEY_ENCODING:
+        case RSA_STATUS_INVALID_HASH:
+        case RSA_STATUS_KEYSTORE_ERROR:
+        case RSA_STATUS_INVALID_OPERATION:
+            psaStatus = PSA_ERROR_INVALID_ARGUMENT;
+            break;
+
+        case RSA_STATUS_INVALID_STATE:
+            psaStatus = PSA_ERROR_BAD_STATE;
+            break;
+
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+        case RSAXXF3HSM_STATUS_HARDWARE_ERROR:
+            psaStatus = PSA_ERROR_HARDWARE_FAILURE;
+            break;
+    #endif
+
+        default:
+            psaStatus = PSA_ERROR_GENERIC_ERROR;
+            break;
+    }
+
+    return psaStatus;
+}
+#endif /* ENABLE_TI_CRYPTO_RSA */
+
 /*
  *  ======== map_ECDH_status ========
  */
@@ -526,7 +586,7 @@ psa_status_t map_AES_status(int_fast16_t status)
 }
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 /*
  *  ======== map_keyTypeToECDSACurveTypeHSM ========
  */
@@ -689,7 +749,7 @@ const ECCParams_CurveParams *map_keyTypeToECCParams(psa_key_type_t keyType, size
             switch (keyBits)
             {
 #if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC27XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && \
-     (DeviceFamily_PARENT != DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT != DeviceFamily_PARENT_CC23X1) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
                 /* NIST P192 is not supported by HSM driver at this time */
                 case 192:
                     curveParams = &ECCParams_NISTP192;
@@ -869,6 +929,12 @@ bool isHardwareAccelerated(psa_algorithm_t alg)
          * fallback for EDDSA.
          */
         status = true;
+    }
+    else if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg))
+    {
+    #ifdef ENABLE_TI_CRYPTO_RSA
+        status = true;
+    #endif
     }
     else if (PSA_ALG_IS_AEAD(alg))
     {

@@ -46,21 +46,20 @@ void CPUDelay(uint32_t count)
 {
     // This function is written in assembly. See cpu.c for compiler specific implementation.
 }
-#elif defined(__clang__)
+
+#elif (defined(__clang__) || defined(__GNUC__))
 void __attribute__((naked, noinline, no_profile_instrument_function, section(".TI.ramfunc"))) CPUDelay(uint32_t count)
 {
     // Loop the specified number of times.
     // The naked attribute tells the compiler that the function is effectively
     // hand-coded assembly implemented using inlined assembly without operands.
-    // As such, it assumes that the C calling conventions are obeyed, and we can
-    // assume count is in R0.
-    // no_profile_instrument_function disables code coverage instrumentation of
-    // this function.
-    // The function is placed in RAM for more consistent execution-time.
-    // noinline is also added to prevent it from being inlined in flash.
-    // Loop the specified number of times.
-    __asm volatile("CPUdel%=:\n"
-                   "    subs r0, #1\n"
+    // In naked functions, we can't use parameter references directly.
+    // For ARM calling convention, the first parameter (count) is in r0.
+    // no_profile_instrument_function disables code coverage instrumentation.
+    // which could break the above assumption that count is in r0.
+    __asm volatile(".syntax unified\n"
+                   "CPUdel%=:\n"
+                   "    subs r0, r0, #1\n"
                    "    bne   CPUdel%=\n"
                    "    bx    lr\n"
                    :            /* No output */
@@ -68,18 +67,7 @@ void __attribute__((naked, noinline, no_profile_instrument_function, section(".T
                    : "r0", "cc" /* Clobbers. "cc" is the flags */
     );
 }
-#elif defined(__GNUC__)
-void __attribute__((naked, noinline, no_profile_instrument_function, section(".TI.ramfunc"))) CPUDelay(uint32_t count)
-{
-    // Loop the specified number of times
-    __asm volatile("CPUdel%=:\n"
-                   "    subs  %0, #1\n"
-                   "    bne   CPUdel%=\n"
-                   "    bx    lr\n"
-                   :            /* No output */
-                   : "r"(count) /* Input */
-    );
-}
+
 #else
     #error "Unsupported toolchain!"
 #endif

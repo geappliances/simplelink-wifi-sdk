@@ -67,14 +67,14 @@
 </blockquote>
 <h2 id="quick-start-guide">Quick Start Guide</h2>
 <p>This section will briefly explain the steps needed to setup and use the logger tool. For more details about each transport/output module, please refer to their respective sections in this document.</p>
-<p>Install Python (3.10.12) from <a href="https://www.python.org/downloads/"><strong>python.org</strong></a>, and if you want to use the Wireshark output module, install the application from <a href="https://www.wireshark.org/download.html"><strong>wireshark.org</strong></a>.</p>
+<p>Install Python (3.12.03) from <a href="https://www.python.org/downloads/"><strong>python.org</strong></a>, and if you want to use the Wireshark output module, install the application from <a href="https://www.wireshark.org/download.html"><strong>wireshark.org</strong></a>.</p>
 <h3 id="install-tilogger-command-line-tool">Install <code>tilogger</code> command line tool</h3>
 <p>The logger modules can be installed in a local “virtualenv” so that the global Python install is not affected, or it can simply be installed to the global Python library.</p>
-<p><strong>NOTE:</strong> If you have several versions of Python installed, it is important that the tilogger is run with the correct version (3.10). On Windows, this can be controlled via the py launcher. To see a list of installed versions, run <code>py -0p</code>. The instructions below will assume there are multiple versions available, but will also work if only 3.10 is available.</p>
+<p><strong>NOTE:</strong> If you have several versions of Python installed, it is important that the tilogger is run with the correct version (3.12). On Windows, this can be controlled via the py launcher. To see a list of installed versions, run <code>py -0p</code>. The instructions below will assume there are multiple versions available, but will also work if only 3.12 is available.</p>
 <p>The following commands must be run from <code>&lt;SDK_INSTALL_DIR&gt;/tools/log/tiutils/</code>.</p>
 <h4 id="create-and-activate-a-venv-optional">Create and activate a venv (optional)</h4>
 <pre class="powershell"><code># Create a virtualenv (local copy of python + packages)
-$ py -3.10 -m venv .venv
+$ py -3.12 -m venv .venv
 # Activate virtualenv.
 $ .\.venv\Scripts\activate.ps1 (or .bat)</code></pre>
 <p>When you install to a virtualenv you must <code>activate</code> it again each time you open a new command line terminal window.</p>
@@ -88,7 +88,7 @@ $ python -m pip install [--proxy yourproxy.com] -r requirements.txt</code></pre>
 <h5 id="installing-the-tilogger-tool-globally">Installing the tilogger tool globally</h5>
 <p>If you wish to install the tilogger tool globally, use the following command</p>
 <pre class="powershell"><code># Install the tilogger tool globally
-$ py -3.10 -m pip install [--proxy yourproxy.com] -r requirements.txt</code></pre>
+$ py -3.12 -m pip install [--proxy yourproxy.com] -r requirements.txt</code></pre>
 <p>If you install globally, <code>python</code> must be available on PATH for these scripts to work, and the <code>Scripts</code> folder for the Python version you use to install must also be on the PATH.</p>
 <p>After installing you can use the <code>tilogger</code> command. Try it!</p>
 <h3 id="using-the-tilogger-command-line-interface-tool">Using the <code>tilogger</code> command line interface tool</h3>

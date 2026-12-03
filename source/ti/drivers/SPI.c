@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2023, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -101,7 +101,7 @@ void SPI_init(void)
 /*
  *  ======== SPI_open ========
  */
-SPI_Handle SPI_open(uint_least8_t index, SPI_Params *params)
+SPI_Handle SPI_open(uint_least8_t index, const SPI_Params *params)
 {
     SPI_Handle handle = NULL;
 
@@ -110,7 +110,7 @@ SPI_Handle SPI_open(uint_least8_t index, SPI_Params *params)
         /* If params are NULL use defaults */
         if (params == NULL)
         {
-            params = (SPI_Params *)&SPI_defaultParams;
+            params = &SPI_defaultParams;
         }
 
         /* Get handle for this driver instance */

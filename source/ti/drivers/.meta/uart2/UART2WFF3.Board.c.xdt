@@ -194,10 +194,15 @@ static const `driver`_HWAttrs `driver`_hwAttrs[`countDef`] = {
 %     }
 %
 %     if (inst.flowControl) {
-%         ctsPinName = inst.ctsPinInstance.$name;
-%         rtsPinName = inst.rtsPinInstance.$name;
-%         ctsPinMuxMode = inst.uart.ctsPin.$solution.muxMode;
-%         rtsPinMuxMode = inst.uart.rtsPin.$solution.muxMode;
+%         /* CTS is absent in Receive Only mode, RTS is absent in Send Only mode */
+%         if ('ctsPinInstance' in inst) {
+%             ctsPinName = inst.ctsPinInstance.$name;
+%             ctsPinMuxMode = inst.uart.ctsPin.$solution.muxMode;
+%         }
+%         if ('rtsPinInstance' in inst) {
+%             rtsPinName = inst.rtsPinInstance.$name;
+%             rtsPinMuxMode = inst.uart.rtsPin.$solution.muxMode;
+%         }
 %         flowName = 'UART2_FLOWCTRL_HARDWARE';
 %     }
 %

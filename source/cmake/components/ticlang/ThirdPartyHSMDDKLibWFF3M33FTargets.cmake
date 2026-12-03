@@ -16,7 +16,7 @@ set(CMAKE_IMPORT_FILE_VERSION 1)
 set(_targetsDefined)
 set(_targetsNotDefined)
 set(_expectedTargets)
-foreach(_expectedTarget ThirdPartyHSMDDKLib::hsmddk_cc35xx ThirdPartyHSMDDKLib::hsmddk_cc35xx_its)
+foreach(_expectedTarget ThirdPartyHSMDDKLib::hsmddk_cc35xx ThirdPartyHSMDDKLib::hsmddk_cc35xx_its ThirdPartyHSMDDKLib::hsmddk_cc37xx ThirdPartyHSMDDKLib::hsmddk_cc37xx_its)
   list(APPEND _expectedTargets ${_expectedTarget})
   if(NOT TARGET ${_expectedTarget})
     list(APPEND _targetsNotDefined ${_expectedTarget})
@@ -67,6 +67,22 @@ set_target_properties(ThirdPartyHSMDDKLib::hsmddk_cc35xx_its PROPERTIES
   INTERFACE_LINK_LIBRARIES "Drivers::drivers_cc35xx;TOOLCHAIN_ticlang_m33f;Driverlib::cc35xx"
 )
 
+# Create imported target ThirdPartyHSMDDKLib::hsmddk_cc37xx
+add_library(ThirdPartyHSMDDKLib::hsmddk_cc37xx STATIC IMPORTED)
+
+set_target_properties(ThirdPartyHSMDDKLib::hsmddk_cc37xx PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Drivers::drivers_cc37xx;TOOLCHAIN_ticlang_m33f;Driverlib::cc37xx"
+)
+
+# Create imported target ThirdPartyHSMDDKLib::hsmddk_cc37xx_its
+add_library(ThirdPartyHSMDDKLib::hsmddk_cc37xx_its STATIC IMPORTED)
+
+set_target_properties(ThirdPartyHSMDDKLib::hsmddk_cc37xx_its PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Drivers::drivers_cc37xx;TOOLCHAIN_ticlang_m33f;Driverlib::cc37xx"
+)
+
 if(CMAKE_VERSION VERSION_LESS 2.8.12)
   message(FATAL_ERROR "This file relies on consumers using CMake 2.8.12 or greater.")
 endif()
@@ -103,7 +119,7 @@ unset(_IMPORT_CHECK_TARGETS)
 # Make sure the targets which have been exported in some other
 # export set exist.
 unset(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets)
-foreach(_target "Drivers::drivers_cc35xx" "Driverlib::cc35xx" )
+foreach(_target "Drivers::drivers_cc35xx" "Driverlib::cc35xx" "Drivers::drivers_cc37xx" "Driverlib::cc37xx" )
   if(NOT TARGET "${_target}" )
     set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets "${${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets} ${_target}")
   endif()

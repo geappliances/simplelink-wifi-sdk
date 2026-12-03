@@ -16,7 +16,7 @@ set(CMAKE_IMPORT_FILE_VERSION 1)
 set(_targetsDefined)
 set(_targetsNotDefined)
 set(_expectedTargets)
-foreach(_expectedTarget ThirdPartyHSMDDKLib::hsmddk_cc27xxx10 ThirdPartyHSMDDKLib::hsmddk_cc27xxx10_its ThirdPartyHSMDDKLib::hsmddk_cc27xxx20 ThirdPartyHSMDDKLib::hsmddk_cc27xxx20_its)
+foreach(_expectedTarget ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x_its ThirdPartyHSMDDKLib::hsmddk_cc27xxx10 ThirdPartyHSMDDKLib::hsmddk_cc27xxx10_its ThirdPartyHSMDDKLib::hsmddk_cc27xxx20 ThirdPartyHSMDDKLib::hsmddk_cc27xxx20_its)
   list(APPEND _expectedTargets ${_expectedTarget})
   if(NOT TARGET ${_expectedTarget})
     list(APPEND _targetsNotDefined ${_expectedTarget})
@@ -50,6 +50,22 @@ get_filename_component(_IMPORT_PREFIX "${_IMPORT_PREFIX}" PATH)
 if(_IMPORT_PREFIX STREQUAL "/")
   set(_IMPORT_PREFIX "")
 endif()
+
+# Create imported target ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x
+add_library(ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x STATIC IMPORTED)
+
+set_target_properties(ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Drivers::drivers_cc274x_cc276x;TOOLCHAIN_iar_m33f;Driverlib::cc274x_cc276x"
+)
+
+# Create imported target ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x_its
+add_library(ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x_its STATIC IMPORTED)
+
+set_target_properties(ThirdPartyHSMDDKLib::hsmddk_cc274x_cc276x_its PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Drivers::drivers_cc274x_cc276x;TOOLCHAIN_iar_m33f;Driverlib::cc274x_cc276x"
+)
 
 # Create imported target ThirdPartyHSMDDKLib::hsmddk_cc27xxx10
 add_library(ThirdPartyHSMDDKLib::hsmddk_cc27xxx10 STATIC IMPORTED)

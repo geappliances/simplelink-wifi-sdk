@@ -1,42 +1,44 @@
 # Bring in common target-independent definitions
 include ../../../defs.mak
 
-# Enable local overrides via a top-directory 'products.mak'
-#-include ../../../products.mak
+CC = "$(ARM_LLVM_INSTALL_DIR)/bin/tiarmclang"
+AR = "$(ARM_LLVM_INSTALL_DIR)/bin/tiarmar"
 
-CC = "$(TICLANG_ARMCOMPILER)/bin/tiarmclang"
-AR = "$(TICLANG_ARMCOMPILER)/bin/tiarmar"
-
-TICLANG_M0P_CFLAGS = $(POSIX_INCS_TICLANG) \
-	-mcpu=cortex-m0plus -mfloat-abi=soft \
-	-march=armv6s-m -g -Ofast
-
-CFLAGS_HSM = $(INCS_HSM) $(TICLANG_M0P_CFLAGS)
+TICLANG_M0P_CFLAGS = -mcpu=cortex-m0plus -mfloat-abi=soft \
+                     -march=armv6s-m -g -O3 -ffast-math
 
 ARFLAGS = -c -q
 
-DEFAULT_OBJ_DIR = default
-OBJS_DEFAULT = $(addprefix $(DEFAULT_OBJ_DIR)/,$(OBJS_HSM))
+# Device families built for this ISA
+FAMILIES = $(FAMILIES_M0P)
+
+# Per-family compiler flags
+CFLAGS_cc23x1r10 = $(INCS_cc23x1r10) $(POSIX_INCS_TICLANG) $(TICLANG_M0P_CFLAGS)
 
 vpath %.c ../../../../library
-
 vpath %.c ../../../port
 
-$(DEFAULT_OBJ_DIR)/%.obj: %.c | $(DEFAULT_OBJ_DIR)
+# Declare default goal before generated rules
+all: $(foreach fam,$(FAMILIES),mbedtls_$(fam).a)
+
+# Generate per-family build rules
+define FAMILY_RULES
+$(1)/%.obj: %.c | $(1)
 	@ echo "#"
-	@ echo "# Building $@"
-	$(CC) -c $(CFLAGS_HSM) $< -o $@
+	@ echo "# Building $$@"
+	$$(CC) -c $$(CFLAGS_$(1)) $$< -o $$@
 
-all: mbedtls.a
+$(1):
+	mkdir -p $$@
 
-$(DEFAULT_OBJ_DIR):
-	mkdir $@
+mbedtls_$(1).a: $$(addprefix $(1)/,$$(OBJS_HSM))
+	@ echo "#"
+	@ echo "# Building $$@"
+	$$(AR) $$(ARFLAGS) $$@ $$^
+endef
+
+$(foreach fam,$(FAMILIES),$(eval $(call FAMILY_RULES,$(fam))))
 
 clean:
-	@ rm -rf $(DEFAULT_OBJ_DIR)
-	@ $(RM) *.a
-
-mbedtls.a: $(OBJS_DEFAULT)
-	@ echo "#"
-	@ echo "# Building $@"
-	$(AR) $(ARFLAGS) $@ $^
+	@ $(foreach fam,$(FAMILIES),rm -rf $(fam);)
+	@ rm -f *.a

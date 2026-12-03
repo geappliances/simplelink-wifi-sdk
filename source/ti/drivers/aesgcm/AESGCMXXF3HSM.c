@@ -489,7 +489,7 @@ static int_fast16_t AESGCMXXF3HSM_oneStepOperation(AESGCM_Handle handle,
                     remaining -= dataMaxChunk;
                 }
 
-                /* Final chunk — finalize op type triggers MAC computation. */
+                /* Final chunk -- finalize op type triggers MAC computation. */
                 finalOp.input         = chunkIn;
                 finalOp.output        = chunkOut;
                 finalOp.inputLength   = remaining;

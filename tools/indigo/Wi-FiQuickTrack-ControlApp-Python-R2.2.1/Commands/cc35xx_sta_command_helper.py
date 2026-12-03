@@ -140,7 +140,7 @@ class CC35xx_StaCommandHelper:
             _STA_CONFIG.client_cert_filename = _get_correct_filename(client_cert)
 
         else:
-            _STA_CONFIG.sec_type = "WPA2-WPA3-FT" # default option will be Tranition mode
+            _STA_CONFIG.sec_type = "WPA2-WPA3" # default option will be Transition mode
         
         is_active_from_env = os.environ["IS_RUN_ACTIVE_MODE"] in ('true', '1', 'True',"TRUE")
         if is_active_from_env:

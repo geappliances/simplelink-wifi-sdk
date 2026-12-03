@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2023, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -98,7 +98,7 @@ void PWM_init(void)
 /*
  *  ======== PWM_open ========
  */
-PWM_Handle PWM_open(uint_least8_t index, PWM_Params *params)
+PWM_Handle PWM_open(uint_least8_t index, const PWM_Params *params)
 {
     PWM_Handle handle = NULL;
 
@@ -107,7 +107,7 @@ PWM_Handle PWM_open(uint_least8_t index, PWM_Params *params)
         /* If params are NULL use defaults */
         if (params == NULL)
         {
-            params = (PWM_Params *)&PWM_defaultParams;
+            params = &PWM_defaultParams;
         }
 
         /* Get handle for this driver instance */

@@ -3429,205 +3429,223 @@ GTRACEBINMAGICHDR28645,48,main.c,__get_PRIMASK,0|Main Init Complete
 404413,2061,p2p_ps_client.c,P2pPS_IsPresenceReqExist,4|P2P_PS: PresenceReq flags: isTxRequest=%d isUpsdSP=%d isPsPollSP=%d waitFirstBeacon=%d
 417481,2376,p2p_ps_client.c,P2pPS_RemoveTimer,0|P2pPS_RemoveTimer FAILED
 260319,2842,p2p_ps_client.c,P2P_PS_StopRoleNotify,2|[P2P_PS] Role CL is stopping - remove timers and resume tx queues. A=%d, P=%d
-2118011,73,First_Patch_Patches.c,PatchIntHandler,3|PatchIntHandler before disable trap_status %d,basepri=0x%x,fault=0x%x
-2118191,128,First_Patch_Patches.c,ptc_main_patch_handler,1|PatchIntHandler after enable patch %d
-2118099,151,First_Patch_Patches.c,patch_PrintVersion_handler,0|Running from patch_middle_main_init_first_time_only_handler
-2118313,173,First_Patch_Patches.c,patch_middle_main_init_first_time_only_handler,0|Running from patch PrintVersion
-2104641,507,First_Patch_Hooks.c,hook_calibAgent_sendCtsFrame,0|ERROR: fail to allocate descriptor for CTS frame
-2104723,540,First_Patch_Hooks.c,hook_calibAgent_sendCtsFrame,3|current time: 0x%X, Role id %d, descId = 0x%X
-2108165,635,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|HE_CAPABILITIES_IE_ID Found
-2108185,645,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|HE_OPERATION_IE_ID Found
-2108205,656,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|VHT_CAPABILITIES Found
-2108225,667,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|VHT_OPERATION Found
-2111573,695,First_Patch_Hooks.c,hook_LtxpSend_FrameIsWifi6Enabled,0|ERROR! Current Association Request Includes HE/VHT IE while wifi6 is disabled!
-2112377,727,First_Patch_Hooks.c,hook_ScanModule_GetProbeReqIEs,2|ScanModule_GetProbeReqIEs: Scan type ENUM(ScanType_e, %d) IEs len %d
-2111885,762,First_Patch_Hooks.c,hook_ScanModule_ProbeRequestIsWiFi6Enabled,0|ERROR! Current Probe Request Includes HE/VHT IE while wifi6 is disabled!
-2109321,846,First_Patch_Hooks.c,hook_WlanLp_GetLinkInactivity,1|hook_WlanLp_GetLinkInactivity inactivity duration = %d usec
-2110929,882,First_Patch_Hooks.c,hook_WlanLp_ReadDeviceSystemInfo,2|fuse ENUM(SystemInfoIdx_e,%d) = %d
-2111855,912,First_Patch_Hooks.c,hook_handleOMIUpdate,1|transmit QOS NULL frame for OMI change. desc ID: %d
-2109477,1039,First_Patch_Hooks.c,hook_of_group_17,2|g_roleId: %d, g_radioBand = 0x%x
-2109493,1044,First_Patch_Hooks.c,hook_of_group_17,0|Error: g_pRoleCtx is NULL
-2111637,1071,First_Patch_Hooks.c,hook_of_group_19,0|Entered from hook HOOK_IN_SCANMODULE_START_5
-2110393,1103,First_Patch_Hooks.c,hook_of_group_37,0|Entered the hook HOOK_IN_BASICSCAN_SETSSIDFILTER_1
-2110397,1107,First_Patch_Hooks.c,hook_of_group_37,0|Forcing SSID filter to be disabled
-2104153,1144,First_Patch_Hooks.c,hook_of_group_50,1|5Ghz channel ! g_radioBand is 0x%x - unmask b rates
-2104213,1192,First_Patch_Hooks.c,hook_of_group_50,3|buildProbeReq: supportedRatesMask = 0x%X, basicRatesMask = 0x%X, len = %d
-2104303,1148,First_Patch_Hooks.c,hook_of_group_50,1| radio band is different then 5Ghz - continue as usual.  g_radioBand is 0x%x
-2104309,1169,First_Patch_Hooks.c,hook_of_group_50,0|pProbeExtraIes is NULL!
-2101903,1270,First_Patch_Hooks.c,hook_of_group_53,0|Entered HOOK_IN_MMU_IF_INIT_3
-2101967,1311,First_Patch_Hooks.c,hook_of_group_53,2|TX memblocks allocation is too low. Calculated value: %d, min value allowed: %d
-2102165,1343,First_Patch_Hooks.c,hook_of_group_53,3|txPoolNumOfMemblks: %d, rxPoolNumOfMemblks: %d, mgmtPoolNumOfMemblks:%d
-2112025,1487,First_Patch_Hooks.c,hook_of_group_92,1|ERROR: Sched State is SCHED_STATE_WAIT_ASU_TERMINATE. Wrong Event = ENUM(schedStateEvent_e,%d)
-2107515,1516,First_Patch_Hooks.c,hook_of_group_100,1|WARNING: Unexpected beacon rate index 0x%x, using 1Mbps fallback
-2109387,1613,First_Patch_Hooks.c,hook_of_group_114,2|Entered HOOK_IN_SECURITYKEYS_SETKEYS_4. keytype=%d cyper_type=%d
-2109697,253,First_Patch_Hooks.c,phyapi_update_M0_AvgRssi_patch,1|phyapi_update_M0_AvgRssi_patch: role %d not found
-2109719,264,First_Patch_Hooks.c,phyapi_update_M0_AvgRssi_patch,3|phyapi_update_M0_AvgRssi_patch: rssi=0x%x role=%d rfSet=%d
-2112401,1733,First_Patch_Hooks.c,hook_of_group_122,0|Entered HOOK_IN_PMACHW_SETRXFILTER_2
-2108249,1763,First_Patch_Hooks.c,hook_of_group_125,0|Entered hook - HOOK_IN_CalibAgent_CalReqEvent_7
-2108279,1777,First_Patch_Hooks.c,hook_of_group_125,0|HOOK_IN_CalibAgent_CalReqEvent_7 - Return calib_agent.c:493 calibAgent_CalReqEvent()
-2108289,1783,First_Patch_Hooks.c,hook_of_group_125,0|HOOK_IN_CalibAgent_CalReqEvent_7 - Return calib_agent.c:499 calibAgent_CalReqEvent()
-2105085,2064,First_Patch_Hooks.c,hook_of_group_168,1|BeaconDtim Broadcast Timer Restart diff from last broadcast above 10ms    MAX LIMIT diff_currTsf_lastBroadcastRxTsfUsec:%d
-2105109,2073,First_Patch_Hooks.c,hook_of_group_168,1|BeaconDtim Broadcast Timer Restart diff from last broadcast above 7ms diff_currTsf_lastBroadcastRxTsfUsec:%d
-2102559,2496,First_Patch_Hooks.c,hook_of_group_254,0|Thermal protection - Assoc res. forbidden frag
-2102701,2523,First_Patch_Hooks.c,hook_of_group_254,1|CTS is sent with duration: 0x%x
-2107585,2556,First_Patch_Hooks.c,hook_of_group_256,0|Entered HOOK_IN_GPADCMONITOR_CONSIDERMEASURING_8
-2107611,2570,First_Patch_Hooks.c,hook_of_group_256,1|HOOK_IN_LINKADAPTATION: invalid table_selection %d, skipping
-2107629,2575,First_Patch_Hooks.c,hook_of_group_256,2|Entered HOOK_IN_LINKADAPTATION table_selection = %d la_curr_state_idx = %d 
-2109533,2606,First_Patch_Hooks.c,hook_of_group_260,1|g_roleId is 0x%x
-2109555,2619,First_Patch_Hooks.c,hook_of_group_260,1|g_radioBand is 0x%x
-2109571,2615,First_Patch_Hooks.c,hook_of_group_260,1|Error: Invalid role context for roleId 0x%x
-2107687,2652,First_Patch_Hooks.c,hook_of_group_272,0|Entered hook - HOOK_IN_ROLES_BSSADDPEER_1
-2107723,2665,First_Patch_Hooks.c,hook_of_group_272,0|hook - HOOK_IN_ROLES_BSSADDPEER_1 - Role_DEVICE
-2107751,2673,First_Patch_Hooks.c,hook_of_group_272,0|hook exit - HOOK_IN_ROLES_BSSADDPEER_1
-2112117,2699,First_Patch_Hooks.c,hook_of_group_278,0|Entered HOOK_IN_GPADCMONITOR_READTEMP_3
-2105219,2767,First_Patch_Hooks.c,hook_of_group_293,1|Hook 293 CSI: WARNING - frame matches but canSendFrame=%d
-2105225,2760,First_Patch_Hooks.c,hook_of_group_293,0|Hook 293 CSI: frame does not match expected CSI frame, skipping
-2105309,2783,First_Patch_Hooks.c,hook_of_group_293,0|Hook 293 CSI: mpduHeader is NULL
-2110745,3155,First_Patch_Hooks.c,hook_of_group_394,0|Warning: BF NDPA was received with invalid parameters
-2109165,3187,First_Patch_Hooks.c,hook_of_group_413,0|Entered the hook - HOOK_IN_LRXP_HANDLENEWRXDESC_9
-2109197,3194,First_Patch_Hooks.c,hook_of_group_413,0|Finished the hook, return address changed
-2111981,3385,First_Patch_Hooks.c,hook_of_group_452,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_14
-2103873,3404,First_Patch_Hooks.c,hook_of_group_454,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_16
-2103879,3409,First_Patch_Hooks.c,hook_of_group_454,0|Transceiver_CountRxStat: Received packet start counting statistics!
-2107893,3518,First_Patch_Hooks.c,hook_of_group_456,0|Entered the hook - LRXP_HANDLESWAESDECRYPT_1
-2107917,3535,First_Patch_Hooks.c,hook_of_group_456,0|Protected bit is NOT set
-2107933,3530,First_Patch_Hooks.c,hook_of_group_456,0|Protected bit is SET
-2107949,3540,First_Patch_Hooks.c,hook_of_group_456,0|Finished the hook, return address changed
-2109597,3550,First_Patch_Hooks.c,hook_of_group_457,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_19
-2109823,3697,First_Patch_Hooks.c,hook_of_group_480,0|Entered the hook - HOOK_IN_LINKS_INCREMENTDECRYPTPACKETSCOUNT_2
-2109843,3701,First_Patch_Hooks.c,hook_of_group_480,0|Finished the hook - HOOK_IN_LINKS_INCREMENTDECRYPTPACKETSCOUNT_2
-2101513,3937,First_Patch_Hooks.c,hook_of_group_514,3|Configuring GPIOs for external SOC coexistence: Request GPIO %d, Priority GPIO %d, Grant GPIO %d
-2101541,3900,First_Patch_Hooks.c,hook_of_group_514,0|External SOC coexistence is not enabled, skipping GPIO configuration
-2111347,4057,First_Patch_Hooks.c,hook_of_group_515,0|hook_of_group_515: CSI feature disabled, disabling CSI solicitation
-2107267,4115,First_Patch_Hooks.c,hook_of_group_527,0|Entered hook_of_group_527 - HOOK_IN_WLANLP_STOPROLECLOSEWLANMODULES_1 - notifying CSI solicitation about role stop
-2107325,4152,First_Patch_Hooks.c,hook_of_group_527,2|ble_malloc BLOCKED (insufficient heap): size=%u, remaining=%d
-2107341,4138,First_Patch_Hooks.c,hook_of_group_527,2|ble_malloc BLOCKED (heap exhausted): size=%u, remaining=%d
-2107981,4264,First_Patch_Hooks.c,hook_of_group_542,4|CSI Solicitation Statistics: NULL-Data Frames Acked: %d, NULL-Data Frames No-Ack: %d, Short Interval (<3ms): %d, Long Interval (>3ms): %d
-2108035,4274,First_Patch_Hooks.c,hook_of_group_542,0|CSI Context - Not initialized
-2105985,4309,First_Patch_Hooks.c,hook_of_group_543,3|CS hook_543: pRoleCtx=0x%x pStack=0x%x pSyncObj=0x%x
-2106013,4328,First_Patch_Hooks.c,hook_of_group_543,3|CS hook_543: roleID=%d roleType=%d startedRolesBitmap=0x%x
-2106039,4313,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role not found
-2106065,4332,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role not started
-2106071,4341,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role is not supported for channel switch
-2108521,4514,First_Patch_Hooks.c,hook_of_group_585,0|Entered the hook - HOOK_IN_LRXPFRAGS_ACCUMFRAGSLISTADD_1
-2108535,4519,First_Patch_Hooks.c,hook_of_group_585,0|LrxpFrags_AccumFragsListAdd: frag attack, Broadcast fragmented frame detected
-2108551,4523,First_Patch_Hooks.c,hook_of_group_585,0|Finished the hook - HOOK_IN_LRXPFRAGS_ACCUMFRAGSLISTADD_1
-2106597,4617,First_Patch_Hooks.c,hook_of_group_592,3|immediate response allocate lutId_%d for roleid = %d, bitmap = 0x%x
-2106633,4607,First_Patch_Hooks.c,hook_of_group_592,3|ERROR: deAllocate failed for role %d, irLutIndex = %d, bitmap = 0x%x
-2107213,4682,First_Patch_Hooks.c,hook_of_group_594,3|ERROR: deAllocate - inconsistentency in second role lut index. least recently used index: %d, second roleid: %d, LUT index from second role: %d
-2107231,4692,First_Patch_Hooks.c,hook_of_group_594,2|ERROR: deAllocate - no valid secondRole found for role id %d, lut bitmap = 0x%x
-2108727,4736,First_Patch_Hooks.c,hook_of_group_596,2|WARNING: freeLutIrIndex called with invalid index %d for role %d
-2110233,4781,First_Patch_Hooks.c,hook_of_group_599,0|TWT setup command while WiFi6 is disabled!
-2106661,4825,First_Patch_Hooks.c,hook_of_group_605,0|Entered the hook - HOOK_IN_WLANLP_INTRCMD_2
-2106689,4843,First_Patch_Hooks.c,hook_of_group_605,1|WlanLp_GetLinkInactivity call status is %d
-2106707,4852,First_Patch_Hooks.c,hook_of_group_605,0|Entered hook 605 HOOK_IN_WLANLP_INTRCMD_2
-2103275,4984,First_Patch_Hooks.c,hook_of_group_610,1|transmit OMI: %d
-2103377,4922,First_Patch_Hooks.c,hook_of_group_610,2|uplink Multiuser enable/disable: %d, Old OM field: 0x%x
-2103413,4934,First_Patch_Hooks.c,hook_of_group_610,1|New OM field: 0x%x
-2103429,4951,First_Patch_Hooks.c,hook_of_group_610,1|uplink Multiuser data enable/disable: %d
-2103463,4965,First_Patch_Hooks.c,hook_of_group_610,1|New OM field: 0x%x
-2103481,5014,First_Patch_Hooks.c,hook_of_group_610,0|TWT setup command while WiFi6 is disabled!
-2103509,5035,First_Patch_Hooks.c,hook_of_group_610,0|ERROR! Wifi6 is disabled!
-2109953,5335,First_Patch_Hooks.c,hook_of_group_622,0|hook_of_group_622: WLAN_LP_THREAD_MESSAGE_ID_CSI_SOLICITATION_NULL_DATA_FRAME_TX_COMPLETE
-2109975,5342,First_Patch_Hooks.c,hook_of_group_622,0|hook_of_group_622: WLAN_LP_THREAD_MESSAGE_ID_CALIB_CTS_TX_CMPLT
-2107805,5606,First_Patch_Hooks.c,hook_of_group_687,2|Protection request roleid=%d clientIndex=%d
-2107839,5616,First_Patch_Hooks.c,hook_of_group_687,4|Protection request clipped to MAX_PROTECTION_TIME, client %d, role %d, requested TSF 0x%x, current TSF 0x%x
-2107845,5623,First_Patch_Hooks.c,hook_of_group_687,4|Protection request in the past, client %d, role %d, requested TSF 0x%x, current TSF 0x%x
-2104815,5671,First_Patch_Hooks.c,hook_of_group_688,0|Request is overwritten
-2104837,5682,First_Patch_Hooks.c,hook_of_group_688,2|Requested tsf already protected, requestParam->nav_tsf = 0x%x, pRoleCtx->attr.NavProtectionEndTsf = 0x%x
-2104855,5689,First_Patch_Hooks.c,hook_of_group_688,0|Role is stopping, cannot send new CTS request
-2104905,5705,First_Patch_Hooks.c,hook_of_group_688,0|Requested tsf is not yet protected, send new CTS
-2104915,5709,First_Patch_Hooks.c,hook_of_group_688,0|Requested tsf is protected. No need to send new CTS
-2104925,5712,First_Patch_Hooks.c,hook_of_group_688,2|pRoleCtx->attr.LatestDesiredNavTsf = 0x%x, requestParam->nav_tsf = 0x%x
-2110453,5747,First_Patch_Hooks.c,hook_of_group_692,0|Entered HOOK_IN_WLANLPTHREAD_VENDORIESCFG_1
-2110477,5754,First_Patch_Hooks.c,hook_of_group_692,0|Not enough free memblocks to allocate new beacon
-2102929,5931,First_Patch_Hooks.c,hook_of_group_700,2|[P2P_PS] Parsing. P2P Vendor IE total length=%d p2pAttrLength=%d
-2103147,6005,First_Patch_Hooks.c,hook_of_group_700,0|[P2P_PS] We haven't got a P2P NoA attribute. no need to handle Noa
-2105933,6098,First_Patch_Hooks.c,hook_of_group_702,3|WARN: request 0x%4.4x is associated with an RRX index %d which is not the current %d
-2108765,6226,First_Patch_Hooks.c,hook_of_group_710,0|Entered HOOK_IN_CHECK_INIFILE_1
-2108791,6244,First_Patch_Hooks.c,hook_of_group_710,2|Check_INIFile country code (%x) does not match country code set to customer efuse, while country_code_restriction is set (%x)
-2108815,6255,First_Patch_Hooks.c,hook_of_group_710,0|Check_INIFile country code should be worldwide safe
-2104375,6311,First_Patch_Hooks.c,hook_of_group_721,0|Entered Hook HOOK_IN_DISPATCH_INIPARAMS_3
-2110049,6479,First_Patch_Hooks.c,hook_of_group_757,0|ERROR: ProbeReqIE payload does not exist!
-2111393,6514,First_Patch_Hooks.c,hook_of_group_763,0|ERROR: Invalid Probe Request Payload!!!
-2107377,6549,First_Patch_Hooks.c,hook_of_group_776,0|Entered hook 776 at address HOOK_IN_DISPATCH_INTERROGATE_1
-2107411,6570,First_Patch_Hooks.c,hook_of_group_776,1|Command interrogate Unknown command %d
-2107425,6575,First_Patch_Hooks.c,hook_of_group_776,1|Command interrogate id:%d 
-2107453,6582,First_Patch_Hooks.c,hook_of_group_776,2|Command interrogate status %d len %d
-2108105,6622,First_Patch_Hooks.c,hook_of_group_779,0|ERROR: Transceiver_StartTx: Transmitting HE is not allowed
-2108123,6634,First_Patch_Hooks.c,hook_of_group_779,0|ERROR: Command CC33XX_TEST_CMD_START_RX_SIMULATION with HE preambles while WiFi6 disabled
-2111433,6675,First_Patch_Hooks.c,hook_of_group_780,0|Command - Cmd Test - CC33XX_TEST_CMD_TX_TONE_STOP command
-2109907,6710,First_Patch_Hooks.c,hook_of_group_608,2|TEMPERATURE_INTR: measured=%d compensated=%d
-2109237,6732,First_Patch_Hooks.c,hook_of_group_612,2|DEBUGCONFIGCMD default: received id=%d (0x%x)
-2109257,6739,First_Patch_Hooks.c,hook_of_group_612,1|SET_LA_ROBUST: bitmap=0x%x
-2105535,6963,First_Patch_Hooks.c,hook_of_group_799,0|hook_of_group_799: CMD_CSI_SOL_ENABLE
-2105555,6990,First_Patch_Hooks.c,hook_of_group_799,0|hook_of_group_799: CMD_CSI_SOL_MAC_EDIT
-2110797,7219,First_Patch_Hooks.c,hook_of_group_913,1|Wifi6 is disabled = %d
-2110801,7220,First_Patch_Hooks.c,hook_of_group_913,1|Restricted INI Key = %x
-2110805,7221,First_Patch_Hooks.c,hook_of_group_913,1|MAC_ADDRESS_OV_LOW  = %x
-2110809,7222,First_Patch_Hooks.c,hook_of_group_913,1|MAC_ADDRESS_OV_HIGH_IDX  = %x
-2110813,7223,First_Patch_Hooks.c,hook_of_group_913,1|CRDA_CODE_ENABLE  = %x
-2110817,7224,First_Patch_Hooks.c,hook_of_group_913,1|CRDA_CODE  = %x
-2105777,7289,First_Patch_Hooks.c,hook_of_group_930,1|ERROR: scan start without role context. role id = %d
-2107055,7656,First_Patch_Hooks.c,hook_of_group_981,3|Cycle End ENUM(ScanType_e,%d), plan index %d, iteration %d
-2108643,7740,First_Patch_Hooks.c,hook_of_group_988,3|pwrmgt_bet: TIM IE length = %d, beacon length chenged to %d, current beacon length %d 
-2103587,7895,First_Patch_Hooks.c,hook_of_group_1008,3|roleid %d buf_len=%d currentBand=%d
-2103697,7932,First_Patch_Hooks.c,hook_of_group_1008,4|ScanModule: free 2.4G ProbeRequestTempl=%x roleId=%d, staRoleId=%d buff len %d
-2103735,7942,First_Patch_Hooks.c,hook_of_group_1008,4|ScanModule: roleId=%d, [%d] allocated 2.4G ProbeRequestTempl=%x buff len = %d
-2103755,7976,First_Patch_Hooks.c,hook_of_group_1008,1|ScanModule:  pScanCB->pExtraIesBuffer=%x
-2103781,7957,First_Patch_Hooks.c,hook_of_group_1008,3|ScanModule: free 5G gProbeRequestTempl roleid=%d, staroleId=%d buff len %d
-2103815,7966,First_Patch_Hooks.c,hook_of_group_1008,3|ScanModule: roleId=%d, [%d] allocated 5G gProbeRequestTempl buff len = %d
-2112185,8310,First_Patch_Hooks.c,hook_of_group_327,1|MLBX_M0_CMD_TUNE_FAILED, skip assert using HOOK = 0x%x
-2106423,8348,First_Patch_Hooks.c,hook_of_group_215,1|PSD_considerCallBack (inside psd debug 6) client wait idle: 0x%x
-2106443,8353,First_Patch_Hooks.c,hook_of_group_215,1|PSD_considerCallBack: PSD module called idle callback for RPU, for role ID: 0x%x 
-2117239,344,First_Patch_Hooks_BLE.c,hook_BleHciDispatcher_SendBleReadyMessagetoHost,1|BleHciDispatcher_SendBleReadyMessagetoHost totalLength = %d bytes
-2117753,1015,First_Patch_Hooks_BLE.c,hook_rfPUpCallback_1,0|rfPUpCallback
-2117165,1065,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1,0|BLE HCI Dispatcher Init
-2117197,1079,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1,2|ERROR: Command queue: osi_MsgQCreate failed, rc = %d, line = %d
-2119941,138,First_Patch_Csi_Solicitation.c,CsiSol_CheckTimestampForAck,1|CsiSol_CheckTimestampForAck: Invalid, diff=%d
-2119947,119,First_Patch_Csi_Solicitation.c,CsiSol_CheckTimestampForAck,0|CsiSol_CheckTimestampForAck: Invalid descriptor ID
-2118371,303,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation disable in progress, cannot enable now
-2118377,286,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation cannot be enabled when CSI feature is disabled.
-2118383,293,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: No active STA role, cannot send NULL DATA frame
-2118581,543,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: fail to allocate descriptor for NULL DATA
-2118587,306,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation already enabled, please disable first. I'm doing nothing
-2118593,314,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: Failed to allocate CSI Solicitation context
-2118599,322,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: Failed to allocate CSI Solicitation defaults
-2118619,522,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: No active STA role, cannot send NULL DATA frame
-2118623,347,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation: Failed to create NULL DATA frame
-2118657,547,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|CSI Solicitation allocated descriptor 0x%X for NULL DATA
-2118751,566,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|ERROR: Failed to get role context for roleId %d
-2118841,355,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: failed to add time event for CSI solicitation
-2118879,368,First_Patch_Csi_Solicitation.c,CsiSol_Enable,2|CSI Solicitation: Set USE_SOLICITATION_CSI flag in PMAC scripter config (0x%X -> 0x%X)
-2118897,372,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|CSI Solicitation Enabled - Timer set for periodic solicitation every %d usec
-2120129,394,First_Patch_Csi_Solicitation.c,CsiSol_Disable,0|CSI Solicitation moving to disabled state.
-2120143,390,First_Patch_Csi_Solicitation.c,CsiSol_Disable,0|CSI Solicitation already disabled
-2119485,444,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,1|CsiSol_DisableInternal: Timer removal failed (result=%d), waiting for timer expiry
-2119491,418,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: ERROR - Context already NULL
-2119505,437,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: Timer event removed successfully
-2119535,469,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: NULL data frame descriptor deallocated
-2119553,462,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: Waiting for frame TX complete callback
-2119601,487,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,2|CSI Solicitation: Cleared USE_SOLICITATION_CSI flag in PMAC scripter config (0x%X -> 0x%X)
-2119263,628,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,1|CSI Solicitation Timer Expired - Invalid currIndex %d, resetting to 0
-2119329,654,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation - LtxpSend was Generated
-2119335,604,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation Timer Expired but context is NULL
-2119341,610,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation Timer Expired - role is stopping, not rescheduling timer
-2119369,659,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation - previous NULL DATA frame not sent - skipping this interval
-2119413,675,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CRITICAL ERROR: Failed to reschedule CSI solicitation timer - disabling feature
-2119835,947,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,1|CsiSol_CheckdisableComplete: Still waiting for operations. Bitmask = 0x%X
-2119863,928,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,0|CsiSol_CheckdisableComplete: All operations complete, context freed
-2119869,933,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,0|CsiSol_CheckdisableComplete: Notifying WLAN LP Thread
-2119701,740,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,0|CSI Solicitation TX Complete but context is NULL
-2119769,784,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,0|CSI Solicitation - NULL DATA TX complete during role stop, deallocating descriptor
-2119003,819,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Invalid null parameter
-2119009,825,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: CSI Solicitation not enabled
-2119053,834,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Cannot add MAC address, list is full
-2119135,839,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Cannot remove MAC address, list is empty
-2120033,964,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,1|CsiSol_StopRoleNotify: roleId = %d
-2120043,969,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,0|CsiSol_StopRoleNotify: CSI solicitation is enabled, cleaning up resources
-2120059,979,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,0|CsiSol_StopRoleNotify: CSI solicitation not enabled, completing immediately
-2120097,255,First_Patch_Csi_Solicitation.c,CsiSol_NotifyWlanLpIfStaBased,2|CsiSol: Notifying WLAN LP Thread (role %d is STA-based type %d)
-2120115,260,First_Patch_Csi_Solicitation.c,CsiSol_NotifyWlanLpIfStaBased,2|CsiSol: NOT notifying WLAN LP Thread (role %d is not STA-based, type %d)
+2121211,73,First_Patch_Patches.c,PatchIntHandler,3|PatchIntHandler before disable trap_status %d,basepri=0x%x,fault=0x%x
+2121391,128,First_Patch_Patches.c,ptc_main_patch_handler,1|PatchIntHandler after enable patch %d
+2121299,151,First_Patch_Patches.c,patch_PrintVersion_handler,0|Running from patch_middle_main_init_first_time_only_handler
+2121513,173,First_Patch_Patches.c,patch_middle_main_init_first_time_only_handler,0|Running from patch PrintVersion
+2105353,521,First_Patch_Hooks.c,hook_calibAgent_sendCtsFrame,0|ERROR: fail to allocate descriptor for CTS frame
+2105435,554,First_Patch_Hooks.c,hook_calibAgent_sendCtsFrame,3|current time: 0x%X, Role id %d, descId = 0x%X
+2109789,649,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|HE_CAPABILITIES_IE_ID Found
+2109809,659,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|HE_OPERATION_IE_ID Found
+2109829,670,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|VHT_CAPABILITIES Found
+2109849,681,First_Patch_Hooks.c,hook_Ltxp_IsFrameHeVhtLike,0|VHT_OPERATION Found
+2113461,709,First_Patch_Hooks.c,hook_LtxpSend_FrameIsWifi6Enabled,0|ERROR! Current Association Request Includes HE/VHT IE while wifi6 is disabled!
+2114293,741,First_Patch_Hooks.c,hook_ScanModule_GetProbeReqIEs,2|ScanModule_GetProbeReqIEs: Scan type ENUM(ScanType_e, %d) IEs len %d
+2113773,776,First_Patch_Hooks.c,hook_ScanModule_ProbeRequestIsWiFi6Enabled,0|ERROR! Current Probe Request Includes HE/VHT IE while wifi6 is disabled!
+2111033,860,First_Patch_Hooks.c,hook_WlanLp_GetLinkInactivity,1|hook_WlanLp_GetLinkInactivity inactivity duration = %d usec
+2112765,896,First_Patch_Hooks.c,hook_WlanLp_ReadDeviceSystemInfo,2|fuse ENUM(SystemInfoIdx_e,%d) = %d
+2113743,926,First_Patch_Hooks.c,hook_handleOMIUpdate,1|transmit QOS NULL frame for OMI change. desc ID: %d
+2111189,1053,First_Patch_Hooks.c,hook_of_group_17,2|g_roleId: %d, g_radioBand = 0x%x
+2111205,1058,First_Patch_Hooks.c,hook_of_group_17,0|Error: g_pRoleCtx is NULL
+2113525,1085,First_Patch_Hooks.c,hook_of_group_19,0|Entered from hook HOOK_IN_SCANMODULE_START_5
+2112169,1167,First_Patch_Hooks.c,hook_of_group_37,0|Entered the hook HOOK_IN_BASICSCAN_SETSSIDFILTER_1
+2112173,1171,First_Patch_Hooks.c,hook_of_group_37,0|Forcing SSID filter to be disabled
+2109569,1294,First_Patch_Hooks.c,hook_of_group_47,0|HOOK_IN_THERMALPROTECTION_CFGPARAMS_1: wrong api configuration. skip thermal CMD
+2104857,1324,First_Patch_Hooks.c,hook_of_group_50,1|5Ghz channel ! g_radioBand is 0x%x - unmask b rates
+2104917,1372,First_Patch_Hooks.c,hook_of_group_50,3|buildProbeReq: supportedRatesMask = 0x%X, basicRatesMask = 0x%X, len = %d
+2105007,1328,First_Patch_Hooks.c,hook_of_group_50,1| radio band is different then 5Ghz - continue as usual.  g_radioBand is 0x%x
+2105013,1349,First_Patch_Hooks.c,hook_of_group_50,0|pProbeExtraIes is NULL!
+2110317,1437,First_Patch_Hooks.c,hook_of_group_51,0|Entered HOOK_IN_THERMALPROTECTION_NEWROLELIMITATION_1
+2110341,1442,First_Patch_Hooks.c,hook_of_group_51,2|Thermal protection - New role. state %d,GPADC_Limited %d 
+2110359,1446,First_Patch_Hooks.c,hook_of_group_51,1|Thermal protection - New role. Moving from Normal mode, to limited Tx performance for RoleId:: %d
+2102311,1491,First_Patch_Hooks.c,hook_of_group_53,0|Entered HOOK_IN_MMU_IF_INIT_3
+2102375,1532,First_Patch_Hooks.c,hook_of_group_53,2|TX memblocks allocation is too low. Calculated value: %d, min value allowed: %d
+2102573,1564,First_Patch_Hooks.c,hook_of_group_53,3|txPoolNumOfMemblks: %d, rxPoolNumOfMemblks: %d, mgmtPoolNumOfMemblks:%d
+2105843,1779,First_Patch_Hooks.c,hook_of_group_88,4|cts duration field: 0x%x, tsf: 0x%x, protection end 0x%x, pmac timestamp 0x%x
+2113913,1812,First_Patch_Hooks.c,hook_of_group_92,1|ERROR: Sched State is SCHED_STATE_WAIT_ASU_TERMINATE. Wrong Event = ENUM(schedStateEvent_e,%d)
+2108947,1841,First_Patch_Hooks.c,hook_of_group_100,1|WARNING: Unexpected beacon rate index 0x%x, using 1Mbps fallback
+2111099,1938,First_Patch_Hooks.c,hook_of_group_114,2|Entered HOOK_IN_SECURITYKEYS_SETKEYS_4. keytype=%d cyper_type=%d
+2111409,267,First_Patch_Hooks.c,phyapi_update_M0_AvgRssi_patch,1|phyapi_update_M0_AvgRssi_patch: role %d not found
+2111431,278,First_Patch_Hooks.c,phyapi_update_M0_AvgRssi_patch,3|phyapi_update_M0_AvgRssi_patch: rssi=0x%x role=%d rfSet=%d
+2112461,2058,First_Patch_Hooks.c,hook_of_group_122,0|Entered HOOK_IN_PMACHW_SETRXFILTER_2
+2109873,2100,First_Patch_Hooks.c,hook_of_group_125,0|Entered hook - HOOK_IN_CalibAgent_CalReqEvent_7
+2109903,2114,First_Patch_Hooks.c,hook_of_group_125,0|HOOK_IN_CalibAgent_CalReqEvent_7 - Return calib_agent.c:493 calibAgent_CalReqEvent()
+2109913,2120,First_Patch_Hooks.c,hook_of_group_125,0|HOOK_IN_CalibAgent_CalReqEvent_7 - Return calib_agent.c:499 calibAgent_CalReqEvent()
+2105997,2451,First_Patch_Hooks.c,hook_of_group_168,1|BeaconDtim Broadcast Timer Restart diff from last broadcast above 10ms    MAX LIMIT diff_currTsf_lastBroadcastRxTsfUsec:%d
+2106021,2460,First_Patch_Hooks.c,hook_of_group_168,1|BeaconDtim Broadcast Timer Restart diff from last broadcast above 7ms diff_currTsf_lastBroadcastRxTsfUsec:%d
+2102969,2883,First_Patch_Hooks.c,hook_of_group_254,0|Thermal protection - Assoc res. forbidden frag
+2103123,2910,First_Patch_Hooks.c,hook_of_group_254,1|CTS is sent with duration: 0x%x
+2109017,2947,First_Patch_Hooks.c,hook_of_group_256,0|Entered HOOK_IN_GPADCMONITOR_CONSIDERMEASURING_8
+2109043,2961,First_Patch_Hooks.c,hook_of_group_256,1|HOOK_IN_LINKADAPTATION: invalid table_selection %d, skipping
+2109061,2966,First_Patch_Hooks.c,hook_of_group_256,2|Entered HOOK_IN_LINKADAPTATION table_selection = %d la_curr_state_idx = %d 
+2111245,2997,First_Patch_Hooks.c,hook_of_group_260,1|g_roleId is 0x%x
+2111267,3010,First_Patch_Hooks.c,hook_of_group_260,1|g_radioBand is 0x%x
+2111283,3006,First_Patch_Hooks.c,hook_of_group_260,1|Error: Invalid role context for roleId 0x%x
+2109119,3043,First_Patch_Hooks.c,hook_of_group_272,0|Entered hook - HOOK_IN_ROLES_BSSADDPEER_1
+2109155,3056,First_Patch_Hooks.c,hook_of_group_272,0|hook - HOOK_IN_ROLES_BSSADDPEER_1 - Role_DEVICE
+2109183,3064,First_Patch_Hooks.c,hook_of_group_272,0|hook exit - HOOK_IN_ROLES_BSSADDPEER_1
+2114005,3090,First_Patch_Hooks.c,hook_of_group_278,0|Entered HOOK_IN_GPADCMONITOR_READTEMP_3
+2106147,3166,First_Patch_Hooks.c,hook_of_group_293,1|Hook 293 CSI: WARNING - frame matches but canSendFrame=%d
+2106153,3159,First_Patch_Hooks.c,hook_of_group_293,0|Hook 293 CSI: frame does not match expected CSI frame, skipping
+2106239,3182,First_Patch_Hooks.c,hook_of_group_293,0|Hook 293 CSI: mpduHeader is NULL
+2107905,3398,First_Patch_Hooks.c,hook_of_group_320,4|At HOOK_IN_APBEACON_GETSCHEDURGENCY_1: isUrgencyNeeded=%d, consecutiveBeaconMiss=%d consecutiveBeaconMissThreshold=%d DtimCnt=%d
+2104313,3648,First_Patch_Hooks.c,hook_of_group_394,0|Warning: BF NDPA was received with invalid parameters
+2104379,3689,First_Patch_Hooks.c,hook_of_group_394,3|HOOK_IN_APBEACON_BEACONTIME_4: beacon still in progress, role %d descId 0x%X consecutiveBeaconMiss=%d
+2104395,3696,First_Patch_Hooks.c,hook_of_group_394,1|ERROR: cannot transmit new beacon as beacon is still in progress. role id %d
+2104401,3699,First_Patch_Hooks.c,hook_of_group_394,1|try to force ap beacon expiry. descId = 0x%X
+2104483,3730,First_Patch_Hooks.c,hook_of_group_394,1|Unexpected descId %d at the head of the beacon queue
+2110877,3771,First_Patch_Hooks.c,hook_of_group_413,0|Entered the hook - HOOK_IN_LRXP_HANDLENEWRXDESC_9
+2110909,3778,First_Patch_Hooks.c,hook_of_group_413,0|Finished the hook, return address changed
+2113869,3969,First_Patch_Hooks.c,hook_of_group_452,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_14
+2104577,3988,First_Patch_Hooks.c,hook_of_group_454,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_16
+2104583,3993,First_Patch_Hooks.c,hook_of_group_454,0|Transceiver_CountRxStat: Received packet start counting statistics!
+2109425,4102,First_Patch_Hooks.c,hook_of_group_456,0|Entered the hook - LRXP_HANDLESWAESDECRYPT_1
+2109449,4119,First_Patch_Hooks.c,hook_of_group_456,0|Protected bit is NOT set
+2109465,4114,First_Patch_Hooks.c,hook_of_group_456,0|Protected bit is SET
+2109481,4124,First_Patch_Hooks.c,hook_of_group_456,0|Finished the hook, return address changed
+2111309,4134,First_Patch_Hooks.c,hook_of_group_457,0|Entered Hook HOOK_IN_TRANSCEIVER_MANAGER_19
+2111535,4281,First_Patch_Hooks.c,hook_of_group_480,0|Entered the hook - HOOK_IN_LINKS_INCREMENTDECRYPTPACKETSCOUNT_2
+2111555,4285,First_Patch_Hooks.c,hook_of_group_480,0|Finished the hook - HOOK_IN_LINKS_INCREMENTDECRYPTPACKETSCOUNT_2
+2101921,4521,First_Patch_Hooks.c,hook_of_group_514,3|Configuring GPIOs for external SOC coexistence: Request GPIO %d, Priority GPIO %d, Grant GPIO %d
+2101949,4484,First_Patch_Hooks.c,hook_of_group_514,0|External SOC coexistence is not enabled, skipping GPIO configuration
+2113235,4641,First_Patch_Hooks.c,hook_of_group_515,0|hook_of_group_515: CSI feature disabled, disabling CSI solicitation
+2108595,4701,First_Patch_Hooks.c,hook_of_group_527,0|Entered hook_of_group_527 - HOOK_IN_WLANLP_STOPROLECLOSEWLANMODULES_1 - notifying CSI solicitation about role stop
+2108653,4737,First_Patch_Hooks.c,hook_of_group_527,2|ble_malloc BLOCKED (insufficient heap): size=%u, remaining=%d
+2108669,4723,First_Patch_Hooks.c,hook_of_group_527,2|ble_malloc BLOCKED (heap exhausted): size=%u, remaining=%d
+2109271,4777,First_Patch_Hooks.c,hook_of_group_529,2|ICall_heapMallocLimited BLOCKED (heap exhausted): size=%u, remaining=%d
+2109281,4791,First_Patch_Hooks.c,hook_of_group_529,2|ICall_heapMallocLimited BLOCKED (insufficient heap): size=%u, remaining=%d
+2109605,4903,First_Patch_Hooks.c,hook_of_group_542,4|CSI Solicitation Statistics: NULL-Data Frames Acked: %d, NULL-Data Frames No-Ack: %d, Short Interval (<3ms): %d, Long Interval (>3ms): %d
+2109659,4913,First_Patch_Hooks.c,hook_of_group_542,0|CSI Context - Not initialized
+2107069,4948,First_Patch_Hooks.c,hook_of_group_543,3|CS hook_543: pRoleCtx=0x%x pStack=0x%x pSyncObj=0x%x
+2107097,4967,First_Patch_Hooks.c,hook_of_group_543,3|CS hook_543: roleID=%d roleType=%d startedRolesBitmap=0x%x
+2107123,4952,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role not found
+2107149,4971,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role not started
+2107155,4980,First_Patch_Hooks.c,hook_of_group_543,0|CS: Role is not supported for channel switch
+2114403,5102,First_Patch_Hooks.c,hook_of_group_569,1|WDT: Approaching WDT due to BLE. osiWdtCm3BleRfCbThresholdReachedCount=%d
+2110145,5177,First_Patch_Hooks.c,hook_of_group_585,0|Entered the hook - HOOK_IN_LRXPFRAGS_ACCUMFRAGSLISTADD_1
+2110159,5182,First_Patch_Hooks.c,hook_of_group_585,0|LrxpFrags_AccumFragsListAdd: frag attack, Broadcast fragmented frame detected
+2110175,5186,First_Patch_Hooks.c,hook_of_group_585,0|Finished the hook - HOOK_IN_LRXPFRAGS_ACCUMFRAGSLISTADD_1
+2106533,5290,First_Patch_Hooks.c,hook_of_group_592,3|immediate response allocate lutId_%d for roleid = %d, bitmap = 0x%x
+2106569,5280,First_Patch_Hooks.c,hook_of_group_592,3|ERROR: deAllocate failed for role %d, irLutIndex = %d, bitmap = 0x%x
+2108541,5355,First_Patch_Hooks.c,hook_of_group_594,3|ERROR: deAllocate - inconsistentency in second role lut index. least recently used index: %d, second roleid: %d, LUT index from second role: %d
+2108559,5365,First_Patch_Hooks.c,hook_of_group_594,2|ERROR: deAllocate - no valid secondRole found for role id %d, lut bitmap = 0x%x
+2110439,5409,First_Patch_Hooks.c,hook_of_group_596,2|WARNING: freeLutIrIndex called with invalid index %d for role %d
+2111945,5454,First_Patch_Hooks.c,hook_of_group_599,0|TWT setup command while WiFi6 is disabled!
+2107613,5498,First_Patch_Hooks.c,hook_of_group_605,0|Entered the hook - HOOK_IN_WLANLP_INTRCMD_2
+2107641,5516,First_Patch_Hooks.c,hook_of_group_605,1|WlanLp_GetLinkInactivity call status is %d
+2107659,5525,First_Patch_Hooks.c,hook_of_group_605,0|Entered hook 605 HOOK_IN_WLANLP_INTRCMD_2
+2103699,5657,First_Patch_Hooks.c,hook_of_group_610,1|transmit OMI: %d
+2103801,5595,First_Patch_Hooks.c,hook_of_group_610,2|uplink Multiuser enable/disable: %d, Old OM field: 0x%x
+2103837,5607,First_Patch_Hooks.c,hook_of_group_610,1|New OM field: 0x%x
+2103853,5624,First_Patch_Hooks.c,hook_of_group_610,1|uplink Multiuser data enable/disable: %d
+2103887,5638,First_Patch_Hooks.c,hook_of_group_610,1|New OM field: 0x%x
+2103905,5687,First_Patch_Hooks.c,hook_of_group_610,0|TWT setup command while WiFi6 is disabled!
+2103933,5708,First_Patch_Hooks.c,hook_of_group_610,0|ERROR! Wifi6 is disabled!
+2111665,6008,First_Patch_Hooks.c,hook_of_group_622,0|hook_of_group_622: WLAN_LP_THREAD_MESSAGE_ID_CSI_SOLICITATION_NULL_DATA_FRAME_TX_COMPLETE
+2111687,6015,First_Patch_Hooks.c,hook_of_group_622,0|hook_of_group_622: WLAN_LP_THREAD_MESSAGE_ID_CALIB_CTS_TX_CMPLT
+2109337,6303,First_Patch_Hooks.c,hook_of_group_687,2|Protection request roleid=%d clientIndex=%d
+2109371,6313,First_Patch_Hooks.c,hook_of_group_687,4|Protection request clipped to MAX_PROTECTION_TIME, client %d, role %d, requested TSF 0x%x, current TSF 0x%x
+2109377,6320,First_Patch_Hooks.c,hook_of_group_687,4|Protection request in the past, client %d, role %d, requested TSF 0x%x, current TSF 0x%x
+2105525,6368,First_Patch_Hooks.c,hook_of_group_688,0|Request is overwritten
+2105547,6379,First_Patch_Hooks.c,hook_of_group_688,2|Requested tsf already protected, requestParam->nav_tsf = 0x%x, pRoleCtx->attr.NavProtectionEndTsf = 0x%x
+2105565,6386,First_Patch_Hooks.c,hook_of_group_688,0|Role is stopping, cannot send new CTS request
+2105615,6402,First_Patch_Hooks.c,hook_of_group_688,0|Requested tsf is not yet protected, send new CTS
+2105645,6406,First_Patch_Hooks.c,hook_of_group_688,0|Requested tsf is protected. No need to send new CTS
+2105655,6409,First_Patch_Hooks.c,hook_of_group_688,2|pRoleCtx->attr.LatestDesiredNavTsf = 0x%x, requestParam->nav_tsf = 0x%x
+2112229,6444,First_Patch_Hooks.c,hook_of_group_692,0|Entered HOOK_IN_WLANLPTHREAD_VENDORIESCFG_1
+2112253,6451,First_Patch_Hooks.c,hook_of_group_692,0|Not enough free memblocks to allocate new beacon
+2103353,6628,First_Patch_Hooks.c,hook_of_group_700,2|[P2P_PS] Parsing. P2P Vendor IE total length=%d p2pAttrLength=%d
+2103571,6702,First_Patch_Hooks.c,hook_of_group_700,0|[P2P_PS] We haven't got a P2P NoA attribute. no need to handle Noa
+2107017,6795,First_Patch_Hooks.c,hook_of_group_702,3|WARN: request 0x%4.4x is associated with an RRX index %d which is not the current %d
+2110477,6923,First_Patch_Hooks.c,hook_of_group_710,0|Entered HOOK_IN_CHECK_INIFILE_1
+2110503,6941,First_Patch_Hooks.c,hook_of_group_710,2|Check_INIFile country code (%x) does not match country code set to customer efuse, while country_code_restriction is set (%x)
+2110527,6952,First_Patch_Hooks.c,hook_of_group_710,0|Check_INIFile country code should be worldwide safe
+2105079,7009,First_Patch_Hooks.c,hook_of_group_721,0|Entered Hook HOOK_IN_DISPATCH_INIPARAMS_3
+2105227,7051,First_Patch_Hooks.c,hook_of_group_721,1|Extra params: Product type = %d
+2111761,7228,First_Patch_Hooks.c,hook_of_group_757,0|ERROR: ProbeReqIE payload does not exist!
+2113281,7263,First_Patch_Hooks.c,hook_of_group_763,0|ERROR: Invalid Probe Request Payload!!!
+2108705,7298,First_Patch_Hooks.c,hook_of_group_776,0|Entered hook 776 at address HOOK_IN_DISPATCH_INTERROGATE_1
+2108739,7319,First_Patch_Hooks.c,hook_of_group_776,1|Command interrogate Unknown command %d
+2108753,7324,First_Patch_Hooks.c,hook_of_group_776,1|Command interrogate id:%d 
+2108781,7331,First_Patch_Hooks.c,hook_of_group_776,2|Command interrogate status %d len %d
+2109729,7371,First_Patch_Hooks.c,hook_of_group_779,0|ERROR: Transceiver_StartTx: Transmitting HE is not allowed
+2109747,7383,First_Patch_Hooks.c,hook_of_group_779,0|ERROR: Command CC33XX_TEST_CMD_START_RX_SIMULATION with HE preambles while WiFi6 disabled
+2113321,7424,First_Patch_Hooks.c,hook_of_group_780,0|Command - Cmd Test - CC33XX_TEST_CMD_TX_TONE_STOP command
+2111619,7459,First_Patch_Hooks.c,hook_of_group_608,2|TEMPERATURE_INTR: measured=%d compensated=%d
+2110949,7481,First_Patch_Hooks.c,hook_of_group_612,2|DEBUGCONFIGCMD default: received id=%d (0x%x)
+2110969,7488,First_Patch_Hooks.c,hook_of_group_612,1|SET_LA_ROBUST: bitmap=0x%x
+2106619,7712,First_Patch_Hooks.c,hook_of_group_799,0|hook_of_group_799: CMD_CSI_SOL_ENABLE
+2106639,7739,First_Patch_Hooks.c,hook_of_group_799,0|hook_of_group_799: CMD_CSI_SOL_MAC_EDIT
+2112001,7916,First_Patch_Hooks.c,hook_of_group_839,3|Enter hook_839: priority=%d activePassive=%d numOfSSIDEntries=%d
+2112633,8070,First_Patch_Hooks.c,hook_of_group_913,1|Wifi6 is disabled = %d
+2112637,8071,First_Patch_Hooks.c,hook_of_group_913,1|Restricted INI Key = %x
+2112641,8072,First_Patch_Hooks.c,hook_of_group_913,1|MAC_ADDRESS_OV_LOW  = %x
+2112645,8073,First_Patch_Hooks.c,hook_of_group_913,1|MAC_ADDRESS_OV_HIGH_IDX  = %x
+2112649,8074,First_Patch_Hooks.c,hook_of_group_913,1|CRDA_CODE_ENABLE  = %x
+2112653,8075,First_Patch_Hooks.c,hook_of_group_913,1|CRDA_CODE  = %x
+2106861,8140,First_Patch_Hooks.c,hook_of_group_930,1|ERROR: scan start without role context. role id = %d
+2108887,8277,First_Patch_Hooks.c,hook_of_group_936,1|activityDetected set on DFS channel %d
+2108383,8629,First_Patch_Hooks.c,hook_of_group_981,3|Cycle End ENUM(ScanType_e,%d), plan index %d, iteration %d
+2108041,8713,First_Patch_Hooks.c,hook_of_group_988,3|pwrmgt_bet: TIM IE length = %d, beacon length chenged to %d, current beacon length %d 
+2108069,8731,First_Patch_Hooks.c,hook_of_group_988,1|UpdateDfs: DS IE absent, sw_tagging channel=%d
+2112921,8802,First_Patch_Hooks.c,hook_of_group_997,0|scan RX DROP. probe response destination not match
+2104011,8925,First_Patch_Hooks.c,hook_of_group_1008,3|roleid %d buf_len=%d currentBand=%d
+2104121,8962,First_Patch_Hooks.c,hook_of_group_1008,4|ScanModule: free 2.4G ProbeRequestTempl=%x roleId=%d, staRoleId=%d buff len %d
+2104159,8972,First_Patch_Hooks.c,hook_of_group_1008,4|ScanModule: roleId=%d, [%d] allocated 2.4G ProbeRequestTempl=%x buff len = %d
+2104179,9006,First_Patch_Hooks.c,hook_of_group_1008,1|ScanModule:  pScanCB->pExtraIesBuffer=%x
+2104205,8987,First_Patch_Hooks.c,hook_of_group_1008,3|ScanModule: free 5G gProbeRequestTempl roleid=%d, staroleId=%d buff len %d
+2104239,8996,First_Patch_Hooks.c,hook_of_group_1008,3|ScanModule: roleId=%d, [%d] allocated 5G gProbeRequestTempl buff len = %d
+2114073,9340,First_Patch_Hooks.c,hook_of_group_327,1|MLBX_M0_CMD_TUNE_FAILED, skip assert using HOOK = 0x%x
+2107507,9378,First_Patch_Hooks.c,hook_of_group_215,1|PSD_considerCallBack (inside psd debug 6) client wait idle: 0x%x
+2107527,9383,First_Patch_Hooks.c,hook_of_group_215,1|PSD_considerCallBack: PSD module called idle callback for RPU, for role ID: 0x%x 
+2120207,348,First_Patch_Hooks_BLE.c,hook_BleHciDispatcher_SendBleReadyMessagetoHost,1|BleHciDispatcher_SendBleReadyMessagetoHost totalLength = %d bytes
+2120925,1062,First_Patch_Hooks_BLE.c,hook_rfPUpCallback_1,0|rfPUpCallback
+2120133,1112,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1,0|BLE HCI Dispatcher Init
+2120165,1126,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1,2|ERROR: Command queue: osi_MsgQCreate failed, rc = %d, line = %d
+2123141,138,First_Patch_Csi_Solicitation.c,CsiSol_CheckTimestampForAck,1|CsiSol_CheckTimestampForAck: Invalid, diff=%d
+2123147,119,First_Patch_Csi_Solicitation.c,CsiSol_CheckTimestampForAck,0|CsiSol_CheckTimestampForAck: Invalid descriptor ID
+2121571,303,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation disable in progress, cannot enable now
+2121577,286,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation cannot be enabled when CSI feature is disabled.
+2121583,293,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: No active STA role, cannot send NULL DATA frame
+2121781,543,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: fail to allocate descriptor for NULL DATA
+2121787,306,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation already enabled, please disable first. I'm doing nothing
+2121793,314,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: Failed to allocate CSI Solicitation context
+2121799,322,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: Failed to allocate CSI Solicitation defaults
+2121819,522,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: No active STA role, cannot send NULL DATA frame
+2121823,347,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|CSI Solicitation: Failed to create NULL DATA frame
+2121857,547,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|CSI Solicitation allocated descriptor 0x%X for NULL DATA
+2121951,566,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|ERROR: Failed to get role context for roleId %d
+2122041,355,First_Patch_Csi_Solicitation.c,CsiSol_Enable,0|ERROR: failed to add time event for CSI solicitation
+2122079,368,First_Patch_Csi_Solicitation.c,CsiSol_Enable,2|CSI Solicitation: Set USE_SOLICITATION_CSI flag in PMAC scripter config (0x%X -> 0x%X)
+2122097,372,First_Patch_Csi_Solicitation.c,CsiSol_Enable,1|CSI Solicitation Enabled - Timer set for periodic solicitation every %d usec
+2123329,394,First_Patch_Csi_Solicitation.c,CsiSol_Disable,0|CSI Solicitation moving to disabled state.
+2123343,390,First_Patch_Csi_Solicitation.c,CsiSol_Disable,0|CSI Solicitation already disabled
+2122685,444,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,1|CsiSol_DisableInternal: Timer removal failed (result=%d), waiting for timer expiry
+2122691,418,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: ERROR - Context already NULL
+2122705,437,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: Timer event removed successfully
+2122735,469,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: NULL data frame descriptor deallocated
+2122753,462,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,0|CsiSol_DisableInternal: Waiting for frame TX complete callback
+2122801,487,First_Patch_Csi_Solicitation.c,CsiSol_DisableInternal,2|CSI Solicitation: Cleared USE_SOLICITATION_CSI flag in PMAC scripter config (0x%X -> 0x%X)
+2122463,628,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,1|CSI Solicitation Timer Expired - Invalid currIndex %d, resetting to 0
+2122529,654,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation - LtxpSend was Generated
+2122535,604,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation Timer Expired but context is NULL
+2122541,610,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation Timer Expired - role is stopping, not rescheduling timer
+2122569,659,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CSI Solicitation - previous NULL DATA frame not sent - skipping this interval
+2122613,675,First_Patch_Csi_Solicitation.c,CsiSol_TimerExpiredCB,0|CRITICAL ERROR: Failed to reschedule CSI solicitation timer - disabling feature
+2123035,947,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,1|CsiSol_CheckdisableComplete: Still waiting for operations. Bitmask = 0x%X
+2123063,928,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,0|CsiSol_CheckdisableComplete: All operations complete, context freed
+2123069,933,First_Patch_Csi_Solicitation.c,CsiSol_CheckdisableComplete,0|CsiSol_CheckdisableComplete: Notifying WLAN LP Thread
+2122901,740,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,0|CSI Solicitation TX Complete but context is NULL
+2122969,784,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,0|CSI Solicitation - NULL DATA TX complete during role stop, deallocating descriptor
+2122203,819,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Invalid null parameter
+2122209,825,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: CSI Solicitation not enabled
+2122253,834,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Cannot add MAC address, list is full
+2122335,839,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,0|CsiSol_EditMacList: Cannot remove MAC address, list is empty
+2123233,964,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,1|CsiSol_StopRoleNotify: roleId = %d
+2123243,969,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,0|CsiSol_StopRoleNotify: CSI solicitation is enabled, cleaning up resources
+2123259,979,First_Patch_Csi_Solicitation.c,CsiSol_StopRoleNotify,0|CsiSol_StopRoleNotify: CSI solicitation not enabled, completing immediately
+2123297,255,First_Patch_Csi_Solicitation.c,CsiSol_NotifyWlanLpIfStaBased,2|CsiSol: Notifying WLAN LP Thread (role %d is STA-based type %d)
+2123315,260,First_Patch_Csi_Solicitation.c,CsiSol_NotifyWlanLpIfStaBased,2|CsiSol: NOT notifying WLAN LP Thread (role %d is not STA-based, type %d)
 469173,50,ble_crypto_porting.c,BleCryptoPorting_init,0|BLE Crypto Porting Layer Init
 469185,56,ble_crypto_porting.c,BleCryptoPorting_init,1|ERROR: fail to create sync object ! ENUM(OsiReturnVal_e,%d)
 422081,78,ble_crypto_porting.c,BleCryptoPorting_setInitialSeed,0|BLE Crypto Porting Layer: Set initial seed
@@ -3797,7 +3815,7 @@ GTRACEBINMAGICHDR28645,48,main.c,__get_PRIMASK,0|Main Init Complete
 
 170193,133,ll_scan_end_causes.c,llExtScan_PostProcess,2|CTRL: llExtScan_PostProcess RAT=0x%08X, phyMode=0x%x
 
-4294967295,0,0,0,1|1788105157
+4294967295,0,0,0,1|1795974476
 ***GTRACE_STRINGS
 
 
@@ -3966,22 +3984,25 @@ GTRACEBINMAGICHDR28645,48,main.c,__get_PRIMASK,0|Main Init Complete
 182451,702,p2p_ps_client.c,P2pPS_BuildScheduler,5|NoA scheduler data [idx %d] duration 0x%x, interval 0x%x, count 0x%x startTSF=0x%x
 243713,1277,p2p_ps_client.c,P2pPS_GetOppositeGOState,5|[P2P_PS] max_search_limit=0x%x, tested_go_state=ENUM(P2pPsGoStateType_e,%d)|given_go_state=ENUM(P2pPsGoStateType_e,%d), next eventTsf=0x%x|givenTsf=0x%x
 186877,1813,p2p_ps_client.c,P2pPS_SetGOStatePresent,6|P2P PS: Set_GO_State_Present: [tsf 0x%x] role %d, beaconInt=%d, currentGO state=ENUM(P2pPsGoStateType_e,%d)  current-nextstate-eventTSF=0x%x, isEmptySchedule=%d
-2118153,158,First_Patch_Patches.c,patch_PrintVersion_handler,8|FP Main Init finished successfully, Firmware version %s, HW version 0x%X, Wifi lower mac version %s, Wsoc version %s, Bootloader rom version %s, Bootloader ram version %s, BLE version %s, UpperMac version %s
-2109357,841,First_Patch_Hooks.c,hook_WlanLp_GetLinkInactivity,6|NOTIFY: Can't find link ID for peer %02x:%02x:%02x:%02x:%02x:%02x
-2105303,2807,First_Patch_Hooks.c,hook_of_group_293,6|Hook 293 CSI: Modified frame header for CSI solicitation, destAddr=%02X:%02X:%02X:%02X:%02X:%02X
-2108029,4270,First_Patch_Hooks.c,hook_of_group_542,6|CSI Context - Enabled:       %d, Send Counter: %d, Interval (us): %d, Last TSF: 0x%08X, Can Send: %d, MAC List Len: %d
-2103101,5979,First_Patch_Hooks.c,hook_of_group_700,5|[P2P_PS]: New NoA Event, waitFirstBeacon=%d isOutOfSync=%d, flagIsNoa=%d noaIdx=%d, lastNoaId=%d
-2108885,7042,First_Patch_Hooks.c,hook_of_group_816,5|roleID = %d startOfRoleNonPresenceTSF =  0x%X%8.8X, suspend_tsf = 0x%X%8.8X
-2106363,7455,First_Patch_Hooks.c,ASU_considerPowerSaveOnSameChannel,5|Consider avoiding power save request. plan index: 0x%x, next role ID 0x%x, next channel 0x%x, current channel 0x%x, result 0x%x
-2118743,562,First_Patch_Csi_Solicitation.c,CsiSol_Enable,6|CSI Solicitation: Cached local MAC %02X:%02X:%02X:%02X:%02X:%02X
-2119747,775,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,5|CSI Solicitation - NULL DATA TX Complete, descId=0x%X, status=%d, counter=%d, tsf=%d, delta=%d
-2119099,867,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Added MAC address %02X:%02X:%02X:%02X:%02X:%02X
-2119107,867,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Added MAC address %02X:%02X:%02X:%02X:%02X:%02X
-2119129,854,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address already exists %02X:%02X:%02X:%02X:%02X:%02X
-2119141,896,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address not found in list %02X:%02X:%02X:%02X:%02X:%02X
-2119149,896,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address not found in list %02X:%02X:%02X:%02X:%02X:%02X
-2119207,888,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Removed MAC address %02X:%02X:%02X:%02X:%02X:%02X
-2119215,888,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Removed MAC address %02X:%02X:%02X:%02X:%02X:%02X
+2121353,158,First_Patch_Patches.c,patch_PrintVersion_handler,8|FP Main Init finished successfully, Firmware version %s, HW version 0x%X, Wifi lower mac version %s, Wsoc version %s, Bootloader rom version %s, Bootloader ram version %s, BLE version %s, UpperMac version %s
+2111069,855,First_Patch_Hooks.c,hook_WlanLp_GetLinkInactivity,6|NOTIFY: Can't find link ID for peer %02x:%02x:%02x:%02x:%02x:%02x
+2109541,1289,First_Patch_Hooks.c,hook_of_group_47,5|HOOK_IN_THERMALPROTECTION_CFGPARAMS_1: enable: %d, HighThr24: %d, LowThr24: %d, HighThr5: %d, LowThr5: %d
+2105761,1767,First_Patch_Hooks.c,hook_of_group_88,8|Ltxp_ExchangeHandler:  frameType:%d, seq num: %d, linkId:%d, preamble: 0x%x, rate: 0x%x, tx_pwr_level: 0x%x, ack failure: 0x%x, short_term_policy: %d
+2106233,3206,First_Patch_Hooks.c,hook_of_group_293,6|Hook 293 CSI: Modified frame header for CSI solicitation, destAddr=%02X:%02X:%02X:%02X:%02X:%02X
+2109653,4909,First_Patch_Hooks.c,hook_of_group_542,6|CSI Context - Enabled:       %d, Send Counter: %d, Interval (us): %d, Last TSF: 0x%08X, Can Send: %d, MAC List Len: %d
+2103525,6676,First_Patch_Hooks.c,hook_of_group_700,5|[P2P_PS]: New NoA Event, waitFirstBeacon=%d isOutOfSync=%d, flagIsNoa=%d noaIdx=%d, lastNoaId=%d
+2110271,7128,First_Patch_Hooks.c,hook_of_group_745,5|P2pPS_IsPresenceReqExist forced: role %d waitFirstBeacon %d isTxRequest %d powerSave %d isPresenceTimerOrdered %d
+2110597,7851,First_Patch_Hooks.c,hook_of_group_816,5|roleID = %d startOfRoleNonPresenceTSF =  0x%X%8.8X, suspend_tsf = 0x%X%8.8X
+2107447,8428,First_Patch_Hooks.c,ASU_considerPowerSaveOnSameChannel,5|Consider avoiding power save request. plan index: 0x%x, next role ID 0x%x, next channel 0x%x, current channel 0x%x, result 0x%x
+2121943,562,First_Patch_Csi_Solicitation.c,CsiSol_Enable,6|CSI Solicitation: Cached local MAC %02X:%02X:%02X:%02X:%02X:%02X
+2122947,775,First_Patch_Csi_Solicitation.c,CsiSol_ProcessTxComplete,5|CSI Solicitation - NULL DATA TX Complete, descId=0x%X, status=%d, counter=%d, tsf=%d, delta=%d
+2122299,867,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Added MAC address %02X:%02X:%02X:%02X:%02X:%02X
+2122307,867,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Added MAC address %02X:%02X:%02X:%02X:%02X:%02X
+2122329,854,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address already exists %02X:%02X:%02X:%02X:%02X:%02X
+2122341,896,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address not found in list %02X:%02X:%02X:%02X:%02X:%02X
+2122349,896,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|MAC address not found in list %02X:%02X:%02X:%02X:%02X:%02X
+2122407,888,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Removed MAC address %02X:%02X:%02X:%02X:%02X:%02X
+2122415,888,First_Patch_Csi_Solicitation.c,CsiSol_EditMacList,6|Removed MAC address %02X:%02X:%02X:%02X:%02X:%02X
 303265,3022,ll_common.c,llEnqueueCtrlPkt,2|CTRL: llEnqueueCtrlPkt connId=%d, ctrlType=%s
 
 251129,2252,ll_isr.c,llRxEntryDoneEventHandleConnectRequest,2|CTRL: ll_isr llState=%d, RF_PDU=%s
@@ -4825,16 +4846,17 @@ GTRACEBINMAGICHDR28645,48,main.c,__get_PRIMASK,0|Main Init Complete
 274503,111,worker_threads_builder.c,worker_threads_builder_create|WORKER_THREAD_STATIC_MEM_LAST > workerID
 282909,1712,p2p_ps_client.c,P2pPS_SetGOStateAbsent|nextSchedulersResult.stateData.goState != (-1)
 417411,2747,p2p_ps_client.c,P2P_PS_NotifyOutOfSynch|pRoleCtx && ((ROLE_P2P_CL == (pRoleCtx->type))||(ROLE_STA == (pRoleCtx->type)))
-2104219,1194,First_Patch_Hooks.c,hook_of_group_50|len <= 32
-2101969,1312,First_Patch_Hooks.c,hook_of_group_53|0
-2107699,2660,First_Patch_Hooks.c,hook_of_group_272|pBssId
-2110959,3366,First_Patch_Hooks.c,hook_of_group_446|regs->r5 <= 1
-2101535,3945,First_Patch_Hooks.c,hook_of_group_514|((uint32_t )socRequestGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socPriorityGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socGrantGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socRequestGpioAddress_mux <= (uint32_t )(0x4117100c)) && ((uint32_t )socPriorityGpioAddress_mux <= (uint32_t )(0x4117100c)) && ((uint32_t )socGrantGpioAddress_mux <= (uint32_t )(0x4117100c))
-2107173,4668,First_Patch_Hooks.c,hook_of_group_594|0
-2105863,6072,First_Patch_Hooks.c,hook_of_group_702|p_req->flags.f.is_bandwidth_req && ( ((uint32)(rre_index)) < 4 )
-2117099,879,First_Patch_Hooks_BLE.c,hook_llSetupNextCentralEvent_1|llConns.currentConn != 0xFF
-2116889,936,First_Patch_Hooks_BLE.c,hook_LL_PRIV_CheckRLPeerIdEntry_1|0
-2117199,1080,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1|0
+2104923,1374,First_Patch_Hooks.c,hook_of_group_50|len <= 32
+2102377,1533,First_Patch_Hooks.c,hook_of_group_53|0
+2109131,3051,First_Patch_Hooks.c,hook_of_group_272|pBssId
+2104485,3731,First_Patch_Hooks.c,hook_of_group_394|0
+2112795,3950,First_Patch_Hooks.c,hook_of_group_446|regs->r5 <= 1
+2101943,4529,First_Patch_Hooks.c,hook_of_group_514|((uint32_t )socRequestGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socPriorityGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socGrantGpioAddress_ctl0 <= (uint32_t )(0x4117100c)) && ((uint32_t )socRequestGpioAddress_mux <= (uint32_t )(0x4117100c)) && ((uint32_t )socPriorityGpioAddress_mux <= (uint32_t )(0x4117100c)) && ((uint32_t )socGrantGpioAddress_mux <= (uint32_t )(0x4117100c))
+2108501,5341,First_Patch_Hooks.c,hook_of_group_594|0
+2106947,6769,First_Patch_Hooks.c,hook_of_group_702|p_req->flags.f.is_bandwidth_req && ( ((uint32)(rre_index)) < 4 )
+2120067,920,First_Patch_Hooks_BLE.c,hook_llSetupNextCentralEvent_1|llConns.currentConn != 0xFF
+2119781,977,First_Patch_Hooks_BLE.c,hook_LL_PRIV_CheckRLPeerIdEntry_1|0
+2120167,1127,First_Patch_Hooks_BLE.c,hook_bleHciDispatcher_Init_1|0
 469187,57,ble_crypto_porting.c,BleCryptoPorting_init|0
 422117,91,ble_crypto_porting.c,BleCryptoPorting_setInitialSeed|0
 474247,135,ble_crypto_porting.c,BleCryptoPorting_aesDma_callBack|0
@@ -5368,4 +5390,4 @@ PhyApiMode_e|PHY_API_MODE_NORMAL,0;PHY_API_MODE_RX_ONLY,1;PHY_API_MODE_LISTEN,2;
 DMA_DRIVER_STATUS_e|DMA_DRIVER_SUCCESS,0;DMA_DRIVER_FAILED_INCORRECT_CHANNEL,1;DMA_DRIVER_FAILED_GENERAL_ERROR,2;DMA_DRIVER_FAILED_NULL_PTR,3;DMA_DRIVER_FAILED_TIMEOUT,4
 SCHED_Req_ActivityID_e|SCHED_ACTIVITY_ID_NONE,0;SCHED_ACTIVITY_ID_WLAN_BEACON_TX,1;SCHED_ACTIVITY_ID_WLAN_VOICE_TRAFFIC,2;SCHED_ACTIVITY_ID_WLAN_PRESENCE_REQUEST,3;SCHED_ACTIVITY_ID_WLAN_BEACON_RX,4;SCHED_ACTIVITY_ID_WLAN_MANAGEMENT_SEQUENCE,5;SCHED_ACTIVITY_ID_WLAN_BROADCAST_RX,6;SCHED_ACTIVITY_ID_WLAN_BROADCAST_TX,7;SCHED_ACTIVITY_ID_WLAN_VIDEO_TRAFFIC,8;SCHED_ACTIVITY_ID_WLAN_P2P_CONNECTION,9;SCHED_ACTIVITY_ID_WLAN_BEST_EFFORT_TRAFFIC,10;SCHED_ACTIVITY_ID_WLAN_PROC_SCAN,11;SCHED_ACTIVITY_ID_WLAN_PROC_CALIBRATION,12;SCHED_ACTIVITY_ID_WLAN_PROC_CHANNEL_SWITCH,13;SCHED_ACTIVITY_ID_BT_ACL_A2DP,14;SCHED_ACTIVITY_ID_BT_ACL_HID,15;SCHED_ACTIVITY_ID_BT_PAGE_INQUIRY,16;SCHED_ACTIVITY_ID_BT_PAGE_SCAN_INQUIRY_SCAN,17;SCHED_ACTIVITY_ID_BT_CALIBRATION,18;SCHED_ACTIVITY_ID_BT_ACL_BEST_EFFORT,19;SCHED_ACTIVITY_ID_BT_ACL_CONNECTION_SETUP,20;SCHED_ACTIVITY_ID_BT_LE_DIRECT_ADVERTISE,21;SCHED_ACTIVITY_ID_BT_LE_INDIRECT_ADVERTISE,22;SCHED_ACTIVITY_ID_BT_LE_SCANNER,23;SCHED_ACTIVITY_ID_BT_LE_CONNECT,24;SCHED_ACTIVITY_ID_BACKGROUND_NONE,25;SCHED_ACTIVITY_ID_BACKGROUND_BT,26;SCHED_ACTIVITY_ID_BACKGROUND_AP,27;SCHED_ACTIVITY_ID_BACKGROUND_STA,28;SCHED_ACTIVITY_ID_BACKGROUND_SCAN,29;SCHED_ACTIVITY_ID_TWT,30;SCHED_ACTIVITY_ID_WLAN_ROC_DEVICE_ROLE,31;SCHED_ACTIVITY_NUM_ACTIVITIES,32
 ActiveScanSMState_e|ACTIVE_SCAN_IDLE_STATE,0;ACTIVE_SCAN_CHANNEL_STATE,1;ACTIVE_SCAN_WAIT_TO_TIMEOUT_STATE,2;ACTIVE_SCAN_WAIT_TO_LAST_PROBE_COMPLETE_STATE,3;ACTIVE_SCAN_INVALID_STATE,2147483647
-                              
+ 

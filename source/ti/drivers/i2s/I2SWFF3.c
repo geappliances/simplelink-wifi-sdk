@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -50,7 +50,7 @@
 #define I2S_NB_CHANNELS_MAX   8U
 
 /* Forward declarations */
-static bool configObject(I2S_Handle handle, I2S_Params *params);
+static bool configObject(I2S_Handle handle, const I2S_Params *params);
 static void initIO(I2S_Handle handle);
 static void finalizeIO(I2S_Handle handle);
 static void initHw(I2S_Handle handle);
@@ -92,7 +92,7 @@ void I2S_init(void)
 /*
  *  ======== I2S_open ========
  */
-I2S_Handle I2S_open(uint_least8_t index, I2S_Params *params)
+I2S_Handle I2S_open(uint_least8_t index, const I2S_Params *params)
 {
     I2S_Handle handle;
     uintptr_t key;
@@ -595,7 +595,7 @@ static void updatePointer(I2S_Handle handle, I2SWFF3_Interface *interface)
 /*
  *  ======== configObject ========
  */
-static bool configObject(I2S_Handle handle, I2S_Params *params)
+static bool configObject(I2S_Handle handle, const I2S_Params *params)
 {
 
     I2SWFF3_Object *object = handle->object;

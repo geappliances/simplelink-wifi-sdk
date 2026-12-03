@@ -9,7 +9,7 @@
 #include <string.h>
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/build_dependencies/psa/framework_feature.h>
 #if PSA_FRAMEWORK_HAS_MM_IOVEC != 1
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(cmsis/core/cmsis_compiler.h)
 #endif
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/config_tfm.h>

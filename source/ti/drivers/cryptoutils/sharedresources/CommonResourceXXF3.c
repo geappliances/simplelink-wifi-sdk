@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -40,13 +40,16 @@
 #include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_ints.h)
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* HSM Register names for CC35XX are different compared to CC27XX
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* HSM Register names for CC35XX/CC37XX are different compared to CC27XX
      * Below mapping helps to keep the source code same between
      * both devices.
      */
     #define INT_HSM_SEC_IRQ INT_OSPR_HSM_HOST_0_SEC_IRQ
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+#else
+    #error Unsupported DeviceFamily
+#endif
 
 /* The CommonResource access semaphore is tasked with regulating access to the DMA bus. The main modules leveraging this
  * semaphore are:

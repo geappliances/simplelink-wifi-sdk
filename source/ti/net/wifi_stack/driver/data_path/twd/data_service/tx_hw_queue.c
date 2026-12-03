@@ -182,7 +182,7 @@ int32_t txHwQueue_PrepareDescForFw(TTxCtrlBlk *pPktCtrlBlk, uint16_t uLifeTime)
 #endif
     pPktCtrlBlk->tTxDescriptor.lifeTime  = uLifeTime;//ENDIAN_HANDLE_WORD(uLifeTime);
 
-    /* Allocate a free desc-ID from the O(1) free-stack */
+    /* Allocate a free desc-ID from the stack. */
     if (pTxCtrl->uDescIdFreeStackTop == 0)
     {
         TX_FRAME_FLOW_CNTRL_PRINT_MUST("\n\rError !! no free descriptor id\n");
@@ -209,6 +209,7 @@ void txHwQueue_FreeDescForFw(TTxCtrlBlk *pPktCtrlBlk)
     pTxCtrl->aDescIdFreeStack[pTxCtrl->uDescIdFreeStackTop++] = descID;
     trnspt_unlockTxQueue();
 }
+
 
 int32_t txHwQueue_VerifyDescriptorValid(uint32_t desc_id)
 {

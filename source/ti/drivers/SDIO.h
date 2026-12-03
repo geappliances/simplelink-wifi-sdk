@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -178,7 +178,7 @@ extern void SDIO_Params_init(SDIO_Params *params);
  *  @sa #SDIO_init()
  *  @sa #SDIO_close()
  */
-extern SDIO_Handle SDIO_open(uint_least8_t index, SDIO_Params *params);
+extern SDIO_Handle SDIO_open(uint_least8_t index, const SDIO_Params *params);
 
 /*!
  *  @brief Function that reads the data from SDIO host.

@@ -101,8 +101,8 @@
 /*-----------------------------------------------------------------------------
  * Include platform specific driver configuration
  */
-#include <DeviceFamily.h>
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#include <ti/devices/DeviceFamily.h>
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <third_party/hsmddk/include/Config/cc35xx/cs_driver_ext.h>
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #include <third_party/hsmddk/include/Config/cc27xx/cs_driver_ext.h>

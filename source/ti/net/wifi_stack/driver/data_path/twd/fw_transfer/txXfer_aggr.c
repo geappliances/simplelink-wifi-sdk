@@ -99,6 +99,11 @@ TTxXferObj* txXferAggr_Create(void)
 uint32_t txXferAggr_Destroy(void)
 {
     TTxXferObj *pTxXfer = gTxXferAggrCB;
+    
+    if ( NULL == pTxXfer ) {
+    	return NOK;            
+    }
+
     ETxnStatus eStatus = TXN_STATUS_COMPLETE;
 
     osi_TimerStop(&(pTxXfer->aggrTimer));

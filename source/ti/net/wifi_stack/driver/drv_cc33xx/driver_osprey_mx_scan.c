@@ -294,7 +294,7 @@ int8_t mx_driver_ssid_match(dot11_SSID_t*      apSsidIe,
 ******************************************************************************/
 Bool_e  mx_driver_FilterWpsP2p(uint32_t aRoleId, uint8_t* payloadStart, uint16_t payloadLength)
 {
-    Bool_e  findWps, findP2p;
+    Bool_e  findWps = FALSE, findP2p = FALSE;
     Bool_e  toDrop = FALSE;
     uint8*  pDot11Wps;
     uint8*  pDot11P2p;
@@ -371,10 +371,10 @@ void rsn_findSecurityIEs(uint8_t *payload, uint16_t payloadLen, dot11_RSN_t **pD
     const uint8_t wpaOui[] = DOT11_WPA_OUI; //OUI_TYPE for WPA is 0x00, 0x50, 0xf2, 1
     const uint8_t rsnOverrideOui[] = DOT11_RSN_OVERRIDE_OUI;
     const uint8_t rsnOverride2Oui[] = DOT11_RSN_OVERRIDE_2_OUI;
-    *pDotRsn = NULL;
-    *pDotWpa = NULL;
-    *pDotRsnOverride = NULL;
-    *pDotRsnOverride2 = NULL;
+    uint8_t *pRsnIe = NULL;
+    uint8_t *pWpaIe = NULL;
+    uint8_t *pRsnOverrideIe = NULL;
+    uint8_t *pRsnOverride2Ie = NULL;
 
     GTRACE(GRP_DRIVER_CC33, "RSN: Check Security type, IE payload len: %d", payloadLen);
 
@@ -382,25 +382,30 @@ void rsn_findSecurityIEs(uint8_t *payload, uint16_t payloadLen, dot11_RSN_t **pD
         IEParser_FindIe( payload,        /* payload start */
                          payloadLen,     /* payload length */
                          RSN_IE_ID,           /* look for RSN IE */
-                         (uint8_t**)pDotRsn);  /* returned pointer to the info element */
+                         &pRsnIe);  /* returned pointer to the info element */
 
         // Search for WPA IE
         IEParser_FindVendorSpecificIe(payload,        /* payload start */
                                       payloadLen,     /* payload length */
                                       (uint8_t *)&wpaOui, /* OUI to search for*/
-                                      (uint8_t**)pDotWpa);    /* returned pointer to the info element */
+                                      &pWpaIe);    /* returned pointer to the info element */
 
         // Search for RSN OVERRIDE IE
         IEParser_FindVendorSpecificIe(payload,        /* payload start */
                                       payloadLen,     /* payload length */
                                       (uint8_t *)&rsnOverrideOui, /* OUI to search for*/
-                                      (uint8_t**)pDotRsnOverride);    /* returned pointer to the info element */
+                                      &pRsnOverrideIe);    /* returned pointer to the info element */
 
         // Search for RSN OVERRIDE 2 IE
         IEParser_FindVendorSpecificIe(payload,        /* payload start */
                                       payloadLen,     /* payload length */
                                       (uint8_t *)&rsnOverride2Oui, /* OUI to search for*/
-                                      (uint8_t**)pDotRsnOverride2);    /* returned pointer to the info element */
+                                      &pRsnOverride2Ie);    /* returned pointer to the info element */
+
+    *pDotRsn         = (dot11_RSN_t*)pRsnIe;
+    *pDotWpa         = (dot11_RSN_t*)pWpaIe;
+    *pDotRsnOverride  = (dot11_RSN_t*)pRsnOverrideIe;
+    *pDotRsnOverride2 = (dot11_RSN_t*)pRsnOverride2Ie;
 }
 
 static int getSecurities(scanIEParsingParams_t *params, uint8_t *securityType, uint8_t *securityTypeOverride, uint8_t *securityTypeOverride2)
@@ -484,6 +489,10 @@ int32_t mx_driver_scan_results_process(uint32_t aRoleId, RxIfDescriptor_t *desc,
     frameLengthWithoutDescr = desc->length - sizeof(RxIfDescriptor_t);
 
     wpa_s = drv_getIfaceFromRoleID(gpSupplicantGlobals, aRoleId);
+    if (NULL == wpa_s)
+    {
+        return -1;
+    }
     pDrv = (ti_driver_ifData_t*)wpa_s->drv_priv;
 
 
@@ -542,7 +551,9 @@ int32_t mx_driver_scan_results_process(uint32_t aRoleId, RxIfDescriptor_t *desc,
         pBeaconFrame = (BeaconFrame_t *)(pMacHdr);
         GTRACE(GRP_SCAN_MODULE, "mx_driver_scan_results_process: parse SSID IE");
         //get SSID Element
-        continue2check = IEParser_FindIe(pFrame, pLen, SSID_IE_ID, (uint8_t**)&pDot11Ssid);
+        uint8_t* pSsidIe = NULL;
+        continue2check = IEParser_FindIe(pFrame, pLen, SSID_IE_ID, &pSsidIe);
+        pDot11Ssid = (dot11_SSID_t*)pSsidIe;
 
          //if ssid is found in this result - check ssid match (if not - drop the result)
         if ((TRUE == continue2check) && (pDot11Ssid->hdr.eleLen <= DOT11_SSID_MAX_LEN))
@@ -899,11 +910,13 @@ int8_t mx_driver_scan_results_process(CC33_FrameRxDesc_t *frame, EScanRequestTyp
         BeaconFrame_t*          pBeaconFrame = (BeaconFrame_t *)(GET_WLAN_HEADER_START_FROM_RX_DESC(frame));
 
         //get SSID Element
+        uint8_t* pSsidIe = NULL;
         continue2check = IEParser_FindIe(
                               (uint8_t*)pFrame,        /* payload start */
                               pLen ,                 /* payload length */
                               SSID_IE_ID,            /* look for SSID IE */
-                              (uint8_t**)&pDot11Ssid); /* returned pointer to the info element */
+                              &pSsidIe); /* returned pointer to the info element */
+        pDot11Ssid = (dot11_SSID_t*)pSsidIe;
 
         //if ssid is found in this result - check ssid match (if not - drop the result)
        if ((TRUE == continue2check) && (pDot11Ssid->hdr.eleLen <= DOT11_SSID_MAX_LEN))
@@ -1231,7 +1244,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
     uint16_t            localChannel[SCAN_MAX_CHANNELS_NUM] = PERIODIC_SCAN_CHANNELS_ARRAY_B_G_A_BAND;
     uint8_t             passiveIdx = 0;
     uint8_t             numOfActiveChannels = 0;
-    ChannelInfo_t       activeScanChanInfo[SCAN_MAX_CHANNELS_A];
+    ChannelInfo_t       activeScanChanInfo[SCAN_MAX_CHANNELS_A] = {0};
     volatile uint8_t    index = 0;
     uint8_t             index24 = 0;
     uint8_t             index5 = SCAN_MAX_CHANNELS_BG;
@@ -1286,6 +1299,11 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
 
     if (scanType == SCAN_REQUEST_CONNECT_PERIODIC_SCAN)
     {
+        if (NULL == apSuppParams)
+        {
+            return -1;
+        }
+
         periodicParams_t *pPeriodicScanParams = &scanParam->u.tConnScanInfo;
 
         pChannelList     = scanParam->u.tConnScanInfo.channelList;
@@ -1336,7 +1354,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
                 if (TRUE == channelCapability.channelValidityActive)
                 {
                     activeScanChanInfo[numOfActiveChannels].channel = localChannel[index];
-                    activeScanChanInfo[numOfActiveChannels].txPowerLevelDbm = channelCapability.uMaxTxPowerDomain;
+                    activeScanChanInfo[numOfActiveChannels].txPowerLevelDbm = channelCapability.channelMaxTxPower;
                     activeScanChanInfo[numOfActiveChannels].channelFlags = 0;
                     numOfActiveChannels++;
                     pNumOfActive[RADIO_BAND_2_4GHZ]++;
@@ -1345,7 +1363,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
                 else if (TRUE == channelCapability.channelValidityPassive)
                 {
                     pChannelList[passiveIdx].channel = localChannel[index];
-                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.uMaxTxPowerDomain;
+                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.channelMaxTxPower;
                     pChannelList[passiveIdx].channelFlags = 0;
                     passiveIdx++;
                     pNumOfPassive[RADIO_BAND_2_4GHZ]++;
@@ -1411,7 +1429,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
                 {
                     pChannelList[passiveIdx].channelFlags = 0;
                     pChannelList[passiveIdx].channel = localChannel[index];
-                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.uMaxTxPowerDomain;
+                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.channelMaxTxPower;
                     passiveIdx++;
                     pNumOfPassive[RADIO_BAND_5GHZ]++;
                 }
@@ -1424,7 +1442,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
                 {
                     pChannelList[passiveIdx].channelFlags = TIW_REG_DOMAIN_DFS;
                     pChannelList[passiveIdx].channel = localChannel[index];
-                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.uMaxTxPowerDomain;
+                    pChannelList[passiveIdx].txPowerLevelDbm = channelCapability.channelMaxTxPower;
                     passiveIdx++;
                     pNumOfDfs[0]++;
 
@@ -1437,7 +1455,7 @@ int8_t trnspt_cmd_build_scan_channel_list(ScanParams_t *scanParam,
                 {
                     activeScanChanInfo[numOfActiveChannels].channelFlags = 0;
                     activeScanChanInfo[numOfActiveChannels].channel = localChannel[index];
-                    activeScanChanInfo[numOfActiveChannels].txPowerLevelDbm = channelCapability.uMaxTxPowerDomain;
+                    activeScanChanInfo[numOfActiveChannels].txPowerLevelDbm = channelCapability.channelMaxTxPower;
                     numOfActiveChannels++;
                     pNumOfActive[RADIO_BAND_5GHZ]++;
                 }

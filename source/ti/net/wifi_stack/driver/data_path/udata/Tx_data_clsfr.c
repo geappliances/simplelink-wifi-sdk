@@ -410,9 +410,10 @@ uint32_t txDataClsfr_InsertClsfrEntry (TClsfrTableEntry *pNewEntry)
 
             /* Insert new entry to classifier table. */
             /* Note: Protect from txDataClsfr_ClassifyTxPacket context preemption. */
+            uint32_t index = pClsfrParams->uNumActiveEntries;
             trnspt_EnterCriticalSection ();
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].Dscp.CodePoint = pNewEntry->Dscp.CodePoint;
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].DTag = pNewEntry->DTag;
+            pClsfrParams->ClsfrTable[index].Dscp.CodePoint = pNewEntry->Dscp.CodePoint;
+            pClsfrParams->ClsfrTable[index].DTag = pNewEntry->DTag;
             trnspt_LeaveCriticalSection ();
             
         break;
@@ -439,11 +440,12 @@ uint32_t txDataClsfr_InsertClsfrEntry (TClsfrTableEntry *pNewEntry)
                 }
             }     
 
-            /* Insert new entry to classifier table. */            
+            /* Insert new entry to classifier table. */
             /* Note: Protect from txDataClsfr_ClassifyTxPacket context preemption. */
+            index = pClsfrParams->uNumActiveEntries;
             trnspt_EnterCriticalSection ();
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].Dscp.DstPortNum = pNewEntry->Dscp.DstPortNum;
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].DTag = pNewEntry->DTag;
+            pClsfrParams->ClsfrTable[index].Dscp.DstPortNum = pNewEntry->Dscp.DstPortNum;
+            pClsfrParams->ClsfrTable[index].DTag = pNewEntry->DTag;
             trnspt_LeaveCriticalSection ();
                                 
         break;
@@ -473,12 +475,13 @@ uint32_t txDataClsfr_InsertClsfrEntry (TClsfrTableEntry *pNewEntry)
                 }
             }  
 
-            /* Insert new entry to classifier table */            
+            /* Insert new entry to classifier table */
             /* Note: Protect from txDataClsfr_ClassifyTxPacket context preemption. */
+            index = pClsfrParams->uNumActiveEntries;
             trnspt_EnterCriticalSection ();
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].Dscp.DstIPPort.DstIPAddress = pNewEntry->Dscp.DstIPPort.DstIPAddress;
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].Dscp.DstIPPort.DstPortNum = pNewEntry->Dscp.DstIPPort.DstPortNum;
-            pClsfrParams->ClsfrTable[pClsfrParams->uNumActiveEntries].DTag = pNewEntry->DTag;
+            pClsfrParams->ClsfrTable[index].Dscp.DstIPPort.DstIPAddress = pNewEntry->Dscp.DstIPPort.DstIPAddress;
+            pClsfrParams->ClsfrTable[index].Dscp.DstIPPort.DstPortNum = pNewEntry->Dscp.DstIPPort.DstPortNum;
+            pClsfrParams->ClsfrTable[index].DTag = pNewEntry->DTag;
             trnspt_LeaveCriticalSection ();
 
         break;

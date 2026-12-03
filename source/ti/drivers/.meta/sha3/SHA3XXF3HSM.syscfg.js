@@ -58,7 +58,7 @@ function getLibs(mod) {
     };
 
     if (!system.modules["/ti/utils/TrustZone"]) {
-        if (deviceId.match(/CC35/)) {
+        if (deviceId.match(/CC3(5|7)/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc35xx_its.a"));
         }
     }

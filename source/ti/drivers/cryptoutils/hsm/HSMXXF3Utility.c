@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -34,14 +34,6 @@
 
 #include <ti/drivers/cryptoutils/hsm/HSMXXF3Utility.h>
 
-/* Forward declarations for helper functions */
-static void HSMXXF3_asymBigIntToHw(const uint8_t *const data,
-                                   const size_t modulusSizeBits,
-                                   const uint8_t beginItem,
-                                   const uint8_t items,
-                                   uint8_t *out);
-static void HSMXXF3_asymRsaSignatureFromHw(const uint8_t *const in, const size_t modulusSizeBits, uint8_t *out);
-
 /*
  *  ======== HSMXXF3_reverseMemCpy ========
  */
@@ -61,17 +53,6 @@ void *HSMXXF3_reverseMemCpy(void *dest, const void *src, size_t size)
     }
 
     return dest;
-}
-
-/*
- *  ======== HSMXXF3_asymRsaSignatureFromHw ========
- */
-static void HSMXXF3_asymRsaSignatureFromHw(const uint8_t *const in, const size_t modulusSizeBits, uint8_t *out)
-{
-    uint32_t Size = (uint32_t)BITS_TO_BYTES(modulusSizeBits);
-
-    /* Convert big integer from HW to application format */
-    HSMXXF3_reverseMemCpy(out, &in[HSM_ASYM_DATA_VHEADER], Size);
 }
 
 /*
@@ -266,14 +247,14 @@ static void HSMXXF3_asymBEDHPubKeyFromHW(const uint8_t *const in,
                                          const uint8_t itemsLength,
                                          uint8_t *out_pubKey)
 {
-    HSMXXF3_asymRsaSignatureFromHw(in, modulusSizeBits, out_pubKey);
+    HSMXXF3_asymRsaSignatureFromHW(in, modulusSizeBits, out_pubKey);
 
     /* In the case of public key, curve25519 based public keys only offer one component pubkey.u.
      * All other curves have two components pubkey.x and pubkey.y.
      */
     if (itemsLength == HSM_ASYM_ECC_PUB_KEY_VCOUNT)
     {
-        HSMXXF3_asymRsaSignatureFromHw(&in[HSM_ASYM_DATA_SIZE_VWB(modulusSizeBits)],
+        HSMXXF3_asymRsaSignatureFromHW(&in[HSM_ASYM_DATA_SIZE_VWB(modulusSizeBits)],
                                        modulusSizeBits,
                                        &out_pubKey[BITS_TO_BYTES(modulusSizeBits)]);
     }
@@ -340,8 +321,8 @@ void HSMXXF3_asymDsaSignatureFromHW(const uint8_t *const in,
     if (endianness == HSMXXF3_BIG_ENDIAN_KEY)
     {
         /* Convert Signature from HW to application format */
-        HSMXXF3_asymRsaSignatureFromHw(in, modulusSizeBits, out_r);
-        HSMXXF3_asymRsaSignatureFromHw(&in[HSM_ASYM_DATA_SIZE_VWB(modulusSizeBits)], modulusSizeBits, out_s);
+        HSMXXF3_asymRsaSignatureFromHW(in, modulusSizeBits, out_r);
+        HSMXXF3_asymRsaSignatureFromHW(&in[HSM_ASYM_DATA_SIZE_VWB(modulusSizeBits)], modulusSizeBits, out_s);
     }
     else
     {
@@ -428,4 +409,54 @@ void HSMXXF3_asymDsaPriKeyToHW(const uint8_t *const priKey,
 
     /* Convert Private Key from OS format to HW format */
     HSMXXF3_asymBigIntToHw(priKey, modulusSizeBits, 0, lastByte, blob);
+}
+
+/*
+ *  ================ Helper APIs to handle RSA related operations ================
+ */
+
+/*
+ *  ======== HSMXXF3_asymRsaSignatureFromHW ========
+ */
+void HSMXXF3_asymRsaSignatureFromHW(const uint8_t *const in, const size_t modulusSizeBits, uint8_t *const out)
+{
+    uint32_t Size = (uint32_t)BITS_TO_BYTES(modulusSizeBits);
+
+    /* Convert big integer from HW to application format. */
+    HSMXXF3_reverseMemCpy(out, &in[HSM_ASYM_DATA_VHEADER], Size);
+}
+
+/*
+ *  ======== HSMXXF3_asymRsaKeyToHW ========
+ */
+void HSMXXF3_asymRsaKeyToHW(const uint8_t *const modulus,
+                            const uint8_t *const exponent,
+                            const size_t exponentLength,
+                            const size_t modulusSizeBits,
+                            uint8_t *const blob)
+{
+    HSMXXF3_asymBigIntToHw(modulus, modulusSizeBits, 0, 2, blob);
+
+    /* Assuming the exponent has been allocated a component size equal to
+     * modulus size.
+     */
+    uint32_t componentSizeBytes = HSM_ASYM_DATA_SIZE_B2WB((uint32_t)modulusSizeBits);
+    uint8_t *const exponentBlob = &blob[HSM_ASYM_DATA_SIZE_VWB(modulusSizeBits)];
+
+    HSMXXF3_asymVectorHeaderFormat(modulusSizeBits, 2, 1, 0U, (uint32_t *)exponentBlob);
+    HSMXXF3_reverseMemCpy(&exponentBlob[HSM_ASYM_DATA_VHEADER], exponent, exponentLength);
+
+    /* Fill remaining component data with zeros. */
+    if (componentSizeBytes > exponentLength)
+    {
+        (void)memset(&exponentBlob[HSM_ASYM_DATA_VHEADER + exponentLength], 0, componentSizeBytes - exponentLength);
+    }
+}
+
+/*
+ *  ======== HSMXXF3_asymRsaSignatureToHW ========
+ */
+void HSMXXF3_asymRsaSignatureToHW(const uint8_t *const signature, const size_t modulusSizeBits, uint8_t *const blob)
+{
+    HSMXXF3_asymBigIntToHw(signature, modulusSizeBits, 0, 1, blob);
 }

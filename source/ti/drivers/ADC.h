@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2024, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -344,7 +344,7 @@ typedef void (*ADC_InitFxn)(ADC_Handle handle);
  *  @brief      A function pointer to a driver specific implementation of
  *              ADC_open().
  */
-typedef ADC_Handle (*ADC_OpenFxn)(ADC_Handle handle, ADC_Params *params);
+typedef ADC_Handle (*ADC_OpenFxn)(ADC_Handle handle, const ADC_Params *params);
 
 /*!
  *  @brief      The definition of an ADC function table that contains the
@@ -513,7 +513,7 @@ extern void ADC_init(void);
  *  @sa     ADC_init()
  *  @sa     ADC_close()
  */
-extern ADC_Handle ADC_open(uint_least8_t index, ADC_Params *params);
+extern ADC_Handle ADC_open(uint_least8_t index, const ADC_Params *params);
 
 /*!
  *  @brief  Initialize an #ADC_Params structure to its default values.

@@ -311,7 +311,7 @@ void UART2_flushRx(UART2_Handle handle)
 /*
  *  ======== UART2_open ========
  */
-UART2_Handle UART2_open(uint_least8_t index, UART2_Params *params)
+UART2_Handle UART2_open(uint_least8_t index, const UART2_Params *params)
 {
     UART2_Handle handle = NULL;
     uintptr_t key;
@@ -333,7 +333,7 @@ UART2_Handle UART2_open(uint_least8_t index, UART2_Params *params)
     /* If params are NULL use defaults */
     if (params == NULL)
     {
-        params = (UART2_Params *)&UART2_defaultParams;
+        params = &UART2_defaultParams;
     }
 
     /* Check for callback when in UART2_Mode_CALLBACK */
@@ -530,6 +530,17 @@ void UART2Support_dmaStartRx(UART2_Handle handle)
 
     /* Stop DMA RX which updates the ring buffer count */
     UART2Support_dmaStopRx(handle);
+
+    /* If the ring buffer is empty, reset it so the next DMA transaction into
+     * it starts at the beginning of the buffer. This maximizes the contiguous
+     * space available to a single transaction, which reduces the risk of data
+     * loss if the transaction cannot be restarted in time, e.g. while the read
+     * callback is running.
+     */
+    if (RingBuf_getCount(&object->rxBuffer) == 0)
+    {
+        RingBuf_flush(&object->rxBuffer);
+    }
 
     /* Decide whether to either read from the FIFO into the ring buffer, into the user-buffer, or do nothing */
     if ((object->rxSize == 0 && (object->readBuf == NULL || object->readCount == 0)) || /* a) */
@@ -875,6 +886,21 @@ void UART2Support_enableInts(UART2_Handle handle)
 
     if (object->eventCallback)
     {
+        if (object->eventMask & UART2_EVENT_FRAMING)
+        {
+            UARTClearInt(hwAttrs->baseAddr, UART_INT_FE);
+            UARTEnableInt(hwAttrs->baseAddr, UART_INT_FE);
+        }
+        if (object->eventMask & UART2_EVENT_PARITY)
+        {
+            UARTClearInt(hwAttrs->baseAddr, UART_INT_PE);
+            UARTEnableInt(hwAttrs->baseAddr, UART_INT_PE);
+        }
+        if (object->eventMask & UART2_EVENT_BREAK)
+        {
+            UARTClearInt(hwAttrs->baseAddr, UART_INT_BE);
+            UARTEnableInt(hwAttrs->baseAddr, UART_INT_BE);
+        }
         if (object->eventMask & UART2_EVENT_OVERRUN)
         {
             UARTClearInt(hwAttrs->baseAddr, UART_INT_OE);
@@ -994,7 +1020,9 @@ static void UART2WFF3_hwiIntRead(uintptr_t arg, uint32_t status)
     UART2_Handle handle              = (UART2_Handle)arg;
     UART2WFF3_HWAttrs const *hwAttrs = handle->hwAttrs;
     UART2WFF3_Object *object         = handle->object;
-    void *readBufCopy;
+    void *readBufCopy                = NULL;
+    size_t bytesReadCopy             = 0;
+    bool invokeCallback              = false;
 
     /* Temporarily stop RX transaction */
     UART2Support_dmaStopRx(handle);
@@ -1043,16 +1071,12 @@ static void UART2WFF3_hwiIntRead(uintptr_t arg, uint32_t status)
              * callback in case another read was issued from the callback.
              */
             readBufCopy     = object->readBuf;
+            bytesReadCopy   = object->bytesRead;
             object->readBuf = NULL;
 
             if (object->state.readMode == UART2_Mode_CALLBACK)
             {
-                Log_printf(LogModule_UART2,
-                           Log_INFO,
-                           "UART2WFF3_hwiIntRead: Entering read callback. Function pointer = 0x%x",
-                           object->readCallback);
-
-                object->readCallback(handle, readBufCopy, object->bytesRead, object->userArg, UART2_STATUS_SUCCESS);
+                invokeCallback = true;
             }
             else
             {
@@ -1062,8 +1086,24 @@ static void UART2WFF3_hwiIntRead(uintptr_t arg, uint32_t status)
         }
     }
 
-    /* Start another RX transaction */
+    /* Start another RX transaction before invoking the read callback, to
+     * minimize the time where no DMA transaction is active. If the read
+     * completed, readBuf is NULL and this starts a transaction into the ring
+     * buffer, so bytes received while the callback runs are not lost. A new
+     * UART2_read() issued from the callback will stop and restart the DMA as
+     * needed.
+     */
     UART2Support_dmaStartRx(handle);
+
+    if (invokeCallback)
+    {
+        Log_printf(LogModule_UART2,
+                   Log_INFO,
+                   "UART2WFF3_hwiIntRead: Entering read callback. Function pointer = 0x%x",
+                   object->readCallback);
+
+        object->readCallback(handle, readBufCopy, bytesReadCopy, object->userArg, UART2_STATUS_SUCCESS);
+    }
 }
 
 /*
@@ -1149,8 +1189,30 @@ static void UART2WFF3_hwiIntFxn(uintptr_t arg)
             }
         }
 
-        errStatus = UARTGetRxError(hwAttrs->baseAddr);
-        event     = UART2WFF3_getRxStatus(errStatus & object->eventMask);
+        /* The MIS register packs error flags at different bit positions than
+         * the RSR register, so UART_INT_FE/PE/BE/OE cannot be passed directly
+         * to getRxStatus(). We use 'status' (MIS snapshot taken at ISR entry,
+         * before the clear) to build errStatus in the RSR bit layout that
+         * getRxStatus() expects.
+         */
+        errStatus = 0;
+        if (status & UART_INT_FE)
+        {
+            errStatus |= UART_RXERROR_FRAMING;
+        }
+        if (status & UART_INT_PE)
+        {
+            errStatus |= UART_RXERROR_PARITY;
+        }
+        if (status & UART_INT_BE)
+        {
+            errStatus |= UART_RXERROR_BREAK;
+        }
+        if (status & UART_INT_OE)
+        {
+            errStatus |= UART_RXERROR_OVERRUN;
+        }
+        event = UART2WFF3_getRxStatus(errStatus & object->eventMask);
 
         if (event && object->eventCallback)
         {
@@ -1229,10 +1291,9 @@ static void UART2WFF3_initHw(UART2_Handle handle)
     uint32_t peripheral              = DMA_PERIPH_UARTLIN_0;
 
     ClockP_getCpuFreq(&freq);
-#if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
-    /* On CC35XX, the UART reference clock is half of CPU CLK */
+
+    /* On WFF3, the UART reference clock is half of CPU CLK */
     freq.lo /= 2;
-#endif
 
     /* Configure frame format and baudrate. UARTConfigSetExpClk() disables
      * the UART and does not re-enable it, so call this function first.

@@ -2698,7 +2698,8 @@ static int setDriverCapabilities(ti_driver_ifData_t *apDrv)
 					     | WPA_DRIVER_CAPA_KEY_MGMT_WPA2
 					     | WPA_DRIVER_CAPA_KEY_MGMT_WPA2_PSK
 					     | WPA_DRIVER_CAPA_KEY_MGMT_FT
-					     | WPA_DRIVER_CAPA_KEY_MGMT_FT_PSK;
+					     | WPA_DRIVER_CAPA_KEY_MGMT_FT_PSK
+					     | WPA_DRIVER_CAPA_KEY_MGMT_FT_802_1X_SHA384;
 
 	apDrv->capa.enc = WPA_DRIVER_CAPA_ENC_CCMP
 #ifdef CONFIG_IEEE80211W

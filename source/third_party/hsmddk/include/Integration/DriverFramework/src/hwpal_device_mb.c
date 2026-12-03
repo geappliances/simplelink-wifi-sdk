@@ -85,7 +85,7 @@
 #endif
 
 // CC27XX interface
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 #include DeviceFamily_constructPath(inc/hw_ints.h)
 #include DeviceFamily_constructPath(inc/hw_types.h)

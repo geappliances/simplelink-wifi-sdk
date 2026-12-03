@@ -10,6 +10,8 @@
             "+../../led_if.h -> led_if.h",
             "+../../mqtt_client_app.c -> mqtt_client_app.c",
             "+../../mqtt_client_app.h -> mqtt_client_app.h",
+            "+../../mqtt_config_menu.c -> mqtt_config_menu.c",
+            "+../../mqtt_config_menu.h -> mqtt_config_menu.h",
             "+../../mqtt_if.c -> mqtt_if.c",
             "+../../mqtt_if.h -> mqtt_if.h",
             "+../../mqtt_settings.h -> mqtt_settings.h",

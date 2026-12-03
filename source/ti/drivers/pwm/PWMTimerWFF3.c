@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -62,7 +62,7 @@
 void PWMTimerWFF3_close(PWM_Handle handle);
 int_fast16_t PWMTimerWFF3_control(PWM_Handle handle, uint_fast16_t cmd, void *arg);
 void PWMTimerWFF3_init(PWM_Handle handle);
-PWM_Handle PWMTimerWFF3_open(PWM_Handle handle, PWM_Params *params);
+PWM_Handle PWMTimerWFF3_open(PWM_Handle handle, const PWM_Params *params);
 int_fast16_t PWMTimerWFF3_setDuty(PWM_Handle handle, uint32_t dutyValue);
 int_fast16_t PWMTimerWFF3_setPeriod(PWM_Handle handle, uint32_t periodValue);
 int_fast16_t PWMTimerWFF3_setDutyAndPeriod(PWM_Handle handle, uint32_t dutyValue, uint32_t periodValue);
@@ -112,7 +112,7 @@ void PWMTimerWFF3_init(PWM_Handle handle)
  *  PWM will output configured idle level when opened.
  *  Function sets a dependency on the underlying timer and muxes the PWM pin
  */
-PWM_Handle PWMTimerWFF3_open(PWM_Handle handle, PWM_Params *params)
+PWM_Handle PWMTimerWFF3_open(PWM_Handle handle, const PWM_Params *params)
 {
     PWMTimerWFF3_HwAttrs const *hwAttrs = handle->hwAttrs;
     PWMTimerWFF3_Object *object         = handle->object;

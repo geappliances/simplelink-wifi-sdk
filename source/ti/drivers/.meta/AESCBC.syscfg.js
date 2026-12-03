@@ -99,7 +99,7 @@ Unlike ECB, it guarantees confidentiality of the entire message.
             forcedModules.push("DMA");
         }
 
-        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC35/)) {
+        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC3(5|7)/)) {
             /* HSM library requires Key Store module */
             forcedModules.push("CryptoKeyKeyStore_PSA");
         }

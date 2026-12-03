@@ -9,22 +9,41 @@
 # using those cgtools. To disable a build using a specific cgtool, either set
 # the cgtool's variable to empty or delete/comment-out its definition:
 #     TICLANG_ARMCOMPILER ?=
+#     ARM_LLVM_INSTALL_DIR ?=
 # or
 #     #TICLANG_ARMCOMPILER ?= ...
+#     #ARM_LLVM_INSTALL_DIR ?= ...
 #
 # If a cgtool's *_ARMCOMPILER variable is set (non-empty), various sub-makes
 # in the installation will attempt to build with that cgtool.  This means
 # that if multiple *_ARMCOMPILER cgtool variables are set, the sub-makes
 # will build using each non-empty *_ARMCOMPILER cgtool.
+# If a cgtool's *_ARMCOMPILER variable (or ARM_LLVM_INSTALL_DIR for TI Clang) is
+# set (non-empty), various sub-makes in the installation will attempt to build
+# with that cgtool.  This means that if multiple cgtool variables are set, the
+# sub-makes will build using each non-empty cgtool variable.
+#
+# ARM_LLVM_INSTALL_DIR replaced TICLANG_ARMCOMPILER in TI Clang 5.1.1.  The old
+# name is still accepted: if only one of the two is set (here, on the command
+# line or in the environment), its value is used for the other.  If both are
+# set, each keeps its own value.
 #
 
-SYSCONFIG_TOOL         ?= /home/username/ti/ccs2100/ccs/utils/sysconfig_1.28.0/sysconfig_cli.sh
-SIMPLELINK_WIFI_TOOLBOX_INSTALL_DIR ?= /home/username/ti/simplelink_wifi_toolbox_4_3_18
+SYSCONFIG_TOOL         ?= /home/username/ti/ccs2110/ccs/utils/sysconfig_1.29.1/sysconfig_cli.sh
+SIMPLELINK_WIFI_TOOLBOX_INSTALL_DIR ?= /home/username/ti/simplelink_wifi_toolbox_4_4_4
 
-CMAKE                  ?= /home/username/cmake-3.21.3/bin/cmake
+CMAKE                  ?= /home/username/cmake-3.20.5/bin/cmake
 PYTHON                 ?= python3
 
-TICLANG_ARMCOMPILER    ?= /home/username/ti/ccs2100/ccs/tools/compiler/ti-cgt-armllvm_4.0.4.LTS
+ifeq ($(origin ARM_LLVM_INSTALL_DIR),undefined)
+ifneq ($(origin TICLANG_ARMCOMPILER),undefined)
+ARM_LLVM_INSTALL_DIR   := $(TICLANG_ARMCOMPILER)
+endif
+endif
+ARM_LLVM_INSTALL_DIR   ?= /home/username/ti/ccs2110/ccs/tools/compiler/ti-cgt-armllvm_5.1.1.LTS
+ifeq ($(origin TICLANG_ARMCOMPILER),undefined)
+TICLANG_ARMCOMPILER    := $(ARM_LLVM_INSTALL_DIR)
+endif
 GCC_ARMCOMPILER        ?= /home/username/arm-none-eabi-gcc/12.3.Rel1-0
 
 ifeq ("$(SHELL)","sh.exe")

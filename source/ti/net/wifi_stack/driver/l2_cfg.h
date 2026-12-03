@@ -683,7 +683,6 @@ uint32_t cfgGetsecondChanceTxTimePeriod (RoleType_e aRoleType);
 ---------------------------------------------------------------------------- */
 uint32_t l2_cfgBuildHtCapabilitiesIe(uint32_t aRoleId, uint8_t *apHtCapsIE);
 
-
 #ifndef DISABLE_WIFI6
 uint32_t l2_cfgBuildVhtCapabilitiesIe(uint32_t aRoleId, uint8_t *apVhtCapsIE);
 #endif

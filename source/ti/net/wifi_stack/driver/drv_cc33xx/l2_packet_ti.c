@@ -35,6 +35,7 @@
 #include "eloop.h"
 #include "l2_packet.h"
 #include "drv_ti_internal.h"
+#include "mpdu.h"
 
 
 
@@ -71,6 +72,14 @@ int l2_packet_send(struct l2_packet_data *l2, const u8 *dst_addr, u16 proto,
 
 	if (l2->l2_hdr)
 	    return -1;
+
+    /* WNM BSS keep-alive sends ETH_P_IP with len=0 as a null frame (see events.c:wnm_bss_keep_alive).
+     * Remap to FRAME_TYPE_NO_DATA_FRAME so the driver null-frame path handles it correctly,
+     * same as drv_ti_ap_specific.c does for AP-side null frames. */
+    if (proto == ETH_P_IP && len == 0)
+    {
+        proto = FRAME_TYPE_NO_DATA_FRAME;
+    }
 
 	ret = ti_driver_send_l2_data(l2->pDrv, dst_addr, proto, buf, len);
 

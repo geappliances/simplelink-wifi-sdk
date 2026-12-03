@@ -596,7 +596,7 @@ typedef enum
 } ECDH_KeyMaterialEndianness;
 
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 /*!
  *  @brief  Enum for the curve types supported by the driver.
  */
@@ -633,7 +633,7 @@ typedef enum
 typedef struct
 {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     ECDH_CurveType curveType; /*!< An ECDSA_CurveType value indicating which EC curve to use for the operation*/
 #endif
     const ECCParams_CurveParams *curve; /*!< A pointer to the elliptic curve parameters for myPrivateKey */
@@ -656,7 +656,7 @@ typedef struct
 typedef struct
 {
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     ECDH_CurveType curveType; /*!< An ECDSA_CurveType value indicating which EC curve to use for the operation*/
 #endif
     const ECCParams_CurveParams *curve;               /*!< A pointer to the elliptic curve parameters for myPrivateKey.

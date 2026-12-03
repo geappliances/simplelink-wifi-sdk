@@ -33,6 +33,8 @@ endmacro()
 find_package("DriversWFF3" REQUIRED)
 find_package("DriverlibCC35XX" REQUIRED)
 find_package("DriversWFF3" REQUIRED)
+find_package("DriverlibCC37XX" REQUIRED)
+find_package("DriversWFF3" REQUIRED)
 
 include("${CMAKE_CURRENT_LIST_DIR}/ThirdPartyHSMDDKLibWFF3M33FTargets.cmake")
 

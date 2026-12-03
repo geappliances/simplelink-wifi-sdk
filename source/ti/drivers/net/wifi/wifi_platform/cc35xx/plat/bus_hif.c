@@ -57,7 +57,6 @@ WBUS_HIF_DB_STRCT wbus_hif_db = {.dmaChannel = HIF_DMA_CHANNEL};
 volatile core_fw_status_t gFwStatusInfo __attribute((section(".connectivity_shared_status_section")));
 /*=====================*/
 
-
 static int HIFReadStatusRegs(FwStatus_t* rcv_bufffer, uint32_t flags);
 
 
@@ -210,7 +209,11 @@ static int HIFReadStatusRegs(FwStatus_t* fwStatus, uint32_t flags)
     }
     if (flags & HIF_GET_TX_CNTRL_STATUS)
     {
+#if defined(__GNUC__) && !defined(__clang__)
+        volatile_memcpy(&fwStatus->fwInfo, &gFwStatusInfo, sizeof(fwStatus->fwInfo));
+#else
         memcpy(&fwStatus->fwInfo, (uint8_t*)(&gFwStatusInfo), sizeof(fwStatus->fwInfo));
+#endif
     }
     if (flags & HIF_GET_TSF_STATUS)
     {

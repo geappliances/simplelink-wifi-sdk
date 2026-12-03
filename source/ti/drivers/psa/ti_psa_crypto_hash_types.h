@@ -38,7 +38,7 @@
 #include <ti/devices/DeviceFamily.h>
 #include <ti/drivers/SHA2.h>
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #include <ti/drivers/sha2/SHA2XXF3HSM.h>
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X2_CC26X2)
     #include <ti/drivers/sha2/SHA2CC26X2.h>
@@ -46,7 +46,7 @@
     #error "Device family not currently supported"
 #endif
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <ti/drivers/SHA3.h>
     #include <ti/drivers/sha3/SHA3XXF3HSM.h>
 #endif
@@ -75,14 +75,14 @@ struct ti_psa_hash_operation_s
     SHA2_Config sha2Config;
     /* Driver object */
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     SHA2XXF3HSM_Object sha2Object;
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X2_CC26X2)
     SHA2CC26X2_Object sha2Object;
 #else
     #error "Device family not currently supported"
 #endif
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     SHA3_Config sha3Config;
     SHA3XXF3HSM_Object sha3Object;
 #endif

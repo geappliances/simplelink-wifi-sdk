@@ -44,8 +44,8 @@
 #ifndef INCLUDE_GUARD_CS_HWPAL_EXT_H
 #define INCLUDE_GUARD_CS_HWPAL_EXT_H
 
-// CC35XX interface
-#include <DeviceFamily.h>
+// WFF3 interface
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 
 /*----------------------------------------------------------------------------

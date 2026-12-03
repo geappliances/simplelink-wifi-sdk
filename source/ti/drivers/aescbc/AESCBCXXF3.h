@@ -57,7 +57,7 @@
  *
  *  Returns #AESCBC_STATUS_FEATURE_NOT_SUPPORTED in that case.
  *  Use #AESCBC_RETURN_BEHAVIOR_BLOCKING or #AESCBC_RETURN_BEHAVIOR_POLLING
- *  instead. See #HSMXXF3_BounceBuffers.
+ *  instead. See @ref HSMXXF3_BounceBuffers.
  *
  *  # Runtime Parameter Validation #
  *  The driver implementation does not perform runtime checks for most input
@@ -78,7 +78,7 @@
 #include <ti/drivers/cryptoutils/sharedresources/CryptoResourceXXF3.h>
 #include <ti/devices/DeviceFamily.h>
 
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
     #include DeviceFamily_constructPath(driverlib/aes.h)
 #endif
 
@@ -111,7 +111,7 @@ typedef struct
     AESCBC_OperationType operationType;
     bool threadSafe;
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     size_t inputLength;
     /*!
      * @brief The status of the HSM Boot up process

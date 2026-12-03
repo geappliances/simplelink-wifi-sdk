@@ -33,7 +33,7 @@
 
 /*
  *  ======== HSMWFF3.syscfg.js ========
- *  CC35xx device-specific extensions to the HSM module.
+ *  WFF3 device-specific extensions to the HSM module.
  *
  *  Adds external-memory bounce buffer configuration. Buffers are enabled per
  *  external memory type (PSRAM, external flash) that the application intends
@@ -68,6 +68,13 @@ const EDDSA_COMPONENT_VECTOR_LENGTH = 72;  /* EDDSA_COMPONENT_VECTOR_LENGTH_BYTE
 const ECDSA_COMPONENT_VECTOR_LENGTH = 144; /* ECDSAXXF3HSM_COMPONENT_VECTOR_LENGTH */
 const ECDH_COMPONENT_VECTOR_LENGTH  = 144; /* ECDH_COMPONENT_VECTOR_LENGTH */
 const TRNG_RAW_RNG_BLOCK_SIZE       = 256; /* HSM_RAW_RNG_BLOCK_SIZE: one raw entropy block */
+/*
+ * ECIES-WRAP ciphertext = ceil(plaintextLen / 8) * 8 + 8 (AES-KWP).
+ * Max plaintext is ECIESXXF3HSM_MAX_PLAINTEXT_SIZE = 1016, giving max
+ * ciphertext 1024. This applies to both the output bounce (encrypt) and the
+ * input bounce (decrypt).
+ */
+const ECIES_MAX_CIPHERTEXT_SIZE     = 1024; /* AES-KWP output for 1016-byte plaintext */
 
 /* Updated by onModuleChanged when Mem_cfg loads. */
 let psramPresent = false;
@@ -141,6 +148,15 @@ function validate(inst, report)
                               "Safe if all driver objects are in internal RAM.",
                               inst, "inputBounceSize");
         }
+        if (inputSize < ECIES_MAX_CIPHERTEXT_SIZE) {
+            report.logWarning("Values below " + ECIES_MAX_CIPHERTEXT_SIZE +
+                              " B will cause ECIES decrypt to fail if the ciphertext input " +
+                              "is in external memory and the plaintext exceeds " +
+                              (inputSize - 8) + " bytes. The required size is " +
+                              "ceil(plaintextLen / 8) * 8 + 8 (AES-KWP ciphertext length). " +
+                              "Safe if the ciphertext buffer is in internal RAM.",
+                              inst, "inputBounceSize");
+        }
 
         let aux = inst.auxBounceSize;
         if (aux < AES_BLOCK_SIZE) {
@@ -196,6 +212,15 @@ function validate(inst, report)
                               "to fail when the output buffer is in PSRAM. Sub-256-byte requests " +
                               "write to an internal driver pool placed in internal RAM and are " +
                               "not affected by this constraint.",
+                              inst, "outputBounceSize");
+        }
+        if (outputSize < ECIES_MAX_CIPHERTEXT_SIZE) {
+            report.logWarning("Values below " + ECIES_MAX_CIPHERTEXT_SIZE +
+                              " B will cause ECIES encrypt to fail if the output buffer is in " +
+                              "PSRAM and the plaintext exceeds " + (outputSize - 8) + " bytes. " +
+                              "The required size is ceil(plaintextLen / 8) * 8 + 8 " +
+                              "(AES-KWP ciphertext length). " +
+                              "Safe if the ECIES output buffer is in internal RAM.",
                               inst, "outputBounceSize");
         }
     }
@@ -256,7 +281,10 @@ let devSpecific = {
                             "if any SHA2 driver object may be in external memory. At least " +
                             "96 bytes if EdDSA operations are used with a driver object in " +
                             "external memory. At least 144 bytes if ECDH operations are used " +
-                            "with a driver object in external memory. Larger values reduce " +
+                            "with a driver object in external memory. At least 1024 bytes if " +
+                            "ECIES decrypt is used with the ciphertext input in external memory " +
+                            "(for maximum plaintext size; smaller plaintexts need " +
+                            "ceil(plaintextLen/8)*8 + 8 bytes). Larger values reduce " +
                             "XMEM copy frequency at the cost of SRAM.",
                         default : 4096,
                         hidden  : true
@@ -270,7 +298,9 @@ let devSpecific = {
                             "Only used for PSRAM output; external flash output is not " +
                             "supported. Must be at least 16 bytes. At least 144 bytes if " +
                             "ECDSA, EdDSA sign, or ECDH operations are used with a driver " +
-                            "object in external memory.",
+                            "object in external memory. At least 1024 bytes if ECIES encrypt " +
+                            "is used with the output buffer in PSRAM (for maximum plaintext " +
+                            "size; smaller plaintexts need ceil(plaintextLen/8)*8 + 8 bytes).",
                         default : 4096,
                         hidden  : true
                     },

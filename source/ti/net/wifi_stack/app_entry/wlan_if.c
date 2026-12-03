@@ -45,6 +45,7 @@
 #include "gtrace.h"
 #include "cme_fw_api.h"
 #include "cme_dispatcher_api.h"
+#include "cme_internal_api.h"
 #include <public_types.h>
 #include <trnspt_if.h>
 #include <trnspt_thread.h>
@@ -65,6 +66,10 @@
 #include <upper_mac_versions.h>
 #include "csi.h"
 #include "fw_event_if.h"
+#include "rx_defs.h"
+#ifdef TI_ZERO_COPY_TX
+#include "tx_ctrl_api.h"
+#endif /* TI_ZERO_COPY_TX */
 
 //#define EVENT_TEST
 #ifdef EVENT_TEST
@@ -83,13 +88,15 @@ extern TFwEvent *gFwEvent;
 extern volatile uint8_t gFwCrashOccurred;
 
 
-WlanNetworkDataRecvCB_t RecvCallBack[2] = {0};
+WlanNetworkDataRecvCB_t    RecvCallBack[2]   = {0};
+#ifdef TI_ZERO_COPY_RX
+WlanNetworkDataRecvCB_zeroCpy_t RecvCallBackZeroCpy[2] = {0};
+#endif /* TI_ZERO_COPY_RX */
 
 dbg_cntr_trnspt_t g_stat_trnpt;
 device_info_t gDevice_info = {0};
 uint32_t gWlanState = FALSE;
 extern uint32_t drv_getDriverLink(uint32_t uNetIfId, uint8_t* dst);
-extern char *cmeWlanGetKeyMgmt(void);
 extern uint32_t txHwQueue_SetInitializeHwBlocks (uint32_t tx_BlocksAvailable, uint32_t tx_NumTxDescriptor);
 int32_t CME_updateVendorElementsNotify(RoleType_e roleType,  uint16_t vendorElements_length, uint8_t* pVendorElements);
 #ifndef TI_STA_ONLY_BUILD
@@ -181,6 +188,17 @@ void wlan_if_unlock()
     }
 }
 
+void clear_oper_bits(uint32_t bits_mask)
+{
+    g_oper_bitmap &= ~bits_mask;
+
+    if (CME_IsBtmPending())
+    {
+        void *descriptor = CME_GetBtmPendingDescriptor();
+        CME_SetBtmPending(NULL);
+        CME_NotifyRxMngPack(descriptor);
+    }
+}
 
 
 ///  set ///////////////////////////
@@ -319,7 +337,7 @@ void set_finish_wlan_start()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_START_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_START_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -341,7 +359,7 @@ void set_finish_wlan_stop()
 #ifdef WLAN_PROTECTION
     int32_t ret = OSI_OK;
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_STOP_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_STOP_IN_PROGRESS);
     wlan_if_unlock();
     ret = osi_LockObjDelete(&g_wlan_if_lockObj);
     if (ret != OSI_OK)
@@ -370,7 +388,7 @@ void set_finish_wlan_ap_roleup()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_ROLE_UP_AP_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_ROLE_UP_AP_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -390,7 +408,7 @@ void set_finish_wlan_ap_roledown()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_ROLE_DOWN_AP_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_ROLE_DOWN_AP_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -412,7 +430,7 @@ void set_finish_wlan_sta_roleup()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_ROLE_UP_STA_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_ROLE_UP_STA_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -432,7 +450,7 @@ void set_finish_wlan_sta_roledown()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_ROLE_DOWN_STA_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_ROLE_DOWN_STA_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -454,7 +472,7 @@ void set_finish_wlan_connect()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~(WLAN_IF_CONNECT_IN_PROGRESS);
+    clear_oper_bits(WLAN_IF_CONNECT_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -475,7 +493,7 @@ void set_finish_wlan_one_shot_scan()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_ONE_SHOT_SCAN_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_ONE_SHOT_SCAN_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -496,7 +514,7 @@ void set_finish_wlan_periodic_scan()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_PERIODIC_SCAN_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_PERIODIC_SCAN_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -528,7 +546,7 @@ void set_finish_wlan_supplicant_operation()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~WLAN_IF_SUPPLICANT_OPERATION_IN_PROGRESS;
+    clear_oper_bits(WLAN_IF_SUPPLICANT_OPERATION_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -559,7 +577,7 @@ void set_finish_wlan_disconnect()
 {
 #ifdef WLAN_PROTECTION
     wlan_if_lock();
-    g_oper_bitmap &= ~(WLAN_IF_DISCONNECT_IN_PROGRESS|WLAN_IF_CONNECT_IN_PROGRESS|WLAN_IF_SUPPLICANT_OPERATION_IN_PROGRESS);
+    clear_oper_bits(WLAN_IF_DISCONNECT_IN_PROGRESS|WLAN_IF_CONNECT_IN_PROGRESS|WLAN_IF_SUPPLICANT_OPERATION_IN_PROGRESS);
     wlan_if_unlock();
 #endif
 }
@@ -581,7 +599,7 @@ void set_finish_wlan_survey_scan()
 {
 #ifdef WLAN_PROTECTION
 	wlan_if_lock();
-	g_oper_bitmap &= ~WLAN_IF_SURVEY_SCAN_IN_PROCESS;
+	clear_oper_bits(WLAN_IF_SURVEY_SCAN_IN_PROCESS);
 	wlan_if_unlock();
 #endif
 }
@@ -642,7 +660,7 @@ void set_finish_wlan_set(WlanSet_e wlanSet)
     }
     //this function can be called before/after the lock is created/deleted
     wlan_if_lock();
-    g_oper_bitmap &= ~bit_val;
+    clear_oper_bits(bit_val);
     wlan_if_unlock();
 #endif
 }
@@ -710,7 +728,7 @@ void set_finish_wlan_get(WlanGet_e wlanGetType)
             break;
     }
 
-	g_oper_bitmap &= ~bit_val;
+	clear_oper_bits(bit_val);
 	wlan_if_unlock();
 #endif
 }
@@ -835,6 +853,132 @@ int Wlan_EtherPacketRecvRegisterCallback(WlanRole_e roleType, WlanNetworkDataRec
     }
     return retVal;
 }
+
+#ifdef TI_ZERO_COPY_TX
+void Wlan_RegisterTxZeroCopyDoneHook(WlanTxZeroCopyDoneHook_t hook)
+{
+    txCtrl_RegisterZeroCopyFreeHook((TxZeroCopyFreeHook_t)hook);
+}
+
+int Wlan_EtherPacketSendZeroCopy(WlanRole_e roleType, void *payload, uint32_t len, void *pbuf_handle)
+{
+    TTxCtrlBlk        *pPktCtrlBlk;
+    uint32_t           uNetIfId;
+    uint8_t           *inbuf     = (uint8_t *)payload;
+    uint32_t           inbuf_len = len;
+    uint32_t           dataLen, total_len;
+    TEthernetHeader   *pEthHead  = NULL;
+    uint32_t           uHlid;
+
+    HOOK(HOOK_WLAN_IF);
+
+    TX_DATA_SEND_PRINT("\n\rWlan_EtherPacketSendZeroCopy");
+
+    if(WLAN_ROLE_STA == roleType)
+    {
+        uNetIfId = TIWDRV_NETIF_ID_STA;
+    }
+    else
+    {
+        uNetIfId = TIWDRV_NETIF_ID_SAP;
+    }
+
+    uHlid = drv_getDriverLink(uNetIfId, ((TEthernetHeader *)inbuf)->dst);
+    txCtrlParams_SetStackCounters(uHlid, inbuf_len);
+
+    pEthHead = os_malloc(sizeof(TEthernetHeader));
+    if(!pEthHead)
+    {
+        TX_DATA_SEND_PRINT_ERROR("\n\rERROR Wlan_EtherPacketSendZeroCopy: failed to alloc TEthernetHeader\r\n");
+        return -1;
+    }
+    os_memcpy(pEthHead, inbuf, ETHERNET_HDR_LEN);
+
+    dataLen   = inbuf_len - ETHERNET_HDR_LEN;
+    total_len = sizeof(NAB_tx_header_t) + sizeof(TxIfDescriptor_t) + ETHERNET_HDR_LEN + dataLen;
+
+    pPktCtrlBlk = udata_AllocTxDataPacketZeroCopy(dataLen, ETHERNET_HDR_LEN, pEthHead,
+                                                    inbuf + ETHERNET_HDR_LEN);
+    if(!pPktCtrlBlk)
+    {
+        os_free(pEthHead);
+        TX_PRINT_ERROR("\n\rERROR Wlan_EtherPacketSendZeroCopy: Failed to allocate TxCtrlBlk");
+        return -1;
+    }
+
+    set_nab_tx_header(&pPktCtrlBlk->aPktNabHdr, total_len);
+
+    pPktCtrlBlk->tTxPktParams.pLwipPbuf  = pbuf_handle;
+    pPktCtrlBlk->tTxPktParams.uFlags    |= TX_CTRL_FLAG_LWIP_PBUF;
+    pPktCtrlBlk->tTxDescriptor.csumData  = 0;
+
+    /* Once TX_CTRL_FLAG_LWIP_PBUF is set, the ctrl block owns the pbuf reference.
+     * Every failure path inside udataNet_InsertDataPacket and txDataQ_InsertPacket
+     * calls txCtrl_FreePacket, which invokes the ZC free hook (pbuf_free).
+     * Propagating a failure return would cause network_send to call pbuf_free a
+     * second time on the same pbuf. Return 0 unconditionally. */
+    udataNet_InsertDataPacket(pPktCtrlBlk, uNetIfId, D_TAG_CLSFR);
+    return 0;
+}
+#endif /* TI_ZERO_COPY_TX */
+
+#ifdef TI_ZERO_COPY_RX
+void _recvNetworkPacketZeroCpy(uint32_t netifid, uint8_t *inbuf, uint32_t inbuf_len, void *rx_buf_handle)
+{
+    WlanRole_e roleType;
+
+    HOOK(HOOK_WLAN_IF);
+
+    if(netifid == TIWDRV_NETIF_ID_STA)
+    {
+        roleType = WLAN_ROLE_STA;
+    }
+    else
+    {
+        roleType = WLAN_ROLE_AP;
+    }
+
+    if(RecvCallBackZeroCpy[netifid] != NULL)
+    {
+        RecvCallBackZeroCpy[netifid](roleType, inbuf, inbuf_len, rx_buf_handle);
+        /* rx_buf_handle freed by v2 callback's custom pbuf destructor */
+    }
+    else if(RecvCallBack[netifid] != NULL)
+    {
+        /* Fall back to v1 callback; v1 does not defer free so we free here */
+        RecvCallBack[netifid](roleType, inbuf, inbuf_len);
+        RxBufFree(rx_buf_handle);
+    }
+    else
+    {
+        RxBufFree(rx_buf_handle);
+    }
+}
+
+void Wlan_RxBufFree(void *rx_buf_handle)
+{
+    RxBufFree(rx_buf_handle);
+}
+
+int Wlan_EtherPacketRecvRegisterCallbackZeroCpy(WlanRole_e roleType, WlanNetworkDataRecvCB_zeroCpy_t cb)
+{
+    int retVal = -1;
+
+    HOOK(HOOK_WLAN_IF);
+
+    if(roleType == WLAN_ROLE_STA)
+    {
+        RecvCallBackZeroCpy[TIWDRV_NETIF_ID_STA] = cb;
+        retVal = 0;
+    }
+    else if(roleType == WLAN_ROLE_AP)
+    {
+        RecvCallBackZeroCpy[TIWDRV_NETIF_ID_SAP] = cb;
+        retVal = 0;
+    }
+    return retVal;
+}
+#endif /* TI_ZERO_COPY_RX */
 
 
 
@@ -1548,7 +1692,7 @@ int Wlan_Get(WlanGet_e wlanGetType, void *params)
         break;
         case WLAN_GET_CONNECTION_KEY_MANAGEMENT:
         {
-            char **key_mgmt = (char **) params;
+            const char **key_mgmt = (const char **)params;
             *key_mgmt = cmeWlanGetKeyMgmt();
             ret = 0;
         }
@@ -1717,7 +1861,7 @@ int Wlan_Set(WlanSet_e wlanSetType, void *params)
                 break;
             }
 
-            else if(ROLE_DEVICE == pMacParams->roleType &&
+            else if(WLAN_ROLE_DEVICE == pMacParams->roleType &&
                     1 == (role_bitmap & BIT_x(ROLE_DEVICE)))
             {
                 ret = WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__COMMANDS, WLAN_ERROR_TYPE__SET_MAC_ROLE_DEVICE);
@@ -2203,6 +2347,8 @@ int Wlan_ProfileAdd(const signed char *pName, const int NameLen, const unsigned 
     if (NULL != pSecExtParams)
     {
         //TODO: Add support for enterprise profiles
+        CME_PRINT_REPORT_ERROR("\n\rWlan_ProfileAdd ERROR enterprise profiles not supported");
+        return WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__COMMANDS, WLAN_ERROR_TYPE__CMD_NOT_SUPPORTED);
     }
     /* Regular security profile */
     else
@@ -2222,7 +2368,6 @@ int Wlan_ProfileAdd(const signed char *pName, const int NameLen, const unsigned 
             goto fail;
         }
 
-        params->SecType = pSecParams->Type;
         params->FastTransition = 0; // do we need this for profiles?
 
         /* Copy BSSID */
@@ -2525,12 +2670,20 @@ int wlanDispatcherSendEvent(uint16_t opcode, uint8_t *args, uint16_t argsLen)
         case WLAN_EVENT_FW_CRASH:
         {
             FW_EVENT_HANDLE_PRINT_ERROR("\n\rGot wlanDispatcherSendEvent\n\r");
-            // Important: DO NOT RELEASE THE FOLLOWING POINTER (FwCrashLog.pLogBuffer)
-            os_memcpy((void *)&pWlanEvent->Data.FwCrashLog, args, sizeof(WlanEventFwCrash_t));
+            /* Some callers have no FW log to pass. FwCrashLog stays zeroed
+             * from os_zalloc in that case.
+             */
+            if (NULL != args)
+            {
+                // Important: DO NOT RELEASE THE FOLLOWING POINTER (FwCrashLog.pLogBuffer)
+                os_memcpy((void *)&pWlanEvent->Data.FwCrashLog, args, sizeof(WlanEventFwCrash_t));
+            }
         }
         break;
         case WLAN_EVENT_COMMAND_TIMEOUT:
         case WLAN_EVENT_GENERAL_ERROR:
+        case WLAN_EVENT_GROUP_KEY_UPDATED:
+        case WLAN_EVENT_PAIRWISE_KEY_UPDATED:
         {
             //no argument
         }
@@ -2594,6 +2747,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
 {
     int32_t ret = 0;
     uint32_t role_bitmap;
+    RoleType_e cmeRoleType = Role_getTypeFromWlanRole(roleType);
 
     CME_PRINT_REPORT("\n\r ---Wlan_RoleUp internal--- %d",roleType);
 
@@ -2617,7 +2771,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
         goto fail;
     }
 
-    if (ROLE_IS_TYPE_STA(roleType))
+    if (ROLE_IS_TYPE_STA(cmeRoleType))
     {
         if (NULL != params)
         {
@@ -2626,7 +2780,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
             /* Allow changes in reg domain only if no role is active */
             if (role_bitmap == 0x0)
             {
-                ret = regulatoryDomain_Init(roleType, roleUpStaParams->countryDomain, 0);
+                ret = regulatoryDomain_Init(cmeRoleType, roleUpStaParams->countryDomain, 0);
                 if (ret < 0)
                 {
                     return ret;
@@ -2637,7 +2791,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
 
         role_bitmap |= (uint32_t)BIT_x(ROLE_STA);
     }
-    else if (ROLE_IS_TYPE_AP(roleType))
+    else if (ROLE_IS_TYPE_AP(cmeRoleType))
     {
         if (NULL != params)
         {
@@ -2659,7 +2813,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
             /* Allow changes in reg domain only if no role is active */
             if (role_bitmap == 0x0)
             {
-                ret = regulatoryDomain_Init(roleType,
+                ret = regulatoryDomain_Init(cmeRoleType,
                                             roleUpApParams->countryDomain,
                                             roleUpApParams->channel);
                 if (ret < 0)
@@ -2686,7 +2840,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
         role_bitmap |= (uint32_t)BIT_x(ROLE_AP);
 
     }
-    else if (ROLE_IS_TYPE_TRANSCEIVER(roleType))
+    else if (ROLE_IS_TYPE_TRANSCEIVER(cmeRoleType))
     {
         /* If any other role is active, don't allow using PLT */
         if (role_bitmap != 0)
@@ -2699,7 +2853,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
             goto fail;
         }
 
-        ret = regulatoryDomain_Init(roleType,
+        ret = regulatoryDomain_Init(cmeRoleType,
                                     (uint8_t *)"US", /* Use "US" as Default */
                                     0);
         if (ret < 0)
@@ -2720,7 +2874,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
         CME_SetStartedRoleBitmap(role_bitmap);
 
     }
-    else if (ROLE_IS_TYPE_DEVICE(roleType))
+    else if (ROLE_IS_TYPE_DEVICE(cmeRoleType))
     {
         GTRACE(GRP_DRIVER_CC33,"CME: Role UP DEVICE");
         if (NULL != params)
@@ -2730,7 +2884,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
             /* Allow changes in reg domain only if no role is active */
             if (role_bitmap == 0x0)
             {
-                ret = regulatoryDomain_Init(roleType,
+                ret = regulatoryDomain_Init(cmeRoleType,
                                             p2pDeviceParams->countryDomain,
                                             p2pDeviceParams->P2pParams.operChannel);
                 if (ret < 0)
@@ -2753,7 +2907,7 @@ int roleUp_Inter(WlanRole_e roleType, void *params, unsigned long int timeout)
         goto fail;
     }
 
-    if (!ROLE_IS_TYPE_TRANSCEIVER(roleType))
+    if (!ROLE_IS_TYPE_TRANSCEIVER(cmeRoleType))
     {
         ret = CME_WlanSetMode(0, role_bitmap, (uint32_t)timeout, 0);
         if (ret < 0)
@@ -2771,6 +2925,7 @@ int roleDown_inter(WlanRole_e roleType, unsigned long int timeout)
 {
     uint32_t role_bitmap;
     int32_t ret = 0;
+    RoleType_e cmeRoleType = Role_getTypeFromWlanRole(roleType);
 
     HOOK(HOOK_WLAN_IF);
 
@@ -2778,19 +2933,19 @@ int roleDown_inter(WlanRole_e roleType, unsigned long int timeout)
 
     role_bitmap = CME_GetStartedRoleBitmap();
 
-    if (ROLE_IS_TYPE_STA(roleType))
+    if (ROLE_IS_TYPE_STA(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_STA);
 
         ret = CME_WlanSetMode(0,role_bitmap, timeout, 0);
     }
-    else if (ROLE_IS_TYPE_AP(roleType))
+    else if (ROLE_IS_TYPE_AP(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_AP);
 
         ret = CME_WlanSetMode(0,role_bitmap, timeout, 0);
     }
-    else if (ROLE_IS_TYPE_TRANSCEIVER(roleType))
+    else if (ROLE_IS_TYPE_TRANSCEIVER(cmeRoleType))
     {
         if (0 == (role_bitmap & BIT_x(ROLE_TRANSCEIVER)))
         {
@@ -2808,7 +2963,7 @@ int roleDown_inter(WlanRole_e roleType, unsigned long int timeout)
 
         CME_SetStartedRoleBitmap(role_bitmap);
     }
-    else if (ROLE_IS_TYPE_DEVICE(roleType))
+    else if (ROLE_IS_TYPE_DEVICE(cmeRoleType))
     {
         role_bitmap &= ~(uint32_t)BIT_x(ROLE_DEVICE);
 

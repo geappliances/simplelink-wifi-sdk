@@ -69,6 +69,9 @@
 
 #define TWD_CB_TYPE_MASK            0x00ff
 extern void _recvNetworkPacket(uint32_t netifid,uint8_t *inbuf, uint32_t inbuf_len);
+#ifdef TI_ZERO_COPY_RX
+extern void _recvNetworkPacketZeroCpy(uint32_t netifid, uint8_t *inbuf, uint32_t inbuf_len, void *rx_buf_handle);
+#endif /* TI_ZERO_COPY_RX */
 
 static int rxData_RequestForBuffer (uint8_t **pBuf, uint32_t aLength);
 /* CallBack for recieving FwLogger packet from rxXfer (continuous mode) or FwLog (OnDemand mode) */
@@ -636,6 +639,22 @@ static void rxData_ReceivePacketFromWlan(void *pBuffer)
         RX_PRINT("\n\rrxData_receivePacketFromWlan(): Forwarding Mgmt packet to UWD, len = %d", RX_BUF_LEN(pBuffer));
         pRxData->rxDataLinkCounters[uHlid].sendToUwd++;
 
+        /* Close the RX data path immediately for PMF-protected deauth/disassoc on a STA
+         * link, before signalling CME. Prevents data frames in the same interrupt burst
+         * from leaking to lwIP while CME processes the disconnect (OSPREY_MX-1679). */
+        {
+            MPDUHeader_t *pMPDU = (MPDUHeader_t *)RX_BUF_DATA(pBuffer);
+            uint16_t fc = le_to_host16((uint16_t)(*((uint16_t*)&pMPDU->frameType)));
+            uint8_t stype = GET_MPDU_TYPE_SUBTYPE(pMPDU->frameType);
+            if ((stype == FRAME_TYPE_DISASSOCIATION || stype == FRAME_TYPE_DEAUTHENTICATION) &&
+                IS_WEP_ON(fc) &&
+                pRxData->aRxLinkInfo[uHlid].eState == LINK_STATE_OPEN &&
+                pRxData->pUdata->aLinkInfo[uHlid].eRoleType == ROLE_STA)
+            {
+                rxData_SetLinkState(uHlid, LINK_STATE_MGMT);
+            }
+        }
+
         /* Forward all management packets to the UWD via callback */
         if (pRxData->pUdata->fMgmtRxCb)
         {
@@ -758,6 +777,13 @@ static void rxData_DataPacketDisptcher(void *pBuffer)
     /* get rx port status */
     eLinkConnState = pRxData->aRxLinkInfo[uHlid].eState;
 
+    /* Validate link state before using as array index */
+    if (eLinkConnState >= LINK_STATE_NUM)
+    {
+        rxData_DiscardPacket(pBuffer);
+        return;
+    }
+
     if (eLinkConnState == LINK_STATE_CLOSED)
     {
         pRxData->rxDataLinkCounters[uHlid].discardHlidClose++;
@@ -791,8 +817,7 @@ static void rxData_DataPacketDisptcher(void *pBuffer)
 
        if (etherType == ETHERTYPE_802_1D)
        {
-           //Report(REPORT_SEVERITY_INFORMATION, "rxData_DataPacketDisptcher(): Received VLAN packet - drop it\r\n");
-           RX_PRINT_ERROR("\n\rERROR rxData_DataPacketDisptcher(): Received VLAN packet - drop it");
+           //RX_PRINT_ERROR("\n\rERROR rxData_DataPacketDisptcher(): Received VLAN packet - drop it");
            pRxData->rxDataDbgCounters.rxDroppedDueToVLANIncludedCnt++;
            rxData_DiscardPacket(pBuffer);
            return;
@@ -813,6 +838,14 @@ static void rxData_DataPacketDisptcher(void *pBuffer)
 
        RX_PRINT("\n\rxData_DataPacketDisptcher: eLinkConnState=%d, DataPacketType=%d uHlid=%d",
          eLinkConnState, DataPacketType, uHlid);
+       
+
+  	if ( eLinkConnState >= LINK_STATE_NUM || DataPacketType >= MAX_NUM_OF_RX_DATA_TYPES)
+  	{	
+           rxData_DiscardPacket(pBuffer);
+	   return;
+  	}
+       
        /* dispatch Buffer according to packet type and current rx data port status */
        pRxData->rxData_dispatchBuffer[eLinkConnState][DataPacketType] (pBuffer);//rxData_RcvPacketData
     }
@@ -1015,8 +1048,10 @@ static void rxData_RcvPacketData(void *pBuffer)
             //protected unicast  to ap role
             if (pRxData->pUdata->fRxFromUnknownCb)
             {
-                uint16_t etherType = 0;
-                rxData_ConvertWlanToEthHeader(pBuffer, &etherType);
+                /* The dispatcher already converted the 802.11 header to ETH in place
+                 * (rxData_ConvertWlanToEthHeader). Do NOT convert again: the buffer
+                 * no longer holds an 802.11 header, so a second pass parses garbage
+                 * and yields a corrupted source address. */
 
                 pRxData->pUdata->fRxFromUnknownCb(pBuffer);  /* CB handles buffer free */
                 return;
@@ -1072,8 +1107,14 @@ static void rxData_RcvPacketData(void *pBuffer)
                             (uint16_t)RX_ETH_PKT_LEN(pBuffer)); */
 
 
+#ifdef TI_ZERO_COPY_RX
+    /* Pass pBuffer handle so the network stack can defer RxBufFree until done with the data */
+    _recvNetworkPacketZeroCpy(pLinkInfo->uNetIfId, RX_ETH_PKT_DATA(pBuffer),
+                         (uint32_t)RX_ETH_PKT_LEN(pBuffer), pBuffer);
+#else
     _recvNetworkPacket(pLinkInfo->uNetIfId, RX_ETH_PKT_DATA(pBuffer), (uint32_t)RX_ETH_PKT_LEN(pBuffer));
     RxBufFree(pBuffer);
+#endif /* TI_ZERO_COPY_RX */
 
 }
 
@@ -1103,6 +1144,8 @@ static uint32_t rxData_ConvertWlanToEthHeader(void *pBuffer, uint16_t *etherType
     uint32_t           headerLength;
     uint8_t            createEtherIIHeader;
     uint8_t           *dataBuf = (uint8_t *)RX_BUF_DATA(pBuffer);
+
+    os_memset(&EthHeader, 0x0, sizeof(EthHeader));
 
     /* Setting the mac header len according to the received FrameControl field in the Mac Header */
     GET_MAX_HEADER_SIZE (dataBuf, &headerLength);
@@ -1903,6 +1946,14 @@ static uint32_t sendDataPacketToTx(void *pBuffer, uint16_t uLength, uint32_t uHl
     set_nab_tx_header(&pPktCtrlBlk->aPktNabHdr, total_len );
 
     /* copy payload to new buffers - the Ethernet header is dropped later on and replaced with wlan header*/
+    if (!pPktCtrlBlk->tTxPktParams.pInputPkt)
+    {
+        TX_DATA_SEND_PRINT_ERROR("\n\rERROR sendDataPacketToTx: pInputPkt is NULL");
+        status = NOK;
+        os_free(pEthHead);
+	os_free(pPktCtrlBlk);
+        goto fail;
+    }
     os_memcpy(pPktCtrlBlk->tTxPktParams.pInputPkt, pData, dataLen);
 
 #if 0 // TODO: Need to implement

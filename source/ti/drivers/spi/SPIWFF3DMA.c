@@ -50,6 +50,7 @@
 #include <ti/drivers/GPIO.h>
 #include <ti/drivers/SPI.h>
 #include <ti/drivers/spi/SPIWFF3DMA.h>
+#include <ti/drivers/xmem/XMEMWFF3.h>
 
 /* Headers required for intrinsics */
 #if defined(__TI_COMPILER_VERSION__)
@@ -80,12 +81,18 @@
 void SPIWFF3DMA_close(SPI_Handle handle);
 int_fast16_t SPIWFF3DMA_control(SPI_Handle handle, uint_fast16_t cmd, void *arg);
 void SPIWFF3DMA_init(SPI_Handle handle);
-SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, SPI_Params *params);
+SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, const SPI_Params *params);
 static void SPIWFF3DMA_swiFxn(uintptr_t arg0, uintptr_t arg1);
 bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction);
 void SPIWFF3DMA_transferCancel(SPI_Handle handle);
 
 /* Local Function Prototypes */
+static int_fast16_t SPIWFF3DMA_openExternalMemory(SPIWFF3DMA_Object *object, SPIWFF3DMA_HWAttrs const *hwAttrs);
+static void SPIWFF3DMA_closeExternalMemory(SPIWFF3DMA_Object *object);
+static bool SPIWFF3DMA_transferInternal(SPI_Handle handle, SPI_Transaction *transaction);
+static inline bool SPIWFF3DMA_isPollingTransfer(SPIWFF3DMA_Object *object,
+                                                SPIWFF3DMA_HWAttrs const *hwAttrs,
+                                                SPI_Transaction *transaction);
 static void SPIWFF3DMA_blockingTransferCallback(SPI_Handle handle, SPI_Transaction *msg);
 static void SPIWFF3DMA_configNextTransfer(SPIWFF3DMA_Object *object, SPIWFF3DMA_HWAttrs const *hwAttrs);
 static void SPIWFF3DMA_startDmaTransaction(SPIWFF3DMA_Object *object, SPIWFF3DMA_HWAttrs const *hwAttrs);
@@ -111,7 +118,7 @@ static void SPIWFF3DMA_initDMA(SPI_Handle handle);
 static void SPIWFF3DMA_enableDMA(uint32_t baseAddr, uint32_t dmaFlags);
 static void SPIWFF3DMA_disableDMA(uint32_t baseAddr, uint32_t dmaFlags);
 static inline uint32_t SPIWFF3DMA_getInterruptStatus(uint32_t baseAddr, bool masked);
-static bool SPIWFF3DMA_configSPI(uint32_t baseAddr,
+static bool SPIWFF3DMA_configSPI(SPI_Handle handle,
                                  uint32_t freq,
                                  uint32_t format,
                                  uint32_t mode,
@@ -121,6 +128,8 @@ static bool SPIWFF3DMA_configSPI(uint32_t baseAddr,
 static int32_t SPIWFF3DMA_dataPutNonBlocking(uint32_t baseAddr, uint32_t frame);
 static void SPIWFF3DMA_dataGet(uint32_t baseAddr, uint32_t *frame);
 static bool SPIWFF3DMA_isSPIBusy(uint32_t baseAddr);
+static inline void disableRxTimeout(uint32_t baseAddr);
+static inline bool isFrameComplete(SPI_Handle handle);
 
 /* RX FIFO over flowed, data was lost */
 #define SPI_INT_RXOF   (SPI_MIS_RXOVF_SET)
@@ -188,6 +197,11 @@ void SPIWFF3DMA_close(SPI_Handle handle)
     /* Disable the SPI */
     SPIWFF3DMA_disableSPI(hwAttrs->baseAddr);
 
+    if (object->mode == SPI_PERIPHERAL)
+    {
+        disableRxTimeout(hwAttrs->baseAddr);
+    }
+
     HwiP_destruct(&(object->hwi));
 
     SwiP_destruct(&(object->swi));
@@ -203,7 +217,98 @@ void SPIWFF3DMA_close(SPI_Handle handle)
 
     Power_unregisterNotify(&object->spiPostObj);
 
+    SPIWFF3DMA_closeExternalMemory(object);
+
     object->isOpen = false;
+}
+
+/*
+ *  ======== SPIWFF3DMA_openExternalMemory ========
+ *  Opens the XMEM handles used to stage data between external memory (PSRAM
+ *  and/or external flash) and the bounce buffers. Called unconditionally from
+ *  SPIWFF3DMA_open(); returns SPI_STATUS_SUCCESS immediately if neither
+ *  usePsram nor useFlash is set in hwAttrs.
+ *
+ *  - PSRAM: two handles are opened (one for TX staging, one for RX copy-back).
+ *  - Flash: one handle is opened for TX staging only (flash is read-only;
+ *    rxBuf in flash is rejected at SPI_transfer() time).
+ *
+ *  Returns SPI_STATUS_SUCCESS on success, SPI_STATUS_ERROR if any XMEM handle
+ *  fails to open.
+ */
+static int_fast16_t SPIWFF3DMA_openExternalMemory(SPIWFF3DMA_Object *object, SPIWFF3DMA_HWAttrs const *hwAttrs)
+{
+    XMEM_Params xmemParams;
+
+    if (!hwAttrs->usePsram && !hwAttrs->useFlash)
+    {
+        return (SPI_STATUS_SUCCESS);
+    }
+
+    XMEMWFF3_init();
+
+    if (hwAttrs->usePsram)
+    {
+        xmemParams.regionBase      = 0x0;
+        xmemParams.regionStartAddr = EXT_PSRAM_BASE;
+        xmemParams.regionSize      = XMEM_MAX_PSRAM_SIZE;
+        xmemParams.deviceNum       = XMEM_MEM_PSRAM;
+
+        object->psramHandleRX = XMEMWFF3_open(&xmemParams);
+        if (object->psramHandleRX == NULL)
+        {
+            return (SPI_STATUS_ERROR);
+        }
+
+        object->psramHandleTX = XMEMWFF3_open(&xmemParams);
+        if (object->psramHandleTX == NULL)
+        {
+            SPIWFF3DMA_closeExternalMemory(object);
+            return (SPI_STATUS_ERROR);
+        }
+    }
+
+    if (hwAttrs->useFlash)
+    {
+        xmemParams.regionBase      = 0x0;
+        xmemParams.regionStartAddr = EXT_FLASH_SEC_BASE;
+        xmemParams.regionSize      = XMEM_MAX_FLASH_SIZE;
+        xmemParams.deviceNum       = XMEM_MEM_FLASH;
+
+        object->flashHandleTX = XMEMWFF3_open(&xmemParams);
+        if (object->flashHandleTX == NULL)
+        {
+            SPIWFF3DMA_closeExternalMemory(object);
+            return (SPI_STATUS_ERROR);
+        }
+    }
+
+    return (SPI_STATUS_SUCCESS);
+}
+
+/*
+ *  ======== SPIWFF3DMA_closeExternalMemory ========
+ *  Closes all open XMEM handles. Safe to call with NULL handles.
+ */
+static void SPIWFF3DMA_closeExternalMemory(SPIWFF3DMA_Object *object)
+{
+    if (object->psramHandleTX != NULL)
+    {
+        XMEMWFF3_close(object->psramHandleTX);
+        object->psramHandleTX = NULL;
+    }
+
+    if (object->psramHandleRX != NULL)
+    {
+        XMEMWFF3_close(object->psramHandleRX);
+        object->psramHandleRX = NULL;
+    }
+
+    if (object->flashHandleTX != NULL)
+    {
+        XMEMWFF3_close(object->flashHandleTX);
+        object->flashHandleTX = NULL;
+    }
 }
 
 /*!
@@ -347,12 +452,14 @@ static void SPIWFF3DMA_startDmaTransaction(SPIWFF3DMA_Object *object, SPIWFF3DMA
 {
     SPIWFF3DMA_enableDMA(hwAttrs->baseAddr, SPI_DMACR_TXEN | SPI_DMACR_RXEN);
 
+    DMAWFF3_initChannel(hwAttrs->rxDmaChannel);
     DMAWFF3_startTransaction(hwAttrs->rxDmaChannel,
                              object->dmaRxSrcAddr,
                              object->dmaRxDstAddr,
                              object->dmaRxTransferSize,
                              true);
 
+    DMAWFF3_initChannel(hwAttrs->txDmaChannel);
     DMAWFF3_startTransaction(hwAttrs->txDmaChannel,
                              object->dmaTxSrcAddr,
                              object->dmaTxDstAddr,
@@ -402,6 +509,22 @@ static void SPIWFF3DMA_hwiFxn(uintptr_t arg)
 
             /* Clear out the FIFO by resetting SPI module and re-initting */
             SPIWFF3DMA_flushFifos(hwAttrs);
+        }
+    }
+    else if ((intStatus & SPI_MIS_RTOUT_SET) && (object->headPtr == NULL || !isFrameComplete((SPI_Handle)arg)))
+    {
+        if (object->headPtr != NULL)
+        {
+            /* If there was a transaction scheduled but RTOUT interrupt was triggered,
+             * mark the transfer as failed and cancel the current transfer.
+             */
+            object->headPtr->status = SPI_TRANSFER_FAILED;
+
+            SPIWFF3DMA_transferCancel((SPI_Handle)arg);
+        }
+        else
+        {
+            disableRxTimeout(hwAttrs->baseAddr);
         }
     }
     else
@@ -498,6 +621,11 @@ static void SPIWFF3DMA_hwiFxn(uintptr_t arg)
                     /* No more queued transfers; disable DMA & SPI */
                     SPIWFF3DMA_disableDMA(hwAttrs->baseAddr, SPI_DMACR_TXEN | SPI_DMACR_RXEN);
 
+                    if (object->mode == SPI_PERIPHERAL)
+                    {
+                        disableRxTimeout(hwAttrs->baseAddr);
+                    }
+
                     /*
                      * For this driver implementation the peripheral is kept
                      * active until either a FIFO-overrun occurs or
@@ -523,7 +651,7 @@ void SPIWFF3DMA_init(SPI_Handle handle)
 /*
  *  ======== SPIWFF3DMA_open ========
  */
-SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, SPI_Params *params)
+SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, const SPI_Params *params)
 {
     union
     {
@@ -563,6 +691,16 @@ SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, SPI_Params *params)
     object->busyBit            = (params->mode == SPI_CONTROLLER ? SPI_STA_BUSY : SPI_STA_TFE);
     object->manualStart        = false;
 
+    object->psramHandleTX = NULL;
+    object->psramHandleRX = NULL;
+    object->flashHandleTX = NULL;
+
+    if (SPIWFF3DMA_openExternalMemory(object, hwAttrs) != SPI_STATUS_SUCCESS)
+    {
+        object->isOpen = false;
+        return (NULL);
+    }
+
     /*
      * Set a default dsample value based on the bitRate
      * DSAMPLE can be changed later by the user using the SPI_control() API with
@@ -594,6 +732,8 @@ SPI_Handle SPIWFF3DMA_open(SPI_Handle handle, SPI_Params *params)
          * has already allocated these pins, error!
          */
         Power_releaseDependency(hwAttrs->powerID);
+
+        SPIWFF3DMA_closeExternalMemory(object);
 
         object->isOpen = false;
         return (NULL);
@@ -673,7 +813,8 @@ static void SPIWFF3DMA_swiFxn(uintptr_t arg0, uintptr_t arg1)
         SPIWFF3DMA_releaseConstraint((uint32_t)transaction->txBuf);
 
         /* Inverted logic here to restore interrupts right before we jump to the callback function and disable them
-         * after we return */
+         * after we return
+         */
         HwiP_restore(key);
 
         /* Execute callback function for completed transfer */
@@ -687,9 +828,221 @@ static void SPIWFF3DMA_swiFxn(uintptr_t arg0, uintptr_t arg1)
 }
 
 /*
+ *  ======== SPIWFF3DMA_isPollingTransfer ========
+ *  Polling transfer if BLOCKING mode & transaction->count < threshold
+ *  Peripherals not allowed to use polling unless timeout is disabled
+ *  Polling not allowed with returnPartial mode
+ */
+static inline bool SPIWFF3DMA_isPollingTransfer(SPIWFF3DMA_Object *object,
+                                                SPIWFF3DMA_HWAttrs const *hwAttrs,
+                                                SPI_Transaction *transaction)
+{
+    return (object->transferMode == SPI_MODE_BLOCKING && transaction->count < hwAttrs->minDmaTransferSize &&
+            object->returnPartial == SPIWFF3DMA_retPartDisabled &&
+            (object->mode == SPI_CONTROLLER || object->transferTimeout == SPI_WAIT_FOREVER));
+}
+
+/*
  *  ======== SPIWFF3DMA_transfer ========
+ *
+ *  Host DMA cannot access external memory (PSRAM or external flash). When a
+ *  DMA transfer uses an external buffer, the data is staged through a bounce
+ *  buffer in internal RAM:
+ *    - TX from PSRAM (DMA):  XMEM read copies PSRAM -> TX bounce buffer, then
+ *                            host DMA sends from bounce buffer.
+ *    - TX from flash (DMA):  XMEM read copies flash -> TX bounce buffer, then
+ *                            host DMA sends from bounce buffer. Flash is
+ *                            read-only; rxBuf in flash is rejected.
+ *    - RX to PSRAM (DMA):    host DMA fills the RX bounce buffer, then XMEM
+ *                            write copies bounce buffer -> PSRAM.
+ *  Polling transfers are CPU-driven. Both PSRAM (0x60000000) and Flash
+ *  (0x10000000) are memory-mapped in the CPU address space (XIP aperture), so
+ *  the polling loop issues plain LDR instructions directly into either window  -
+ *  no bounce buffer is required for either memory type on the polling path.
+ *
+ *  External memory buffers require blocking mode, controller role, and a single
+ *  in-flight transfer. SPI_MODE_CALLBACK is not supported: the RX copy-back
+ *  (XMEM write) calls MutexP_lock(), which may block  - illegal in SWI context.
  */
 bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
+{
+    SPIWFF3DMA_Object *object         = handle->object;
+    SPIWFF3DMA_HWAttrs const *hwAttrs = handle->hwAttrs;
+    void *origTxBuf                   = transaction->txBuf;
+    void *origRxBuf                   = transaction->rxBuf;
+    XMEM_MemType txMemType            = XMEMWFF3_addrToType((uintptr_t)origTxBuf);
+    XMEM_MemType rxMemType            = XMEMWFF3_addrToType((uintptr_t)origRxBuf);
+    bool polling;
+    bool status;
+    size_t frameBytes;
+    size_t numBytes;
+    uintptr_t key;
+
+    /* No external buffers; use the standard transfer path. */
+    if ((txMemType == XMEM_MEM_INTERNAL) && (rxMemType == XMEM_MEM_INTERNAL))
+    {
+        return (SPIWFF3DMA_transferInternal(handle, transaction));
+    }
+
+    frameBytes = (object->dataSize <= SPI_DATASIZE_8) ? 1 : 2;
+    numBytes   = transaction->count * frameBytes;
+    polling    = SPIWFF3DMA_isPollingTransfer(object, hwAttrs, transaction);
+
+    /* Validate constraints; each check sets transaction->status before returning. */
+
+    /* SPI_MODE_CALLBACK is not supported with external memory: XMEMWFF3_write
+     * calls MutexP_lock(), which may block  - not permitted in SWI context.
+     */
+    if (object->transferMode != SPI_MODE_BLOCKING)
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* Peripheral role is not supported: pre-staging TX and partial RX
+     * copy-back on timeout are not implemented.
+     */
+    if (object->mode != SPI_CONTROLLER)
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* usePsram not enabled in hwAttrs */
+    if ((txMemType == XMEM_MEM_PSRAM || rxMemType == XMEM_MEM_PSRAM) && !hwAttrs->usePsram)
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* useFlash not enabled in hwAttrs */
+    if (txMemType == XMEM_MEM_FLASH && !hwAttrs->useFlash)
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* rxBuf in flash is not supported: flash is read-only */
+    if (rxMemType == XMEM_MEM_FLASH)
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* Bounce buffer usage per path:
+     *   TX PSRAM  + polling: CPU load/store directly from PSRAM XIP window  - no bounce buffer.
+     *   TX Flash  + polling: CPU load/store directly from Flash XIP window  - no bounce buffer.
+     *                        Both PSRAM (0x60000000) and Flash (0x10000000) are memory-mapped
+     *                        in the CPU address space; the polling loop issues plain LDR
+     *                        instructions, identical to how PSRAM polling works.
+     *   TX PSRAM  + DMA:     DMA cannot reach PSRAM  - stage PSRAM -> TX bounce buffer via XMEM.
+     *   TX Flash  + DMA:     DMA cannot reach Flash  - stage Flash -> TX bounce buffer via XMEM.
+     * The bounce buffer size check therefore only applies to the DMA path.
+     */
+
+    /* Transfer must fit within the bounce buffers when the DMA path is used */
+    if ((txMemType != XMEM_MEM_INTERNAL) && (!polling) && (numBytes > hwAttrs->TXBounceBuffer.size))
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+    if ((rxMemType != XMEM_MEM_INTERNAL) && (!polling) && (numBytes > hwAttrs->RXBounceBuffer.size))
+    {
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+
+    /* Prevent concurrent transfers on the same instance.
+     * Set headPtr atomically before staging so that any concurrent caller
+     * sees it as non-NULL and fails immediately  - closing the TOCTOU window
+     * that would otherwise exist between the check and the actual DMA start.
+     */
+    key = HwiP_disable();
+    if (object->headPtr != NULL)
+    {
+        HwiP_restore(key);
+        transaction->status = SPI_TRANSFER_FAILED;
+        return (false);
+    }
+    object->headPtr           = transaction;
+    object->tailPtr           = transaction;
+    object->tailPtr->nextPtr  = NULL;
+    object->framesQueued      = 0;
+    object->framesTransferred = 0;
+    object->transferSize      = 0;
+    object->tailPtr->status   = (object->returnPartial != SPIWFF3DMA_retPartDisabled) ? SPI_TRANSFER_PEND_CSN_ASSERT
+                                                                                      : SPI_TRANSFER_STARTED;
+    HwiP_restore(key);
+
+    if (txMemType != XMEM_MEM_INTERNAL)
+    {
+        /* TX staging: only needed on the DMA path.
+         * Polling is CPU-driven: both PSRAM (0x60000000) and Flash (0x10000000)
+         * are memory-mapped in the CPU address space (XIP aperture), so the
+         * polling loop can issue plain LDR instructions directly  - no bounce
+         * buffer required.  Leave transaction->txBuf pointing at the original
+         * external address and let the polling loop read from it directly.
+         *
+         * DMA cannot reach either PSRAM or Flash, so stage external -> TX bounce
+         * buffer via XMEM first, then redirect txBuf to internal RAM for DMA.
+         */
+        if (!polling)
+        {
+            XMEM_Handle txHandle = (txMemType == XMEM_MEM_PSRAM) ? object->psramHandleTX : object->flashHandleTX;
+            DebugP_assert(txHandle != NULL);
+            if (XMEMWFF3_read(txHandle,
+                              XMEMWFF3_addrToOffset((uintptr_t)origTxBuf),
+                              hwAttrs->TXBounceBuffer.buffer,
+                              numBytes,
+                              XMEM_READ) != XMEM_STATUS_SUCCESS)
+            {
+                object->headPtr     = NULL;
+                object->tailPtr     = NULL;
+                transaction->status = SPI_TRANSFER_FAILED;
+                return (false);
+            }
+            transaction->txBuf = hwAttrs->TXBounceBuffer.buffer;
+        }
+    }
+
+    if (!polling && (rxMemType != XMEM_MEM_INTERNAL))
+    {
+        /* Point DMA RX destination at the bounce buffer; copy-back happens after */
+        transaction->rxBuf = hwAttrs->RXBounceBuffer.buffer;
+    }
+
+    status = SPIWFF3DMA_transferInternal(handle, transaction);
+
+    /* RX copy-back: RX bounce buffer -> external memory.
+     * Not needed for polling (CPU wrote external memory directly) or flash (read-only).
+     * Flash RX is rejected earlier; only PSRAM RX reaches this point.
+     */
+    if (status && !polling && (rxMemType != XMEM_MEM_INTERNAL))
+    {
+        XMEM_Handle rxHandle = (rxMemType == XMEM_MEM_PSRAM) ? object->psramHandleRX : NULL;
+        DebugP_assert(rxHandle != NULL);
+        if (XMEMWFF3_write(rxHandle,
+                           XMEMWFF3_addrToOffset((uintptr_t)origRxBuf),
+                           hwAttrs->RXBounceBuffer.buffer,
+                           numBytes,
+                           XMEM_WRITE) != XMEM_STATUS_SUCCESS)
+        {
+            transaction->status = SPI_TRANSFER_FAILED;
+            status              = false;
+        }
+    }
+
+    /* Restore original buffer pointers so the application sees its own buffers */
+    transaction->txBuf = origTxBuf;
+    transaction->rxBuf = origRxBuf;
+
+    return (status);
+}
+
+/*
+ *  ======== SPIWFF3DMA_transferInternal ========
+ */
+static bool SPIWFF3DMA_transferInternal(SPI_Handle handle, SPI_Transaction *transaction)
 {
     uint8_t alignMask;
     bool buffersAligned;
@@ -727,7 +1080,7 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
     buffersAligned = ((((uint32_t)transaction->rxBuf & alignMask) == 0) &&
                       (((uint32_t)transaction->txBuf & alignMask) == 0));
 
-    if (!buffersAligned || (object->headPtr && object->transferMode == SPI_MODE_BLOCKING))
+    if (!buffersAligned)
     {
         transaction->status = SPI_TRANSFER_FAILED;
 
@@ -735,8 +1088,29 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
 
         return (false);
     }
-    else
+
+    /* For external memory transfers, SPIWFF3DMA_transfer() pre-sets
+     * headPtr = transaction before calling here to close the
+     * time-of-check-to-time-of-use window during TX staging. When
+     * headPtr == transaction the transaction is already enqueued, so
+     * queue setup is skipped.
+     *
+     * For internal memory transfers headPtr is never pre-set, so
+     * headPtr != transaction is always true for a new transaction.
+     * The busy check below therefore fires whenever another transfer
+     * is already active, preserving the original behaviour.
+     */
+    if (object->headPtr != transaction)
     {
+        if (object->headPtr && object->transferMode == SPI_MODE_BLOCKING)
+        {
+            transaction->status = SPI_TRANSFER_FAILED;
+
+            HwiP_restore(key);
+
+            return (false);
+        }
+
         if (object->headPtr)
         {
             object->tailPtr->nextPtr = transaction;
@@ -769,14 +1143,7 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
     /* Set constraints to guarantee transaction */
     SPIWFF3DMA_setConstraint((uint32_t)transaction->txBuf);
 
-    /*
-     * Polling transfer if BLOCKING mode & transaction->count < threshold
-     * Peripherals not allowed to use polling unless timeout is disabled
-     * Polling not allowed with returnPartial mode
-     */
-    if (object->transferMode == SPI_MODE_BLOCKING && transaction->count < hwAttrs->minDmaTransferSize &&
-        object->returnPartial == SPIWFF3DMA_retPartDisabled &&
-        (object->mode == SPI_CONTROLLER || object->transferTimeout == SPI_WAIT_FOREVER))
+    if (SPIWFF3DMA_isPollingTransfer(object, hwAttrs, transaction))
     {
         HwiP_restore(key);
 
@@ -786,9 +1153,9 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
         SPIWFF3DMA_releaseConstraint((uint32_t)transaction->txBuf);
 
         /* Transaction completed; set status & mark SPI ready */
-        object->headPtr->status = SPI_TRANSFER_COMPLETED;
-        object->headPtr         = NULL;
-        object->tailPtr         = NULL;
+        transaction->status = SPI_TRANSFER_COMPLETED;
+        object->headPtr     = NULL;
+        object->tailPtr     = NULL;
     }
     else
     {
@@ -804,6 +1171,14 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
 
         SPIWFF3DMA_primeTransfer(handle);
 
+        if (object->mode == SPI_PERIPHERAL)
+        {
+            HWREG(hwAttrs->baseAddr + SPI_O_CTL1) |= (hwAttrs->peripheralRxTimeout << SPI_CTL1_RTOUT_S);
+
+            /* Enable the RX timeout interrupt in the SPI module */
+            SPIWFF3DMA_enableInterrupt(hwAttrs->baseAddr, SPI_MIS_RTOUT_SET);
+        }
+
         /* Enable the RX overrun interrupt in the SPI module */
         SPIWFF3DMA_enableInterrupt(hwAttrs->baseAddr, SPI_MIS_RXOVF_SET);
 
@@ -814,7 +1189,7 @@ bool SPIWFF3DMA_transfer(SPI_Handle handle, SPI_Transaction *transaction)
             if (SemaphoreP_OK != SemaphoreP_pend(&(object->transferComplete), object->transferTimeout))
             {
                 /* Timeout occurred; cancel the transfer */
-                object->headPtr->status = SPI_TRANSFER_FAILED;
+                transaction->status = SPI_TRANSFER_FAILED;
                 SPIWFF3DMA_transferCancel(handle);
 
                 /*
@@ -859,6 +1234,12 @@ void SPIWFF3DMA_transferCancel(SPI_Handle handle)
          * the peripheral.
          */
         SPIWFF3DMA_disableSPI(hwAttrs->baseAddr);
+
+        if (object->mode == SPI_PERIPHERAL)
+        {
+            disableRxTimeout(hwAttrs->baseAddr);
+        }
+
         HwiP_restore(key);
 
         return;
@@ -923,6 +1304,11 @@ void SPIWFF3DMA_transferCancel(SPI_Handle handle)
          * parameters used in SPI_open()
          */
         SPIWFF3DMA_initHw(handle);
+
+        if (object->mode == SPI_PERIPHERAL)
+        {
+            disableRxTimeout(hwAttrs->baseAddr);
+        }
 
         HwiP_clearInterrupt(hwAttrs->intNum);
 
@@ -1232,7 +1618,7 @@ static bool SPIWFF3DMA_initHw(SPI_Handle handle)
 
     if (freq.lo / 2 >= object->bitRate)
     {
-        SPIWFF3DMA_configSPI(hwAttrs->baseAddr,
+        SPIWFF3DMA_configSPI(handle,
                              freq.lo,
                              format,
                              mode[object->mode],
@@ -1684,7 +2070,7 @@ static void SPIWFF3DMA_disableDMA(uint32_t baseAddr, uint32_t dmaFlags)
  *  ======== SPIWFF3DMA_configSPI ========
  *  Configures the peripheral settings
  */
-static bool SPIWFF3DMA_configSPI(uint32_t baseAddr,
+static bool SPIWFF3DMA_configSPI(SPI_Handle handle,
                                  uint32_t freq,
                                  uint32_t format,
                                  uint32_t mode,
@@ -1694,6 +2080,11 @@ static bool SPIWFF3DMA_configSPI(uint32_t baseAddr,
 {
     uint16_t scr;
     uint32_t ratio;
+    uint32_t baseAddr;
+
+    const SPIWFF3DMA_HWAttrs *hwAttrs = handle->hwAttrs;
+
+    baseAddr = hwAttrs->baseAddr;
 
 #if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
     /* CC35XX has a prescaler in CLKCFG0[2:0] which is by default set to
@@ -1737,6 +2128,12 @@ static bool SPIWFF3DMA_configSPI(uint32_t baseAddr,
     /* Set controller/peripheral mode, MSB first */
     HWREG(baseAddr + SPI_O_CTL1) = mode | SPI_CTL1_MSB_MSB;
 
+    /* If in peripheral mode, configure receive timeout */
+    if (mode == SPI_MODE_PERIPHERAL)
+    {
+        HWREG(baseAddr + SPI_O_CTL1) |= (hwAttrs->peripheralRxTimeout << SPI_CTL1_RTOUT_S);
+    }
+
     /* Set IFLS to trigger interrupt when 1 byte or more is in the FIFO */
     HWREG(baseAddr + SPI_O_IFLS) &= ~(SPI_IFLS_TXSEL_M | SPI_IFLS_RXSEL_M);
     HWREG(baseAddr + SPI_O_IFLS) |= SPI_IFLS_TXSEL_LEVEL_1 | SPI_IFLS_RXSEL_M;
@@ -1772,4 +2169,25 @@ static bool SPIWFF3DMA_isSPIBusy(uint32_t baseAddr)
 {
     /* Determine if the SPI is busy. */
     return ((HWREG(baseAddr + SPI_O_STA) & SPI_STA_BUSY) ? true : false);
+}
+
+static inline void disableRxTimeout(uint32_t baseAddr)
+{
+    SPIWFF3DMA_disableInterrupt(baseAddr, SPI_MIS_RTOUT_SET);
+    HWREG(baseAddr + SPI_O_CTL1) &= ~SPI_CTL1_RTOUT_M;
+    SPIWFF3DMA_clearInterrupt(baseAddr, SPI_MIS_RTOUT_SET);
+}
+
+static inline bool isFrameComplete(SPI_Handle handle)
+{
+    const SPIWFF3DMA_HWAttrs *hwAttrs = handle->hwAttrs;
+    SPIWFF3DMA_Object *object         = handle->object;
+    uint8_t dmaFrameSize;
+    size_t transferredBytes;
+
+    dmaFrameSize     = (object->dataSize <= SPI_DATASIZE_8 ? 1 : 2);
+    transferredBytes = (object->dmaRxTransferSize - DMAWFF3_getRemainingBytes(hwAttrs->rxDmaChannel));
+
+    return ((DMAWFF3_getRemainingBytes(hwAttrs->rxDmaChannel) == 0) &&
+            ((object->framesTransferred + (transferredBytes / dmaFrameSize)) >= object->headPtr->count));
 }

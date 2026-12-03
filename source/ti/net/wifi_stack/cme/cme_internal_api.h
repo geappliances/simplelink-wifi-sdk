@@ -128,6 +128,13 @@ typedef enum
      TRANSITION_IN_PROGRESS
 } Bss_transition_states_e;
 
+// BTM pending packet information structure
+typedef struct
+{
+    Bool_e isPending;        // Indicates if BTM request is pending
+    void *descriptor;        // Stores the BTM packet descriptor
+} BtmPendingPacketInfo_t;
+
 // =============================================================================
 //	CME global variables
 // =============================================================================
@@ -143,6 +150,7 @@ extern Bool_e  gWPSkickDisconnect_ull;
 extern cmeP2pSearchInfo_t  gCmeP2pInfo;
 extern Bool_e gSupplicantInitiatedScanInProgress;
 extern Bss_transition_states_e gBssTransitionState;
+extern BtmPendingPacketInfo_t gBtmPendingPacketInfo;
 extern Bool_e gSaveCurrentSupplicantProfile;
 extern Bool_e gConnectionScanEarlyTerminationEnabled;
 
@@ -644,6 +652,7 @@ void cmeHandleP2pConnection(CMEWlanConnectCommon_t *apCmd, uint32_t aKeyMgmt);
 void cmeStartP2pFind(struct wpa_supplicant *wpa_s, uint8_t *peer_addr, uint32_t timeout, Bool_e reportResult);
 void CME_P2pDevFound(uint32_t aRoleId);
 void CME_P2pNegConfirmation(uint32_t aRoleId, Bool_e isGO);
+void CME_P2pGroupRemoved(uint32_t aRoleId, RoleType_e roleType);
 void cmeP2pGroupRemove(void);
 void cmeP2pCancel(void);
 void cmeStopP2pFind(struct wpa_supplicant *wpa_s);
@@ -816,6 +825,10 @@ int8_t CmeGetConfiguredApTxPower(void);
 
 uint8_t CME_GetLastDisconnectReason();
 
+Bool_e CME_IsBtmPending();
+void* CME_GetBtmPendingDescriptor();
+void CME_SetBtmPending(void *descriptor);
+
 void cmeDeviceFlow();
 
 //Start supplicant periodic timer
@@ -829,7 +842,7 @@ Bool_e CMEisSameConnectParams(CMEWlanConnectCommon_t *pCmdbuffer, int8_t* ssidNa
 Bool_e CMEIsWPA3TransitionModeDisabled(uint32_t keyMgmt,int32_t profileId);
 int cmeCheckCurrentIsTransitionMode();
 
-void cmeAddWpaPmkCache(struct wpa_supplicant *wpa_s, const uint8_t *pmkid, uint8_t *pmk, uint8_t pmk_len, uint8_t *bssid, int key_mgmt);
+void cmeAddWpaPmkCache(struct wpa_supplicant *wpa_s, const uint8_t *pmkid, uint8_t *pmk, uint8_t pmk_len, uint8_t *bssid);
 void cmeRemoveWpaPmkCache(void);
 
 extern uint8_t gCmeRoleSwitchActive;

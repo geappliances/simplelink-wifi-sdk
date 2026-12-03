@@ -1509,6 +1509,11 @@ static int txDataQ_SelectAc(void)
     {
 		ac = getAcQueueTable[i];
 
+		if (ac >= MAX_NUM_OF_AC)
+		{
+			continue;
+		}
+
 		TxAcPktsCount = txHwQueue_GetTxAcPktsCount(ac);
 #ifdef AC_DEBUG_REPORT        
         Report("\r\nAc Debug , selectAC::: check for ac=%d, TxWaitForAckCount=%d chosendAc=%d, pDataRsrc->uPktInUsePerAc[ac]=%d, min_pkts=%d",
@@ -1628,6 +1633,11 @@ static void scheduleQueuesPerPriority(int32_t *retVal)
         }
 
         //Report("\n\r dbg_tx. scheduleQueuesPerPriority, start loop, uHlid for start :%d chosen uAcId:%d", uHlid, uAcId);
+
+        if (uHlid > pTxDataQ->uMaxEnabledHlid)
+        {
+            uHlid = 0;
+        }
 
         do
         {

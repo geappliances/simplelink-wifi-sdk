@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2024, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -389,7 +389,7 @@ static void Button_clockTimeoutHandler(uintptr_t arg)
  *  ======== Button_open ========
  *  Open a Button instance
  */
-Button_Handle Button_open(uint_least8_t buttonIndex, Button_Params *params)
+Button_Handle Button_open(uint_least8_t buttonIndex, const Button_Params *params)
 {
     Button_Params localParams;
     Button_Handle handle;

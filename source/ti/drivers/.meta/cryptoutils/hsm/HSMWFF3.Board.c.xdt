@@ -35,7 +35,7 @@
 /*
  *  ======== HSMWFF3.Board.c.xdt ========
  *
- *  Generates definitions for the HSM external-memory bounce buffers on CC35xx.
+ *  Generates definitions for the HSM external-memory bounce buffers on WFF3.
  *
  *  Input and aux buffers are generated when PSRAM or external flash is used
  *  with crypto drivers. The output buffer is generated only when PSRAM is used

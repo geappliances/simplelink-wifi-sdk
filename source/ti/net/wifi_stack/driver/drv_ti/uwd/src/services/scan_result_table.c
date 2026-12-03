@@ -925,6 +925,17 @@ void scanDigestTable_SaveResult(TScanFrameInfo*            pFrame,
     }
 
     pEntry->result.mSecurityType = secType;
+
+    if (pFrame->pParsedIEs->country.hdr.eleLen > 0)
+    {
+        pEntry->result.countryCode[0] = pFrame->pParsedIEs->country.countryIE.CountryString[0];
+        pEntry->result.countryCode[1] = pFrame->pParsedIEs->country.countryIE.CountryString[1];
+    }
+    else
+    {
+        pEntry->result.countryCode[0] = 0;
+        pEntry->result.countryCode[1] = 0;
+    }
 }
 
 void scanDigestTable_SaveExtendedResult(TScanFrameInfo*            pFrame,
@@ -2711,7 +2722,7 @@ uint32_t scan_result_calc_weighted_score(TScanFrameInfo* scanInfo, EScanRequestT
 {
     uint32_t      total_score  = 0;
     uint32_t      par_id = 0;
-    uint16_t      priority_score, par_score;
+    uint16_t      priority_score = 0, par_score;
 
     HOOK(HOOK_IN_SCAN_RESULT_TABLE);
 
@@ -2933,8 +2944,8 @@ Bool_e scan_result_ssid_match(dot11_SSID_t*        apSsidIe,
        // if scan is part of p2p_find() we check that ssid starts with "DIREDT-"
        if (strncmp(apSsidIe->serviceSetId, p2pSSIDPattern, strlen(p2pSSIDPattern)) == 0)
        {
-           GTRACE(GRP_DRIVER_MX, "scan_result_ssid_match: Found \"DIRECT-\" ");
            //CME_PRINT_REPORT("scan_result_ssid_match: Found \"DIRECT-\" ");
+           GTRACE(GRP_DRIVER_MX, "scan_result_ssid_match: Found \"DIRECT-\" ");
            foundMatch = TRUE;
            *profileId = pList[ssidIndex].mProfileId;
            break;

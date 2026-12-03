@@ -104,7 +104,7 @@ with negligible probability of collision.
     modules: (inst) => {
         let forcedModules = ["Board", "Power", "CryptoBoard"];
 
-        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC35/)) {
+        if (deviceId.match(/CC27/) || deviceId.match(/CC23.1/) || deviceId.match(/CC3(5|7)/)) {
             /* HSM library requires Key Store module */
             forcedModules.push("CryptoKeyKeyStore_PSA");
         }

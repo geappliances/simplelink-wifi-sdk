@@ -110,6 +110,11 @@ void wlanLinks_Init ()
     int i;
     TWlanLinks *pWlanLinks = wlanLinks_Create();
 
+    if (NULL == pWlanLinks)
+    {
+        return;
+    }
+
     pWlanLinks->nFree = WLANLINKS_MAX_LINKS;
     for (i=0; i < WLANLINKS_MAX_LINKS; i++)
     {
@@ -219,6 +224,12 @@ uint32_t wlanLinks_LinkMacFind(uint8 uNetIf, const uint8 *pMacAddr)
     int j;
 
     HOOK(HOOK_WLAN_LINKS);
+
+    if (NULL == pMacAddr)
+    {
+        GTRACE(GRP_DRIVER_CC33, "wlanLinks_LinkMacFind(): NULL MAC address");
+        return INVALID_LINK;
+    }
 
     for (i=0; i<WLANLINKS_MAX_LINKS; i++)
     {

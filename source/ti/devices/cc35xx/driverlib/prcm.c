@@ -35,45 +35,25 @@
 
 #include "prcm.h"
 
-#define PRCM_LFXT_ITRIM 4 //!< IBIASITRIM value for LFXT
+#define PRCM_LFXT_RTRIM 7 //!< IBIASRTRIM value for LFXT (mid-range)
 
-#define PRCM_LFXT_RTRIM 7 //!< IBIASITRIM value for LFXT
+#define PRCM_AON_LFXTSPARE_SLICEREN 0x1 //!< mask for enabling LFXT slicer
 
-#define PRCM_AON_LFXTSPARE_SLICEREN 0x10 //!< mask for enabling slicer
-
-#define PRCM_AON_LFXTSPARE_OSCEN 0x1 //!< mask for enabling LFXT oscillator
+#define PRCM_AON_LFXTSPARE_XTALCLKEN 0x10 //!< mask for enabling LFXT clock buffer in XTAL mode
 
 //*****************************************************************************
 //
-// Enable LFXT oscillator core and set trim values
+// Enable the LFXT module
 //
 //*****************************************************************************
 void PRCMEnableLFXT(void)
 {
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_AON_LFXTCTL_OSCEN;
+    /* The LFXT blocks must be enabled in order: bias, oscillator core, and
+     * then the slicer together with the XTAL clock buffer.
+     */
     HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_AON_LFXTCTL_IBIASEN;
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_AON_LFXTCTL_CPHPMODEN;
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTSPARE) |= PRCM_AON_LFXTSPARE_SLICEREN | PRCM_AON_LFXTSPARE_OSCEN;
-}
-
-//*****************************************************************************
-//
-// Turn off LFOSC
-//
-//*****************************************************************************
-void PRCMDisableLFOSC(void)
-{
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFOSC) |= PRCM_AON_LFOSC_OVOSCSTOPEN;
-}
-
-//*****************************************************************************
-//
-// Set LFXT GOOD bit
-//
-//*****************************************************************************
-void PRCMSetLFXTGood(void)
-{
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) |= PRCM_AON_SCLKCTL_GOOD;
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_AON_LFXTCTL_OSCEN;
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTSPARE) |= PRCM_AON_LFXTSPARE_SLICEREN | PRCM_AON_LFXTSPARE_XTALCLKEN;
 }
 
 //*****************************************************************************
@@ -81,32 +61,19 @@ void PRCMSetLFXTGood(void)
 // Set LFXT Trim values
 //
 //*****************************************************************************
-void PRCMSetLFXTTrims(void)
+void PRCMSetLFXTTrims(uint32_t iTrim)
 {
-    /* Since this function only should run once at startup, we can assume these
-     * fields are set to their reset value 0h. Therefore we don't have to
-     * consider if the register contains pre-existing non-zero values
+    uint32_t lfxtCtl  = HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL);
+    uint32_t itrimMax = PRCM_AON_LFXTCTL_IBIASITRIM_M >> PRCM_AON_LFXTCTL_IBIASITRIM_S;
+    uint32_t itrimVal = (iTrim > itrimMax) ? itrimMax : iTrim;
+
+    /* Clear the trim fields before setting them, so that any pre-existing
+     * value does not affect the result. The slicer gain (LFXTSPARE bit 3) is
+     * left at its default value.
      */
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_LFXT_ITRIM << PRCM_AON_LFXTCTL_IBIASITRIM_S;
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_LFXT_RTRIM << PRCM_AON_LFXTCTL_IBIASRTRIM_S;
-}
+    lfxtCtl &= ~(PRCM_AON_LFXTCTL_IBIASITRIM_M | PRCM_AON_LFXTCTL_IBIASRTRIM_M);
+    lfxtCtl |= (itrimVal << PRCM_AON_LFXTCTL_IBIASITRIM_S) & PRCM_AON_LFXTCTL_IBIASITRIM_M;
+    lfxtCtl |= (PRCM_LFXT_RTRIM << PRCM_AON_LFXTCTL_IBIASRTRIM_S) & PRCM_AON_LFXTCTL_IBIASRTRIM_M;
 
-//*****************************************************************************
-//
-// Return status of LFXT detection
-//
-//*****************************************************************************
-bool PRCMLFXTStatusGood(void)
-{
-    return (HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) & PRCM_AON_SCLKCTL_DETGOOD_M) == PRCM_AON_SCLKCTL_DETGOOD;
-}
-
-//*****************************************************************************
-//
-// Configure muxes to select LFXT as LFCLK source
-//
-//*****************************************************************************
-void PRCMSelectLFXT(void)
-{
-    HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) |= PRCM_AON_SCLKCTL_LFOSCSEL;
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) = lfxtCtl;
 }

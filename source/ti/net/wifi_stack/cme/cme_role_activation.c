@@ -189,7 +189,7 @@ int cme_role_switch_manager(Cme_Users_e _deactivating_user, uint32_t deactivatio
         }
         else
         {
-            CME_PRINT_REPORT("CME: needed_deactivation_roles:0x%x deactivation_action_role_bitmap:0x%x", needed_deactivation_roles,deactivation_action_role_bitmap);
+            CME_PRINT_REPORT("\n\rCME: needed_deactivation_roles:0x%x deactivation_action_role_bitmap:0x%x", needed_deactivation_roles,deactivation_action_role_bitmap);
             ASSERT_GENERAL(0);
         }
     }

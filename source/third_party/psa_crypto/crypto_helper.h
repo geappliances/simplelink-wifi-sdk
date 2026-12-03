@@ -45,7 +45,7 @@ psa_key_id_t toKeyID(mbedtls_svc_key_id_t keystoreKeyID);
 mbedtls_svc_key_id_t toKeyStoreKeyID(psa_key_id_t keyID);
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 /* Maps PSA ECC key types to their corresponding ECDSA Curve Type for HSM.
  * Assumes that the keyType is some form of ECC key type. Returns 0 if could not
  * find a mapping.

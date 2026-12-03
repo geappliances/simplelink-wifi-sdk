@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026, Texas Instruments Incorporated
+ * Copyright (c) 2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -801,7 +801,7 @@ static int_fast16_t CANCC35XX_init(const CAN_Config *config,
 /*
  *  ======== CAN_initDevice ========
  */
-int_fast16_t CAN_initDevice(uint_least8_t index, CAN_Params *params)
+int_fast16_t CAN_initDevice(uint_least8_t index, const CAN_Params *params)
 {
     const CAN_Config *config   = &CAN_config[index];
     const CAN_HWAttrs *hwAttrs = config->hwAttrs;

@@ -48,7 +48,7 @@
 #include "wlan_if.h"
 
 
-// #define CME_LOG_REPORT
+//#define CME_LOG_REPORT
 #ifdef CME_LOG_REPORT
 #define CME_PRINT_REPORT Report
 #define CME_PRINT_REPORT_ERROR Report

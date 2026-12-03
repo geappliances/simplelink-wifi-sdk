@@ -46,8 +46,8 @@ let Power = system.getScript("/ti/drivers/power/Power" + powerFamily);
 
 /* Calculate allowed SIRLPclockDivider values */
 let uartClockFrequency = Power.getClockFrequencies();
-if (powerFamily === "CC35XX") {
-    /* The CC35XX UART runs at half the CPU clock frequency */
+if (powerFamily === "WFF3") {
+    /* The WFF3 UART runs at half the CPU clock frequency */
     uartClockFrequency = uartClockFrequency / 2;
 }
 /* Minimum and maximum frequencies in Hz */

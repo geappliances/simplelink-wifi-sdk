@@ -73,61 +73,79 @@ extern "C" {
 /*! The initial delay when waking from Sleep (usec) */
 #define PowerWFF3_WAKEDELAYSLEEP 15000
 
-/* Resource IDs */
-
-/*! Resource ID: DCAN */
-#define PowerWFF3_PERIPH_DCAN 0
+/* Resource IDs. These macros must match the index of the corresponding
+ * entries in the resourceClkEnRegs array in PowerWFF3.c.
+ */
 
 /*! Resource ID: GPTIMER 0 */
-#define PowerWFF3_PERIPH_GPTIMER0 1
+#define PowerWFF3_PERIPH_GPTIMER0 0
 
 /*! Resource ID: GPTIMER 1 */
-#define PowerWFF3_PERIPH_GPTIMER1 2
+#define PowerWFF3_PERIPH_GPTIMER1 1
 
 /*! Resource ID: I2C 0 */
-#define PowerWFF3_PERIPH_I2C0 3
+#define PowerWFF3_PERIPH_I2C0 2
 
 /*! Resource ID: I2C 1 */
-#define PowerWFF3_PERIPH_I2C1 4
-
-/*! Resource ID: I2S */
-#define PowerWFF3_PERIPH_I2S 5
-
-/*! Resource ID: SDMMC */
-#define PowerWFF3_PERIPH_SDMMC 6
+#define PowerWFF3_PERIPH_I2C1 3
 
 /*! Resource ID: SPI 0 */
-#define PowerWFF3_PERIPH_SPI0 7
+#define PowerWFF3_PERIPH_SPI0 4
 
 /*! Resource ID: SPI 1 */
-#define PowerWFF3_PERIPH_SPI1 8
+#define PowerWFF3_PERIPH_SPI1 5
 
 /*! Resource ID: SysTimer */
-#define PowerWFF3_PERIPH_SYSTIMER 9
+#define PowerWFF3_PERIPH_SYSTIMER 6
 
 /*! Resource ID: UARTLIN 0 */
-#define PowerWFF3_PERIPH_UARTLIN0 10
+#define PowerWFF3_PERIPH_UARTLIN0 7
 
 /*! Resource ID: UARTLIN 1 */
-#define PowerWFF3_PERIPH_UARTLIN1 11
-
-/*! Resource ID: SDIO */
-#define PowerWFF3_PERIPH_SDIO 12
-
-/*! Resource ID: ADC */
-#define PowerWFF3_PERIPH_ADC0 13
+#define PowerWFF3_PERIPH_UARTLIN1 8
 
 /*! Resource ID: UARTLIN 2 */
-#define PowerWFF3_PERIPH_UARTLIN2 14
+#define PowerWFF3_PERIPH_UARTLIN2 9
 
-/*! Resource ID: PDM */
-#define PowerWFF3_PERIPH_PDM 15
+/*! Resource ID: ADC */
+#define PowerWFF3_PERIPH_ADC0 10
 
-/* \cond */
-/* Number of resources in database.
- */
-#define PowerWFF3_NUMRESOURCES 16
-/* \endcond */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+
+    /* \cond */
+    /* Number of resources in database for CC37XX
+     */
+    #define PowerWFF3_NUMRESOURCES 11
+    /* \endcond */
+
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+
+    /*! Resource ID: DCAN */
+    #define PowerWFF3_PERIPH_DCAN  11
+
+    /*! Resource ID: I2S */
+    #define PowerWFF3_PERIPH_I2S   12
+
+    /*! Resource ID: SDMMC */
+    #define PowerWFF3_PERIPH_SDMMC 13
+
+    /*! Resource ID: SDIO */
+    #define PowerWFF3_PERIPH_SDIO  14
+
+    /*! Resource ID: PDM */
+    #define PowerWFF3_PERIPH_PDM   15
+
+    /* \cond */
+    /* Number of resources in database for CC35XX
+     */
+    #define PowerWFF3_NUMRESOURCES 16
+    /* \endcond */
+
+#else
+
+    #error "Unsupported Device Family"
+
+#endif
 
 #define PowerWFF3_SLEEP   0x1 /*!< The SLEEP state */
 /* \cond */
@@ -227,6 +245,7 @@ typedef struct
  */
 typedef enum
 {
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     /*! Device reset due to pin reset or power on reset */
     PowerWFF3_RESET_PIN_POR = PRCM_SCRATCHPAD_RSTCAUS_RSTLINE_M | PRCM_SCRATCHPAD_RSTCAUS_POR_M,
     /*! Device reset due to low side rail voltage monitor tripping */
@@ -251,6 +270,10 @@ typedef enum
     PowerWFF3_RESET_RFCORE  = PRCM_SCRATCHPAD_RSTCAUS_M33CRSLSTA_M,
     /*! Unknown reset reason */
     PowerWFF3_RESET_UNKNOWN = UINT16_MAX,
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /*! Unknown reset reason. This feature is not yet available on CC37XX */
+    PowerWFF3_RESET_UNKNOWN = UINT16_MAX,
+#endif
 } PowerWFF3_ResetReason;
 
 /*!
@@ -302,11 +325,104 @@ void PowerWFF3_schedulerRestore(void);
 /*!
  *  @brief Select LFXT as the LFCLK source
  *
- *  This function configures the LFXT and sets it as the LFCLK source.
+ *  This function configures and enables the LFXT and starts a ClockP timer
+ *  for the given LFXT settling time, then returns without blocking. When the
+ *  timer expires, the LFXT clock status is checked and, if a clock is
+ *  detected, LFXT is set as the LFCLK source and LFOSC is turned off. If no
+ *  LFXT clock is detected after the settling time, LFOSC remains the LFCLK
+ *  source.
+ *
+ *  The PowerWFF3_DISALLOW_SLEEP constraint is set by this function and
+ *  released once the settling timer has expired and the switch is complete,
+ *  so the device does not enter sleep while the LFCLK source is changing.
+ *
+ *  This function requires the following symbols to be defined.
+ *   - \c PowerWFF3_lfxtNPin (uint_least8_t): The DIO number of the pin used
+ *     as the LFXT_N pin.
+ *   - \c PowerWFF3_lfxtNMux (uint32_t): The mux setting that routes the
+ *     LFXT_N pin to the LFXT function.
+ *   - \c PowerWFF3_lfxtPPin (uint_least8_t): The DIO number of the pin used
+ *     as the LFXT_P pin.
+ *   - \c PowerWFF3_lfxtPMux (uint32_t): The mux setting that routes the
+ *     LFXT_P pin to the SLOW_CLOCK_IN function.
+ *
+ *  If using SysConfig, the symbols will be defined in ti_drivers_config.c.
+ *
+ *  The LFXT_N and LFXT_P pins are configured by this function. The
+ *  corresponding elements in GPIO_config.configs must therefore be set to
+ *  GPIO_CFG_DO_NOT_CONFIG. Otherwise GPIO_init(), which is called after this
+ *  function, will overwrite the pin configuration. SysConfig sets this
+ *  automatically.
+ *
+ *  @warning Dynamic switching between LF clocks is not supported. Once one
+ *  of PowerWFF3_selectLFXT(), PowerWFF3_selectEXTLF() or
+ *  PowerWFF3_selectPLL32() is called in an application, the others may not
+ *  be invoked thereafter.
+ *
+ *  @param[in] capLoad value (0-31, inclusive), selected for the
+ *  load capacitance of the external crystal.
+ *  @param[in] settlingTimeMs Time in ms (0-1000, inclusive) to wait for the
+ *  LFXT to settle before checking that its clock is detected.
  *
  *  @pre Power_init()
+ *  @sa PowerWFF3_selectEXTLF()
+ *  @sa PowerWFF3_selectPLL32()
  */
-void PowerWFF3_selectLFXT(void);
+void PowerWFF3_selectLFXT(uint32_t capLoad, uint32_t settlingTimeMs);
+
+/*!
+ *  @brief Select External LF clock as the LFCLK source
+ *
+ *  This function configures an external square wave on the SLOW_CLOCK_IN
+ *  pin to bypass the LFXT, and sets it as the LFCLK source. LFOSC is turned
+ *  off once the LFCLK has switched. The external clock must be running
+ *  before this function is called. If no external clock is detected, LFOSC
+ *  remains the LFCLK source.
+ *
+ *  This function requires the following symbols to be defined.
+ *   - \c PowerWFF3_extlfPin (uint_least8_t): The DIO number of the pin to be
+ *     used as the EXTLF (SLOW_CLOCK_IN) pin.
+ *   - \c PowerWFF3_extlfPinMux (uint32_t): The mux setting that routes the
+ *     EXTLF pin to the SLOW_CLOCK_IN function.
+ *
+ *  If using SysConfig, the symbols will be defined in ti_drivers_config.c.
+ *
+ *  The SLOW_CLOCK_IN pin is configured by this function. The corresponding
+ *  element in GPIO_config.configs must therefore be set to
+ *  GPIO_CFG_DO_NOT_CONFIG. Otherwise GPIO_init(), which is called after this
+ *  function, will overwrite the pin configuration. SysConfig sets this
+ *  automatically.
+ *
+ *  @warning Dynamic switching between LF clocks is not supported. Once one
+ *  of PowerWFF3_selectLFXT(), PowerWFF3_selectEXTLF() or
+ *  PowerWFF3_selectPLL32() is called in an application, the others may not
+ *  be invoked thereafter.
+ *
+ *  @pre Power_init()
+ *  @sa PowerWFF3_selectLFXT()
+ *  @sa PowerWFF3_selectPLL32()
+ */
+void PowerWFF3_selectEXTLF(void);
+
+/*!
+ *  @brief Select PLL32 as the LFCLK source
+ *
+ *  This function sets the 32 kHz clock derived from the SOC PLL (PLL32) as
+ *  the LFCLK source. PLL32 is more accurate than LFOSC, but it is only
+ *  available while the device is active. This function therefore sets the
+ *  #PowerWFF3_DISALLOW_SLEEP constraint, which is never released. LFOSC is
+ *  kept running.
+ *
+ *  @warning Dynamic switching between LF clocks is not supported. Once one
+ *  of PowerWFF3_selectLFXT(), PowerWFF3_selectEXTLF() or
+ *  PowerWFF3_selectPLL32() is called in an application, the others may not
+ *  be invoked thereafter.
+ *
+ *  @pre Power_init()
+ *  @sa PowerWFF3_selectLFXT()
+ *  @sa PowerWFF3_selectEXTLF()
+ */
+void PowerWFF3_selectPLL32(void);
 
 #ifdef __cplusplus
 }

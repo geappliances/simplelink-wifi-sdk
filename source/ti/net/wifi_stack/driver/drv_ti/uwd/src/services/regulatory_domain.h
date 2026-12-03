@@ -134,9 +134,6 @@ typedef struct
     dot11_COUNTRY_t                		country5;    /* Detected County IE for 5 Ghz */
     channelCapability_t             	supportedChannels_band_5[A_5G_BAND_NUM_CHANNELS];
     channelCapability_t             	supportedChannels_band_2_4[NUM_OF_CHANNELS_24];
-
-    /* set the size of the array to max of B_G & A, so that the array doesnt overflow. +3 for word alignment */
-	uint8_t                        	    pDefaultChannels[A_5G_BAND_NUM_CHANNELS+3];
     
 	RegDomainChannelConfigBitField_t	fwRegDomainChannelBitField;
 

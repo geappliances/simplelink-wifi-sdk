@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2022, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -542,7 +542,7 @@ typedef void (*NVS_InitFxn)(void);
  *  @brief      A function pointer to a driver specific implementation of
  *              NVS_open().
  */
-typedef NVS_Handle (*NVS_OpenFxn)(uint_least8_t index, NVS_Params *params);
+typedef NVS_Handle (*NVS_OpenFxn)(uint_least8_t index, const NVS_Params *params);
 
 /*!
  *  @brief      A function pointer to a driver specific implementation of
@@ -756,7 +756,7 @@ extern int_fast16_t NVS_lock(NVS_Handle handle, uint32_t timeout);
  *
  *  @return  A non-zero handle on success, else NULL.
  */
-extern NVS_Handle NVS_open(uint_least8_t index, NVS_Params *params);
+extern NVS_Handle NVS_open(uint_least8_t index, const NVS_Params *params);
 
 /*!
  *  @brief  Function to initialize the NVS_Params struct to its defaults

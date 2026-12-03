@@ -3,7 +3,7 @@
         "metadataVersion": "3.1.0",
         "id": "com.ti.SIMPLELINK_WIFI_SDK",
         "name": "SimpleLink™ Wi-Fi SDK",
-        "version": "10.20.00.39",
+        "version": "10.30.00.18",
         "type": "software",
         "devices": [
             "CC3500E",
@@ -18,17 +18,17 @@
         "dependencies": [
             {
                 "packageId": "sysconfig",
-                "version": "1.28.0",
+                "version": "1.29.2",
                 "require": "mandatory"
             },
             {
                 "packageId": "ti_cgt_tiarmclang",
-                "version": "release",
+                "version": "5.1.1",
                 "require": "optional"
             },
             {
                 "packageId": "simplelink_wifi_toolbox",
-                "version": "4.3.23",
+                "version": "4.4.14",
                 "require": "mandatory"
             }
         ]

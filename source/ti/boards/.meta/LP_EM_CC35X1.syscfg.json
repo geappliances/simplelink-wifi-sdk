@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -432,7 +432,7 @@
         },
 
         "LP_SPI0_BUS": {
-            "displayName" : "LaunchPad SPI Bus",
+            "displayName" : "LaunchPad SPI Bus 0",
             "description" : "Standard BoosterPack header SPI",
             "longDescription" : "Standard BoosterPack header SPI",
             "definition"  : "/ti/boards/components/spiBus.json",
@@ -463,38 +463,6 @@
             }
         },
 
-        "LP_SPI1_BUS": {
-            "displayName" : "LaunchPad SPI Bus",
-            "description" : "Standard BoosterPack header SPI",
-            "longDescription" : "Standard BoosterPack header SPI",
-            "definition"  : "/ti/boards/components/spiBus.json",
-            "connections" : {
-                "SCLK": "32", /* GPIO14 */
-                "PICO": "33", /* GPIO13 */
-                "POCI": "31"  /* GPIO15 */
-            }
-        },
-
-        "LP_SPI1": {
-            "displayName" : "LaunchPad SPI Bus with Chip Select",
-            "description" : "Standard BoosterPack header SPI with Chip Select",
-            "longDescription" : "Standard BoosterPack header SPI with Chip Select",
-            "definition"  : "/ti/boards/components/spiDevice.json",
-            "subComponents": {
-                "SPI": {
-                    "link": "LP_SPI1_BUS"
-                },
-                "SELECT": {
-                    "displayName" : "LaunchPad SPI Bus Chip Select",
-                    "description" : "Standard BoosterPack header SPI Chip Select",
-                    "longDescription" : "Standard BoosterPack header SPI Chip Select",
-                    "connections" : {
-                        "CSN": "34" /* GPIO12 */
-                    }
-                }
-            }
-        },
-
         "XDS110UART": {
             "definition": "/ti/boards/components/xds110Uart.json",
             "connections": {
@@ -504,9 +472,9 @@
         },
 
         "LP_I2C0": {
-            "displayName": "LaunchPad I2C bus",
-            "description": "LaunchPad I2C bus",
-            "longDescription": "LaunchPad I2C bus",
+            "displayName": "Standard BoosterPack I2C bus",
+            "description": "Standard BoosterPack header I2C",
+            "longDescription": "Standard BoosterPack header I2C",
             "definition": "/ti/boards/components/i2c.json",
             "connections": {
                 "SDA": "12", /* GPIO32 */
@@ -515,9 +483,9 @@
         },
 
         "LP_I2C1": {
-            "displayName": "LaunchPad I2C bus",
-            "description": "LaunchPad I2C bus",
-            "longDescription": "LaunchPad I2C bus",
+            "displayName": "On-board I2C bus (sensors)",
+            "description": "On board accelerometer + Temp sensor",
+            "longDescription": "I2C bus connected to the BMA280 accelerometer and the TMP1075DRL temperature sensor. Jumpers J15 and J18 must be present to use the sensors.",
             "definition": "/ti/boards/components/i2c.json",
             "connections": {
                 "SDA": "36", /* GPIO10 */

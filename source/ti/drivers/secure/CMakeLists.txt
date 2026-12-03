@@ -293,6 +293,25 @@ if(LPF3_PLATFORMS)
             )
             add_dependencies(secure_drivers_${TI_PLATFORM}_mbedtls ecc_deploy)
 
+        elseif(${TI_PLATFORM} STREQUAL "cc274x_cc276x")
+            ti_add_package_dependency(DriverlibCC274X_CC276X)
+
+            # TF-M is not supported on this device, so no _ns library is built
+            ti_add_library(
+                secure_drivers_${TI_PLATFORM}
+                SOURCES ${SOURCES_SEC_ONLY_CC27XX}
+                ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC
+                    Drivers::drivers_${TI_PLATFORM}
+                    ThirdPartyEccLib::ecc_cc27xx
+                    Driverlib::${TI_PLATFORM}
+                    CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                    ThirdPartyHSMDDKLib::hsmddk_${TI_PLATFORM}
+                    SecureDriversUtils::secure_key_storage_enabled
+                    SecureDriversUtils::mbedtls_dependencies_hsm
+            )
+            add_dependencies(secure_drivers_${TI_PLATFORM} ecc_deploy)
+
         elseif(${TI_PLATFORM} MATCHES "cc27xxx")
             if(${TI_PLATFORM} STREQUAL "cc27xxx10")
                 ti_add_package_dependency(DriverlibCC27XXX10)

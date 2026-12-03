@@ -72,7 +72,7 @@ extern "C" {
 #define WLAN_WAIT_FOREVER               (0xFFFFFFFF)
 #define WLAN_WAIT_TIME_ROLE_SWITCH      (180000)/*3 minutes*/
 #define WLAN_NO_WAIT                    (0x00000000)
-#define WLAN_MAX_SCAN_COUNT                (20)
+#define WLAN_MAX_SCAN_COUNT                 (18)
 #define WLAN_EXTENDED_MAX_SCAN_COUNT        (31)
 #define WLAN_BSSID_LENGTH                   (6)
 #define WLAN_SSID_MAX_LENGTH                (32)
@@ -359,6 +359,8 @@ typedef struct
     int8_t        Rssi;
     uint32_t      SecurityInfo;
     uint8_t       Channel;
+    uint8_t       CountryCode[2];
+    uint8_t       _pad[1];
 }WlanNetworkEntry_t;
 
 typedef struct
@@ -775,7 +777,9 @@ typedef enum
     WLAN_EVENT_GENERAL_ERROR,
     WLAN_EVENT_BSS_TRANSITION_INITIATED,
     WLAN_EVENT_PEER_AGING,
-    WLAN_EVENT_ERROR,	
+    WLAN_EVENT_ERROR,
+    WLAN_EVENT_GROUP_KEY_UPDATED,
+    WLAN_EVENT_PAIRWISE_KEY_UPDATED,
     WLAN_EVENT_MAX = 0xFFFF
 } WlanEventId_e;
 
@@ -1728,6 +1732,12 @@ typedef struct
 /*****************************************************************************/
 typedef void (* WlanNetworkDataRecvCB_t)(WlanRole_e role_id,uint8_t *input,uint32_t input_len);
 
+#ifdef TI_ZERO_COPY_RX
+/* Zero-copy variant: passes the original WiFi RX buffer handle so the callback can defer free */
+typedef void (* WlanNetworkDataRecvCB_zeroCpy_t)(WlanRole_e role_id, uint8_t *input,
+                                             uint32_t input_len, void *rx_buf_handle);
+#endif /* TI_ZERO_COPY_RX */
+
 /******************************************************************************
                   Custom Regulatory Domain Macros and Functions
 ******************************************************************************/
@@ -2272,6 +2282,14 @@ int Wlan_Set(WlanSet_e wlanSetType, void *params);
 */
 int Wlan_EtherPacketSend(WlanRole_e role, uint8_t *inbuf, uint32_t inbuf_len,uint32_t flags);
 
+#ifdef TI_ZERO_COPY_TX
+/* Hook called from the WiFi driver TX-complete path to schedule pbuf_free in the lwIP context */
+typedef void (*WlanTxZeroCopyDoneHook_t)(void *pbuf);
+void Wlan_RegisterTxZeroCopyDoneHook(WlanTxZeroCopyDoneHook_t hook);
+/* Zero-copy TX: transmit a buffer directly without copying; pbuf_handle is passed back to the done hook */
+int Wlan_EtherPacketSendZeroCopy(WlanRole_e role, void *payload, uint32_t len, void *pbuf_handle);
+#endif /* TI_ZERO_COPY_TX */
+
 
 /*!
     \brief Wlan Ethernet Packet recv callback
@@ -2288,6 +2306,14 @@ int Wlan_EtherPacketSend(WlanRole_e role, uint8_t *inbuf, uint32_t inbuf_len,uin
     \warning
 */
 int Wlan_EtherPacketRecvRegisterCallback(WlanRole_e role, WlanNetworkDataRecvCB_t cb);
+
+#ifdef TI_ZERO_COPY_RX
+/* Zero-copy variant: callback receives the WiFi RX buffer handle for deferred free */
+int Wlan_EtherPacketRecvRegisterCallbackZeroCpy(WlanRole_e role, WlanNetworkDataRecvCB_zeroCpy_t cb);
+
+/* Release a WiFi RX buffer that was handed to a WlanNetworkDataRecvCB_zeroCpy_t callback */
+void Wlan_RxBufFree(void *rx_buf_handle);
+#endif /* TI_ZERO_COPY_RX */
 
 
 /*!

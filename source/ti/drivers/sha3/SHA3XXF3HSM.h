@@ -49,7 +49,7 @@
  *  input buffer is in PSRAM or external flash and the input length exceeds the
  *  input bounce buffer size. Returns #SHA3_STATUS_UNSUPPORTED in that case. Use
  *  #SHA3_RETURN_BEHAVIOR_BLOCKING or #SHA3_RETURN_BEHAVIOR_POLLING instead. See
- *  #HSMXXF3_BounceBuffers.
+ *  @ref HSMXXF3_BounceBuffers.
  */
 #ifndef ti_drivers_sha3_SHA3XXF3HSM__include
 #define ti_drivers_sha3_SHA3XXF3HSM__include

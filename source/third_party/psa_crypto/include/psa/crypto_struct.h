@@ -99,6 +99,7 @@
     #include <third_party/psa_crypto/crypto_helper.h>
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
        (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || \
        (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
     /* No headers needed */
 #else
@@ -207,6 +208,7 @@ static inline psa_key_attributes_t psa_key_attributes_init(void)
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || \
      (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || \
      (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
 
 /* The ECDSA driver only supports sign and verify of a hash.  When a message
@@ -530,7 +532,8 @@ static inline size_t psa_get_key_bits(const psa_key_attributes_t *attributes)
 
 #error "Device not supported"
 
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) */
+#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) ||
+          (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) */
 
 /* ############################################################################### */
 

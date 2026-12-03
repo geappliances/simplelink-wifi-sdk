@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -49,7 +49,7 @@ void WatchdogWFF3_clear(Watchdog_Handle handle);
 void WatchdogWFF3_close(Watchdog_Handle handle);
 int_fast16_t WatchdogWFF3_control(Watchdog_Handle handle, uint_fast16_t cmd, void *arg);
 void WatchdogWFF3_init(Watchdog_Handle handle);
-Watchdog_Handle WatchdogWFF3_open(Watchdog_Handle handle, Watchdog_Params *params);
+Watchdog_Handle WatchdogWFF3_open(Watchdog_Handle handle, const Watchdog_Params *params);
 int_fast16_t WatchdogWFF3_setReload(Watchdog_Handle handle, uint32_t ticks);
 uint32_t WatchdogWFF3_convertMsToTicks(Watchdog_Handle handle, uint32_t milliseconds);
 
@@ -118,7 +118,7 @@ void WatchdogWFF3_init(Watchdog_Handle handle)
 /*
  *  ======== WatchdogWFF3_open ========
  */
-Watchdog_Handle WatchdogWFF3_open(Watchdog_Handle handle, Watchdog_Params *params)
+Watchdog_Handle WatchdogWFF3_open(Watchdog_Handle handle, const Watchdog_Params *params)
 {
     uintptr_t key;
     WatchdogWFF3_Object *object;

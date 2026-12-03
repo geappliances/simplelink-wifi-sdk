@@ -88,6 +88,12 @@ PSAInt_AsymParse_RSA_PKCS1(const uint8_t * pData,
                            Asn1Der_BigNumber * pPublicExponent);
 
 psa_status_t
+PSAInt_AsymParse_RSA_Pubkey_PKCS1(const uint8_t * pData,
+                                  size_t DataLen,
+                                  Asn1Der_BigNumber * pModulus,
+                                  Asn1Der_BigNumber * pPublicExponent);
+
+psa_status_t
 PSAInt_AsymParse_RSA_PSS(const uint8_t * pData,
                          size_t DataLen,
                          Asn1Der_BigNumber * pModulus,

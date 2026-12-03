@@ -191,6 +191,7 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/CryptoKeyKeyStore_PSA",
                         "/ti/drivers/ECDH",
                         "/ti/drivers/ECDSA",
+                        "/ti/drivers/ECIES",
                         "/ti/drivers/EDDSA",
                         "/ti/drivers/RNG",
                         "/ti/drivers/SHA2",
@@ -223,7 +224,9 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/ECDH",
                         "/ti/drivers/ECDSA",
                         "/ti/drivers/EDDSA",
+                        "/ti/drivers/ECIES",
                         "/ti/drivers/RNG",
+                        "/ti/drivers/RSA",
                         "/ti/drivers/SHA2",
                         "/ti/drivers/TRNG"
                     ]
@@ -231,7 +234,7 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
             ]
         }
     ];
-} else if (deviceId.match(/CC35.*/)) {
+} else if (deviceId.match(/CC3(5|7).*/)) {
     /* CC35XX */
     topModules = [
         {
@@ -252,6 +255,7 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/AESGCM",
                         "/ti/drivers/CryptoKeyKeyStore_PSA",
                         "/ti/drivers/ECDSA",
+                        "/ti/drivers/ECIES",
                         "/ti/drivers/EDDSA",
                         "/ti/drivers/RNG",
                         "/ti/drivers/SHA2",

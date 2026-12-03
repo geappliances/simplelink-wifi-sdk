@@ -77,6 +77,7 @@
 #include "ap_drv_ops.h"
 #include "cme_common.h"
 #include "cme_defs.h"
+#include "l2_cfg.h"
 #include "drv_ext_app.h"
 #include "p2p_i.h"
 
@@ -143,9 +144,8 @@ extern volatile uint8_t gFwCrashOccurred;
 //
 // other macros
 //
-#define CME_IS_SEC_TYPE_SAE(SecType)     ((SecType) == CME_SEC_TYPE_WPA3 || (SecType) == CME_SEC_TYPE_WPA2_WPA3 || \
-                                          (SecType) == CME_SEC_TYPE_WPA3_FT || (SecType) == CME_SEC_TYPE_WPA2_WPA3_FT)
-#define CME_IS_SEC_TYPE_TRANSITION_MODE(SecType)     ((SecType) == CME_SEC_TYPE_WPA2_WPA3 || (SecType) == CME_SEC_TYPE_WPA2_WPA3_FT)
+#define CME_IS_SEC_TYPE_SAE(SecType)     ((SecType) == CME_SEC_TYPE_WPA3 || (SecType) == CME_SEC_TYPE_WPA2_WPA3)
+#define CME_IS_SEC_TYPE_TRANSITION_MODE(SecType)     ((SecType) == CME_SEC_TYPE_WPA2_WPA3)
 
 #define CME_IS_ENT_KEY_MGMT_SUITE_B_TYPE(keyMgmt)  ((keyMgmt) & (WPA_KEY_MGMT_IEEE8021X_SUITE_B | WPA_KEY_MGMT_IEEE8021X_SUITE_B_192))
 
@@ -249,6 +249,8 @@ Bool_e gSupplicantInitiatedScanInProgress = FALSE;
 
 // For MBO: BSS transition state machine.
 Bss_transition_states_e gBssTransitionState;
+// Stores BTM packet when wlan_operation protection blocks immediate processing
+BtmPendingPacketInfo_t gBtmPendingPacketInfo = {FALSE, NULL};
 
 //Decide whether to remove supplicant profile or not
 Bool_e gSaveCurrentSupplicantProfile = FALSE;
@@ -667,6 +669,7 @@ int16_t LoadConnectionPolicy_GetFromFlash(BOOLEAN isInternal, BOOLEAN runFromIni
     {
         CME_PRINT_REPORT_ERROR("\n\rERROR: Cannot Open/Find connection policy file\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
     else
     {
@@ -674,7 +677,9 @@ int16_t LoadConnectionPolicy_GetFromFlash(BOOLEAN isInternal, BOOLEAN runFromIni
         if (policy == NULL)
         {
             CME_PRINT_REPORT_ERROR("\n\rERROR: Cannot allocate memory for connection policy\n\r");
+            osi_fclose(fConnPolicyFile);
             ASSERT_GENERAL(0);
+            return -1;
         }
 
         retVal = osi_fread(policy, cmdSize, 0, fConnPolicyFile);
@@ -852,16 +857,18 @@ int16_t LoadPreferredNetworks_GetFromFlashToPointer(cmeProfileInfo_t *preferredN
     {
         CME_PRINT_REPORT_ERROR("\n\rERROR: Cannot Open/Find profiles file\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
-    else
-    {
-        if (preferredNetworks == NULL)
-        {
-            CME_PRINT_REPORT_ERROR("\n\rERROR: profiles buffer is NULL\n\r");
-            ASSERT_GENERAL(0);
-        }
 
-        retVal = osi_fread((uint32_t *)&preferredNetworks[0], cmdSize, 0, fProfileFile);
+    if (preferredNetworks == NULL)
+    {
+        CME_PRINT_REPORT_ERROR("\n\rERROR: profiles buffer is NULL\n\r");
+        osi_fclose(fProfileFile);
+        ASSERT_GENERAL(0);
+        return -1;
+    }
+
+    retVal = osi_fread((uint32_t *)&preferredNetworks[0], cmdSize, 0, fProfileFile);
 
         if (retVal == 0)
         {
@@ -906,9 +913,8 @@ int16_t LoadPreferredNetworks_GetFromFlashToPointer(cmeProfileInfo_t *preferredN
             }
         }
 
-        osi_fclose(fProfileFile);
+    osi_fclose(fProfileFile);
 
-    }
     return 0;
     
 }
@@ -1212,8 +1218,12 @@ void cmeMngReadPreferredNetworkFromFlash()
 
     if (flashStatus == 0)
     {
+        int i;
         gPreferredReadFromFS = TRUE;
-        cmeMngAdaptPreferredNetworkData(gPreferredNetworks);
+        for (i = 0; i < CME_SCAN_MAX_PROFILES; i++)
+        {
+            cmeMngAdaptPreferredNetworkData(&gPreferredNetworks[i]);
+        }
     }
 
 }
@@ -1627,7 +1637,13 @@ static int cmeReadFastConnectionData(_cme_minimized_wpa_ssid_t **apSsid, cmeScan
         return 0;
     }
 
-    ASSERT_GENERAL((gCmeFastConnectionCB_ull.cmeFastConnectionSsid!=NULL) && (gCmeFastConnectionCB_ull.cmeFastConnFrame!=NULL));
+    if ((gCmeFastConnectionCB_ull.cmeFastConnectionSsid == NULL) || (gCmeFastConnectionCB_ull.cmeFastConnFrame == NULL))
+    {
+        GTRACE(GRP_CME, "ERROR: Fast connection data pointers are NULL");
+        ASSERT_GENERAL(0);
+        return 0;
+    }
+
     if (NULL != apSsid)
     {
         *apSsid = gCmeFastConnectionCB_ull.cmeFastConnectionSsid;
@@ -1733,6 +1749,7 @@ int cmeWriteFastConnectionDataToFlash()
     {
         CME_PRINT_REPORT_ERROR("\n\rERROR: NV Failure\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
 
     cmdPayload = (uint8_t*)os_malloc(cmdSize);
@@ -1741,6 +1758,7 @@ int cmeWriteFastConnectionDataToFlash()
         CME_PRINT_REPORT_ERROR("\n\rFAST ERROR: Cannot allocate memory\n\r");
         osi_fclose(fFastDataFile);
         ASSERT_GENERAL(0);
+        return -1;
     }
 
     Report("\n\r[FAST NV] Writing fast connection data to Flash size=%d\n\r", cmdSize);
@@ -2017,8 +2035,8 @@ int cmeCheckCurrentIsTransitionMode()
             if(CMEIsWPA3TransitionModeDisabled(gAdHocProfile_ull.profile.key_mgmt,
                                                gAdHocProfile_ull.profile.id))
             {
-                //update AD-hoc profile data
-                gAdHocProfile_ull.profile.key_mgmt = WPA_KEY_MGMT_SAE;
+                //update AD-hoc profile data: strip WPA2 AKMs, preserve SAE/FT_SAE
+                gAdHocProfile_ull.profile.key_mgmt &= ~(WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_FT_PSK);
                 gAdHocProfile_ull.profile.ieee80211w = MGMT_FRAME_PROTECTION_REQUIRED;
             }
         }
@@ -2035,10 +2053,10 @@ int cmeCheckCurrentIsTransitionMode()
             
             if(CMEIsWPA3TransitionModeDisabled(key_mgmt, profile_id))
             {
-                //update profile data
+                //update profile data: strip WPA2 AKMs, preserve SAE/FT_SAE
                 cmeMngUpdateProfileKeyMgmt(gConnectingIndex_ull,
-                                                         WPA_KEY_MGMT_SAE,
-                                                         MGMT_FRAME_PROTECTION_REQUIRED);
+                                           key_mgmt & ~(WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_FT_PSK),
+                                           MGMT_FRAME_PROTECTION_REQUIRED);
             }
         }
 
@@ -2275,7 +2293,7 @@ void cmeApRemovePeer(uint8_t *macAddr, BOOLEAN isUserReq)
 
 #ifdef CONFIG_AP
     struct wpa_supplicant *pApInterface;
-    struct hostapd_data *hapd;
+    struct hostapd_data *hapd = NULL;
     struct sta_info *sta = NULL;
     BOOLEAN isBroadcastMac = FALSE;
 
@@ -2300,12 +2318,14 @@ void cmeApRemovePeer(uint8_t *macAddr, BOOLEAN isUserReq)
     {
         GTRACE(GRP_CME,"cmeApRemovePeer: FATAL ERROR!! No AP interface detected.");
         ASSERT_GENERAL(0);
+        return;
     }
 
     if (!hapd)
     {
         GTRACE(GRP_CME,"cmeApRemovePeer: FATAL ERROR!! No AP bss detected.");
         ASSERT_GENERAL(0);
+        return;
     }
 
     // Broadcast like MAC - deauthenticate all stations 
@@ -2352,14 +2372,23 @@ void cmeWlanConnect(uint32_t aRoleId, CMEWlanConnectCommon_t *apCmd, CMEEapWlanC
 	RoleType_e role = drv_getRoleTypeFromRoleId(gpSupplicantGlobals, aRoleId);
 	struct wpa_supplicant  *wpa_s = drv_getIfaceFromRoleID(gpSupplicantGlobals, aRoleId);
 	CMEWlanAddGetProfile_t  cmd;
- 
+
     _cme_minimized_wpa_ssid_t *pSsid = NULL;
     cmeScanCandidateDesc_t *pFastCandidate = NULL;
 
     Bool_e isReassociate = FALSE;
 
-	ASSERT_GENERAL((apCmd!= NULL) || (apEapCmd!=NULL));
+	if ((apCmd == NULL) && (apEapCmd == NULL))
+	{
+        ASSERT_GENERAL(0);
+		return;
+	}
 
+	if (wpa_s == NULL)
+	{
+		GTRACE(GRP_CME, "CME: cmeWlanConnect - wpa_s is NULL for roleId %d", aRoleId);
+		return;
+	}
 
 	//indexing of the connecting profile - relevant for profile search only
 	gConnectingIndex_ull = CONN_ATTEMPT_INVALID_IDX;
@@ -2368,7 +2397,7 @@ void cmeWlanConnect(uint32_t aRoleId, CMEWlanConnectCommon_t *apCmd, CMEEapWlanC
 
     if (NULL != gCandidatesInfo.pCandidateScanResults)
     {
-        if (((isextWPS() && ((apCmd->SecType == CME_SEC_TYPE_WPS_PBC) ||
+        if (((isextWPS() && (NULL != apCmd) && ((apCmd->SecType == CME_SEC_TYPE_WPS_PBC) ||
                             (apCmd->SecType == CME_SEC_TYPE_WPS_PIN) ||
                             isextWPSDone())))
             || (TRUE == gSaveCurrentSupplicantProfile)) //if it's a reconnect to the same network, do not release
@@ -2384,7 +2413,7 @@ void cmeWlanConnect(uint32_t aRoleId, CMEWlanConnectCommon_t *apCmd, CMEEapWlanC
     }
     
 
-    GTRACE(GRP_CME, "cmeWlanConnect: roleId=%d, secType=%d, keyMgmt=0x%x, profiles_connection=%d", 
+    GTRACE(GRP_CME, "cmeWlanConnect: roleId=%d, secType=%d, keyMgmt=0x%x, profiles_connection=%d",
                         aRoleId, apCmd->SecType, aKeyMgmt, profiles_connection);
     if(apCmd != NULL)
     {
@@ -2409,7 +2438,7 @@ void cmeWlanConnect(uint32_t aRoleId, CMEWlanConnectCommon_t *apCmd, CMEEapWlanC
 
 	if (ROLE_IS_TYPE_STA_BASED(role))
 	{
-        if (isextWPS())
+        if (isextWPS() && (NULL != apCmd))
         {
             if ((apCmd->SecType == CME_SEC_TYPE_WPS_PBC) || (apCmd->SecType == CME_SEC_TYPE_WPS_PIN))
             {
@@ -2675,12 +2704,15 @@ void cmeWlanConnect(uint32_t aRoleId, CMEWlanConnectCommon_t *apCmd, CMEEapWlanC
 	else if (ROLE_IS_TYPE_DEVICE(role))
 	{
 
-        cmeHandleP2pConnection(apCmd, aKeyMgmt);
-
-        if (gCmeP2pInfo.p2pConnectPending != FALSE)
+        if (apCmd != NULL)
         {
-            //do not delete apCmd since p2p connect is pending
-            return;
+            cmeHandleP2pConnection(apCmd, aKeyMgmt);
+
+            if (gCmeP2pInfo.p2pConnectPending != FALSE)
+            {
+                //do not delete apCmd since p2p connect is pending
+                return;
+            }
         }
 	}
 #endif
@@ -3330,6 +3362,15 @@ int32_t addProfileIdToSupplicant(cmeScanCandidateDesc_t *apCandidate)
 
 
     pSupplicantSsid = addProfile2Supplicant(&pProfile->profile);
+    if (!pSupplicantSsid)
+    {
+        GTRACE(GRP_CME, "ERROR: addProfile2Supplicant returned NULL for profile ID %d", apCandidate->mProfileId);
+        if (openProfile)
+        {
+            os_free(pOpenProfile);
+        }
+        return -1;
+    }
     pProfile->profile.id = pSupplicantSsid->id;
     //mark last connected profile index attempt
     gCmeLastWlanProfileIdx = i;
@@ -3399,7 +3440,7 @@ void cmeClearCurrentConnectionAttemptCtr()
 {
     HOOK(HOOK_IN_CME_CONNECTION_MNG);
 
-    if (gConnectingIndex_ull != CONN_ATTEMPT_INVALID_IDX)
+    if ((gConnectingIndex_ull != CONN_ATTEMPT_INVALID_IDX) && (gConnectingIndex_ull < CME_SCAN_MAX_PROFILES))
     {
         //clear attempts counter (successfully connected)
         gPreferredNetworksConnAttemptCnt_ull[gConnectingIndex_ull] = 0;
@@ -3443,9 +3484,12 @@ void cmeConsequtiveScanCompletesNoCandidate()
 {
     HOOK(HOOK_IN_CME_CONNECTION_MNG);
 
-    gConnSecutiveScanCompletes_ull++;
+    if (gConnSecutiveScanCompletes_ull < CLEAR_BLACK_LIST_CONSEQ_SCAN_COMPLETES)
+    {
+        gConnSecutiveScanCompletes_ull++;
+    }
 
-    if (gConnSecutiveScanCompletes_ull >=CLEAR_BLACK_LIST_CONSEQ_SCAN_COMPLETES)
+    if (gConnSecutiveScanCompletes_ull >= CLEAR_BLACK_LIST_CONSEQ_SCAN_COMPLETES)
     {
         //reached maximum consequitve scans, we can avoid blacklisting cause nothing else seems to be found
         cmeClearAllBlackList();
@@ -3924,8 +3968,23 @@ void entSavePassword (unsigned char *passwd, int passwd_len,
  addProfileEap2DB
     This function updated EAP related parameters to the inputed profile entry.
 
- Parameters:    apEapCmd - EAP profile parameters
-                inputProfile - pointer to SSID need to be updated
+ Parameters:    SecType - Security type (WPA2, WPA2_PLUS, WPA3, WPA2_WPA3)
+                anonymous_identity - Anonymous identity for phase 1
+                identity - User identity for authentication
+                passwd - Password (for TTLS/PEAP phase 2)
+                eap_phase1_val - EAP phase 1 method (TLS, TTLS, PEAP)
+                eap_phase2_val - EAP phase 2 method (MSCHAPV2, TLS, GTC)
+                pEap_client_cert - Client certificate
+                pEap_ca_cert - CA certificate
+                pEap_private_key - Private key
+                TLSKeyLength - TLS key length (192 for Suite-B, else standard)
+                FastTransition - Unused for EAP; FT is always enabled by default
+                inputProfile - pointer to profile to be updated
+
+ Note:    Fast Transition (802.11r) is always enabled for enterprise (EAP) profiles
+          to improve roaming in multi-AP environments. This is transparent to APs
+          without FT support and is standard practice in enterprise deployments.
+
  Return code:   none
 ---------------------------------------------------------------------------- */
 
@@ -3995,9 +4054,19 @@ static void addProfileEap2DB(uint16_t    SecType,
     switch(SecType)
     {
         case WLAN_SEC_TYPE_WPA_WPA2://WPA2
-            inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
 
-            inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
+            if (l2_cfg_isMixedModeSupported() == FALSE)
+            {
+                inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
+
+                inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
+            }
+            else
+            {
+                inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
+
+                inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
+            }
 
             inputProfile->profile.key_mgmt              = WPA_KEY_MGMT_IEEE8021X|WPA_KEY_MGMT_IEEE8021X_SHA256;
 
@@ -4005,11 +4074,19 @@ static void addProfileEap2DB(uint16_t    SecType,
 
             break;
         case WLAN_SEC_TYPE_WPA2_PLUS://with PMF optional
-            inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
 
+            if (l2_cfg_isMixedModeSupported() == FALSE)
+            {
+                inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
 
-            inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
+                inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
+            }
+            else
+            {
+                inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
 
+                inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP| WPA_CIPHER_GCMP|WPA_CIPHER_TKIP|WPA_CIPHER_GCMP_256;
+            }
 
             inputProfile->profile.key_mgmt              = WPA_KEY_MGMT_IEEE8021X|WPA_KEY_MGMT_IEEE8021X_SHA256;
 
@@ -4053,15 +4130,13 @@ static void addProfileEap2DB(uint16_t    SecType,
 
             break;
         case WLAN_SEC_TYPE_WPA2_WPA3:
-            inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256|
-                                                           WPA_CIPHER_TKIP;
+            
+            inputProfile->profile.pairwise_cipher       = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
 
-            inputProfile->profile.group_cipher          =  WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256|
-                                                           WPA_CIPHER_TKIP;
+            inputProfile->profile.group_cipher          = WPA_CIPHER_CCMP|WPA_CIPHER_GCMP|WPA_CIPHER_GCMP_256;
 
             inputProfile->profile.key_mgmt              =  WPA_KEY_MGMT_IEEE8021X| WPA_KEY_MGMT_IEEE8021X_SHA256
                                                            | WPA_KEY_MGMT_IEEE8021X_SUITE_B|WPA_KEY_MGMT_IEEE8021X_SUITE_B_192;
-
 
             inputProfile->profile.group_mgmt_cipher |= WPA_CIPHER_AES_128_CMAC|WPA_CIPHER_BIP_CMAC_256 |WPA_CIPHER_BIP_GMAC_128 | WPA_CIPHER_BIP_GMAC_256|WPA_CIPHER_BIP_CMAC_256;
             inputProfile->profile.ieee80211w = MGMT_FRAME_PROTECTION_OPTIONAL;
@@ -4086,11 +4161,12 @@ static void addProfileEap2DB(uint16_t    SecType,
     inputProfile->profile.eap.client_cert_len = eap_client_cert_len;
     inputProfile->profile.eap.private_key_len = eap_private_key_len;
 
-    if (FastTransition)
-    {
-        inputProfile->profile.key_mgmt |= WPA_KEY_MGMT_FT_IEEE8021X; // | WPA_KEY_MGMT_FT_IEEE8021X_SHA384;
-        inputProfile->profile.auth_alg |= WPA_AUTH_ALG_FT;
-    }
+    // Always enable FT (802.11r Fast Transition) for enterprise profiles.
+    // This is standard practice for enterprise deployments and enables faster
+    // roaming in multi-AP environments. Gracefully falls back if AP doesn't support FT.
+    inputProfile->profile.key_mgmt |= WPA_KEY_MGMT_FT_IEEE8021X | WPA_KEY_MGMT_FT_IEEE8021X_SHA384;
+    inputProfile->profile.auth_alg |= WPA_AUTH_ALG_FT;
+    
 
 
     switch (eap_phase1_val)
@@ -4559,16 +4635,16 @@ static int32_t removeProfileFromDB(uint32_t aProfileId)
         }
     }
 
-    if (id < 0)
+    if (id < 0 || id >= CME_SCAN_MAX_PROFILES)
     {
         GTRACE(GRP_CME, "ERROR: Could not find profile id %d in CME DB", aProfileId);
         return -1;
     }
 
-    pProfile = &gPreferredNetworks[i];
+    pProfile = &gPreferredNetworks[id];
     pProfile->uniqueProfileId = CME_INVALID_PROFILE_ID;
     //invalidate blacklist for network
-    gPreferredNetworksConnAttemptCnt_ull[i] = CONN_ATTEMPT_INVALID_CTR;
+    gPreferredNetworksConnAttemptCnt_ull[id] = CONN_ATTEMPT_INVALID_CTR;
     memset(&pProfile->profile, 0, sizeof(cmeProfileInfo_t));
     pProfile->profile.id = CME_INVALID_PROFILE_ID;
 
@@ -5222,6 +5298,8 @@ void convertAsciiString2Hex(int8_t *dest, int8_t *pString, uint32_t aLength)
     char tempString[PMK_LEN+1];
     uint32_t i;
 
+    os_memset(tempString, 0, sizeof(tempString));
+
     for(i = 0 ; i < aLength/2 ; i++)
     {
         if(pString[i*2] > '9')
@@ -5455,10 +5533,8 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
         }
         break;
 
-        case CME_SEC_TYPE_WPA2_FT:
         case CME_SEC_TYPE_WPA_WPA2:
         {
-            uint8_t ft = (apCmd->SecType == CME_SEC_TYPE_WPA2_FT) || apCmd->FastTransition;
             uint32_t passPhraseLen = apCmd->PasswordLen;
 
             HOOK(HOOK_IN_CME_CONNECTION_MNG);
@@ -5466,19 +5542,22 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             // TODO - 23.07.15 - remove key mng from API and set sharedssid and set it here
 
             // 18/03/19 - Added support for SHA256 for pmf
-			apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256;
-            apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER;
-            apSsid->group_cipher = CME_STA_WPA_DEFAULT_CIPHER;
+			apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_FT_PSK;
+            if (l2_cfg_isMixedModeSupported() == FALSE)
+            {
+                apSsid->pairwise_cipher = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+            }
+            else
+            {
+                apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA_DEFAULT_CIPHER;
+            }
+
             apSsid->proto = DEFAULT_PROTO;
-            apSsid->auth_alg = WPA_AUTH_ALG_OPEN;
+            apSsid->auth_alg = WPA_AUTH_ALG_OPEN | WPA_AUTH_ALG_FT;
             apSsid->psk_set = 0;
             //apSsid->ieee80211w = MGMT_FRAME_PROTECTION_OPTIONAL;
-
-            if (ft)
-            {
-                apSsid->key_mgmt |= WPA_KEY_MGMT_FT_PSK;
-                apSsid->auth_alg |= WPA_AUTH_ALG_FT;
-            }
 
             if (WPA_HEX_PASSPHRASE_LENGTH == passPhraseLen)
             {
@@ -5489,6 +5568,11 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             }
             else
             {
+                if (passPhraseLen > WPA_MAX_PASSPHRASE_LEN)
+                {
+                    return (-1);
+                }
+
                 if (apCmd->SsidLen > 0)
                 {
                     // 05.01.15 bug fix - apCmd doesn't contain SSID & password,
@@ -5514,10 +5598,8 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
 
         }
         break;
-        case CME_SEC_TYPE_WPA2_PLUS_FT:
         case CME_SEC_TYPE_WPA2_PLUS:
         {
-            uint8_t ft = (apCmd->SecType == CME_SEC_TYPE_WPA2_PLUS_FT) || apCmd->FastTransition;
             uint32_t passPhraseLen = apCmd->PasswordLen;
 
             HOOK(HOOK_IN_CME_CONNECTION_MNG);
@@ -5525,17 +5607,19 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             // TODO - 23.07.15 - remove key mng from API and set sharedssid and set it here
 
             // 18/03/19 - Added support for SHA256 for pmf
-            apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256;
-            apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER; // TODO
-            apSsid->group_cipher = CME_STA_WPA_DEFAULT_CIPHER;
-            apSsid->proto = DEFAULT_PROTO;
-            apSsid->auth_alg = WPA_AUTH_ALG_OPEN;
-
-            if (ft)
+            apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_FT_PSK;
+            if (l2_cfg_isMixedModeSupported() == FALSE)
             {
-                apSsid->key_mgmt |= WPA_KEY_MGMT_FT_PSK;
-                apSsid->auth_alg |= WPA_AUTH_ALG_FT;
+                apSsid->pairwise_cipher = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
             }
+            else
+            {
+                apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA_DEFAULT_CIPHER;
+            }
+            apSsid->proto = DEFAULT_PROTO;
+            apSsid->auth_alg = WPA_AUTH_ALG_OPEN | WPA_AUTH_ALG_FT;
 
             if (WPA_HEX_PASSPHRASE_LENGTH == passPhraseLen)
             {
@@ -5546,6 +5630,11 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             }
             else
             {
+                if (passPhraseLen > WPA_MAX_PASSPHRASE_LEN)
+                {
+                    return (-1);
+                }
+
                 if (apCmd->SsidLen > 0)
                 {
                     // 05.01.15 bug fix - apCmd doesn't contain SSID & password,
@@ -5574,29 +5663,21 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
         break;
 
 #ifdef CONFIG_SAE
-        case CME_SEC_TYPE_WPA3_FT:
         case CME_SEC_TYPE_WPA3:
         {
-            uint8_t ft = (apCmd->SecType == CME_SEC_TYPE_WPA3_FT) || apCmd->FastTransition;
             uint32_t passPhraseLen = apCmd->PasswordLen;
 
             HOOK(HOOK_IN_CME_CONNECTION_MNG);
 
             // Added support for SHA256 for WPA3
-			apSsid->key_mgmt            = WPA_KEY_MGMT_SAE;
-            apSsid->pairwise_cipher     = CME_STA_WPA_DEFAULT_CIPHER; // TODO
-            apSsid->group_cipher        = CME_STA_WPA_DEFAULT_CIPHER;
+			apSsid->key_mgmt            = WPA_KEY_MGMT_SAE | WPA_KEY_MGMT_FT_SAE;
+            apSsid->pairwise_cipher     = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+            apSsid->group_cipher        = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
             apSsid->proto               = DEFAULT_PROTO;
-            apSsid->auth_alg            = WPA_AUTH_ALG_OPEN; //WPA_AUTH_ALG_SAE;
+            apSsid->auth_alg            = WPA_AUTH_ALG_OPEN | WPA_AUTH_ALG_FT; //WPA_AUTH_ALG_SAE;
             apSsid->group_mgmt_cipher   = WPA_CIPHER_AES_128_CMAC;
 
             apSsid->ieee80211w          = MGMT_FRAME_PROTECTION_REQUIRED;
-
-            if (ft)
-            {
-                apSsid->key_mgmt |= WPA_KEY_MGMT_FT_SAE;
-                apSsid->auth_alg |= WPA_AUTH_ALG_FT;
-            }
 
             apSsid->passphrase = os_malloc(passPhraseLen+1);
             if (apSsid->passphrase)
@@ -5613,10 +5694,8 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
         }
         break;
 
-        case CME_SEC_TYPE_WPA2_WPA3_FT:
         case CME_SEC_TYPE_WPA2_WPA3:
         {
-            uint8_t ft = (apCmd->SecType == CME_SEC_TYPE_WPA2_WPA3_FT) || apCmd->FastTransition;
             uint32_t passPhraseLen = apCmd->PasswordLen;
 
             HOOK(HOOK_IN_CME_CONNECTION_MNG);
@@ -5624,20 +5703,23 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             // TODO - 23.07.15 - remove key mng from API and set sharedssid and set it here
 
             // 18/03/19 - Added support for SHA256 for pmf
-            apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_SAE;
-            apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER; // WPA_CIPHER_CCMP; // TODO
-            apSsid->group_cipher = CME_STA_WPA_DEFAULT_CIPHER; //WPA_CIPHER_CCMP;
+            apSsid->key_mgmt = WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_SAE | WPA_KEY_MGMT_FT_PSK | WPA_KEY_MGMT_FT_SAE;
+
+            if (l2_cfg_isMixedModeSupported() == FALSE)
+            {
+                apSsid->pairwise_cipher = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA2_AES_ONLY_DEFAULT_CIPHER;
+            }
+            else
+            {
+                apSsid->pairwise_cipher = CME_STA_WPA_DEFAULT_CIPHER;
+                apSsid->group_cipher    = CME_STA_WPA_DEFAULT_CIPHER;
+            }
             apSsid->proto = DEFAULT_PROTO;
-            apSsid->auth_alg = WPA_AUTH_ALG_OPEN;
+            apSsid->auth_alg = WPA_AUTH_ALG_OPEN | WPA_AUTH_ALG_FT;
             apSsid->psk_set = 0;
             apSsid->ieee80211w = MGMT_FRAME_PROTECTION_OPTIONAL;
             //apSsid->group_mgmt_cipher   = WPA_CIPHER_AES_128_CMAC;
-
-            if (ft)
-            {
-                apSsid->key_mgmt |= WPA_KEY_MGMT_FT_PSK | WPA_KEY_MGMT_FT_SAE;
-                apSsid->auth_alg |= WPA_AUTH_ALG_FT;
-            }
 
             if (WPA_HEX_PASSPHRASE_LENGTH == passPhraseLen)
             {
@@ -5648,6 +5730,11 @@ static int32_t setSecurityParams(CMEWlanAddGetProfile_t *apCmd,
             }
             else
             {
+                if (passPhraseLen > WPA_MAX_PASSPHRASE_LEN)
+                {
+                    return (-1);
+                }
+
                 if (apCmd->SsidLen > 0)
                 {
                     // 05.01.15 bug fix - apCmd doesn't contain SSID & password,
@@ -6628,6 +6715,7 @@ void wlan_calculate_pmk(int ssid_len,
     {
         // passphrase too long
         ASSERT_GENERAL(0);
+        return;
     }
 
 // TODO need to implement #ifdef PMK_SW_CONFIG_PATCH
@@ -6710,6 +6798,10 @@ int add_preferred_network_wpa(int scan_ssid,
         os_memcpy(preferredNetworks[index].profile.psk, passphrase, PMK_LEN);
     } else
     {
+        if (passphrase_length > WPA_MAX_PASSPHRASE_LEN)
+        {
+            return (-1);
+        }
         // TODO: CC3XXX-2955, wlan_calculate_pmk causes stack to grow to 1100. Change back to 1024 when transferred to Security Subsystem
         wlan_calculate_pmk(ssid_len, ssid, passphrase, passphrase_length, preferredNetworks[index].profile.psk);
     }
@@ -7909,6 +8001,22 @@ scanResultsFilterCfg_e CME_GetScanResultsFilterCfg()
     return cfg;
 }
 
+Bool_e CME_IsBtmPending()
+{
+    return gBtmPendingPacketInfo.isPending;
+}
+
+void* CME_GetBtmPendingDescriptor()
+{
+    return gBtmPendingPacketInfo.descriptor;
+}
+
+void CME_SetBtmPending(void *descriptor)
+{
+    gBtmPendingPacketInfo.descriptor = descriptor;
+    gBtmPendingPacketInfo.isPending = (descriptor != NULL);
+}
+
 Bool_e CME_IsOngoingWPSAdHocConnection()
 {
     HOOK(HOOK_IN_CME_CONNECTION_MNG);
@@ -7983,8 +8091,11 @@ void cmeClearAdHocProfile(struct wpa_supplicant *wpa_s)
        cmeEntProfileParams_t pEntProfile[CME_MAX_EAP_ENTRIES];
        //get the current ENT profiles from FS
        LoadEnterpriseProfile_GetFromFlash(pEntProfile, TRUE);
-       pEntProfile[gAdHocProfile_ull.profile.eap.eap_entProfileIndex].is_in_use = 0;
-       SetEnterpriseProfile_SetToFlash(pEntProfile, TRUE);
+       if (gAdHocProfile_ull.profile.eap.eap_entProfileIndex < CME_MAX_EAP_ENTRIES)
+       {
+           pEntProfile[gAdHocProfile_ull.profile.eap.eap_entProfileIndex].is_in_use = 0;
+           SetEnterpriseProfile_SetToFlash(pEntProfile, TRUE);
+       }
        gAdHocProfile_ull.profile.eap.eap_entProfileIndex = CME_INVALID_ENT_IDX;
    }
    HOOK(HOOK_IN_CME_CONNECTION_MNG);
@@ -8433,7 +8544,9 @@ void cmeWlanConnectDigest(CMEWlanConnectCommon_t *pConnectCmd, CMEEapWlanConnect
         {
             GTRACE(GRP_CME, "CME: No P2P Device found!!!");
             ASSERT_GENERAL(0);
+            return;
         }
+
         pDrv = (ti_driver_ifData_t *)wpa_s->drv_priv;
         roleType = pDrv->roleType;
         roleId = pDrv->roleId;
@@ -8649,6 +8762,9 @@ void cmeWlanConnectDigest(CMEWlanConnectCommon_t *pConnectCmd, CMEEapWlanConnect
             //GTRACE(GRP_CME, "CME: Got connect command, key %d, ssid %s", msg.un.wlanConnect.keyMgmtType, (eapCmd!=NULL ? (char *)SSID_STRING(&eapCmd->Common) : (char *)SSID_STRING(msg.un.wlanConnect.pConnectCmd) ));
 
             //send the actual connect command with the relevant ssid
+            // NOTE: pConnectCmd is NULL for enterprise (EAP) connections - pEapConnectCmd carries the data instead.
+            // Do NOT guard this call with (pConnectCmd != NULL): that would silently skip EAP connects entirely.
+            // cmeWlanConnect() itself asserts if both pointers are NULL.
             cmeWlanConnect(roleId,
                                 pConnectCmd,
                                 pEapConnectCmd,
@@ -8670,11 +8786,14 @@ void cmeWlanConnectDigest(CMEWlanConnectCommon_t *pConnectCmd, CMEEapWlanConnect
     }
     else if (ROLE_IS_TYPE_DEVICE(roleType))
     {
-        cmeWlanConnect(roleId, 
-                        pConnectCmd,
-                        NULL,
-                        keyMgmtType,
-                        !!(connectReq & CME_GENERAL_DATA_CONNECT_IS_PROFILES));
+        if (pConnectCmd != NULL)
+        {
+            cmeWlanConnect(roleId,
+                            pConnectCmd,
+                            NULL,
+                            keyMgmtType,
+                            !!(connectReq & CME_GENERAL_DATA_CONNECT_IS_PROFILES));
+        }
     }
     else
     {
@@ -8738,9 +8857,27 @@ void cme_get_kck(struct wpa_supplicant *wpa_s)
 
 }
 #endif //CME_ENT_SUITE_B_PMK_CACHE_SUPPORT
-void cmeAddWpaPmkCache(struct wpa_supplicant *wpa_s, const uint8_t *pmkid, uint8_t *pmk, uint8_t pmk_len, uint8_t *bssid, int key_mgmt)
+void cmeAddWpaPmkCache(struct wpa_supplicant *wpa_s, const uint8_t *pmkid, uint8_t *pmk, uint8_t pmk_len, uint8_t *bssid)
 {
     _cme_wpa_pmkid_params_t *pmkid_params;
+    int key_mgmt = 0;
+
+    // The driver callback carries no AKM and wpa_s->key_mgmt is 0 before association (PMKSA restore),
+    // so take the AKM hostap stored in the entry it just added.
+    if ((wpa_s->wpa != NULL) && (wpa_s->wpa->pmksa != NULL))
+    {
+        struct rsn_pmksa_cache_entry *entry = pmksa_cache_get(wpa_s->wpa->pmksa, bssid, pmkid, NULL, 0);
+        if (entry != NULL)
+        {
+            key_mgmt = entry->akmp;
+        }
+    }
+
+    if (key_mgmt == 0)
+    {
+        CME_PRINT_REPORT_ERROR("\n\r cmeAddWpaPmkCache: PMKSA entry not found, key_mgmt unknown");
+    }
+
     if (gAdHocProfile_ull.uniqueProfileId == CME_INVALID_PROFILE_ID)
     {
         if ((gConnectingIndex_ull != CONN_ATTEMPT_INVALID_IDX) &&
@@ -8971,6 +9108,7 @@ void cmeHandleP2pConnection(CMEWlanConnectCommon_t *apCmd, uint32_t aKeyMgmt)
         //should not happen - since checked earlier
         GTRACE(GRP_CME, "CME: Connection received for P2P Security, but p2p device role isn't enabled!!!");
         ASSERT_GENERAL(0);
+        return;
     }
 
     wpas = pDevDrv->wpa_s;
@@ -9288,6 +9426,13 @@ void cmeP2pListen()
     ti_driver_ifData_t *pDrv = NULL;
     ti_driver_ifData_t *pDevDrv = drv_getDriverData(NETIF_NAME(TIWLAN_DEV_NAME_P2PDEV));
     struct wpa_supplicant *wpas = NULL;
+
+    if (pDevDrv == NULL)
+    {
+        GTRACE(GRP_CME, "CME: cmeP2pListen - pDevDrv is NULL");
+        return;
+    }
+
     wpas = pDevDrv->wpa_s;
     wpas_p2p_listen(wpas, 0);
 }
@@ -9296,6 +9441,12 @@ void cmeP2pCancel()
     ti_driver_ifData_t *pDevDrv = drv_getDriverData(NETIF_NAME(TIWLAN_DEV_NAME_P2PDEV));
     struct wpa_supplicant *wpas = NULL;
     int retVal;
+
+    if (pDevDrv == NULL)
+    {
+        GTRACE(GRP_CME, "CME: cmeP2pCancel - pDevDrv is NULL");
+        return;
+    }
 
     wpas = pDevDrv->wpa_s;
     retVal = wpas_p2p_cancel(wpas);

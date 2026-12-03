@@ -35,6 +35,16 @@
 //#define SUPPORT_8_STREAMS_CONCURRENTLY
 //#define SUPPORT_4_STREAMS_CONCURRENTLY
 
+/* TI_MULTI_ROLE: DUT runs STA and AP simultaneously.
+ * Auto-defined for 4- and 8-stream configs since those target Multi-Role tests.
+ * Users building with SUPPORT_4/8_STREAMS_CONCURRENTLY for single-role use can
+ * undefine TI_MULTI_ROLE after including this header to suppress the larger pools. */
+#if !defined(TI_MULTI_ROLE)
+#if defined(SUPPORT_4_STREAMS_CONCURRENTLY) || defined(SUPPORT_8_STREAMS_CONCURRENTLY)
+#define TI_MULTI_ROLE
+#endif
+#endif
+
 #ifdef LWIP_OPTTEST_FILE
 #include "lwipopts_test.h"
 #else /* LWIP_OPTTEST_FILE */
@@ -135,9 +145,31 @@
 //#define MEM_USE_POOLS			0
 //#define MEMP_USE_CUSTOM_POOLS	1
 
-/* MEM_SIZE: the size of the heap memory. If the application will send
-a lot of data that needs to be copied, this should be set high. */
-#define MEM_SIZE              80000  /* TI: Optimized for both single-stream and 4-stream configurations */
+/* CC35xx lwIP heap allocators (MEMP_MEM_MALLOC=1: all pools draw from the same heap):
+ *
+ * ┌──────────────────────────┬───────────────────────────────────────────────┐
+ * │           User           │                Allocates from                 │
+ * ├──────────────────────────┼───────────────────────────────────────────────┤
+ * │ UDP TX                   │ lwIP heap (via memp_malloc(MEMP_PBUF_POOL))   │
+ * ├──────────────────────────┼───────────────────────────────────────────────┤
+ * │ RX zero-copy descriptors │ lwIP heap (via memp_malloc(RX_POOL))          │
+ * ├──────────────────────────┼───────────────────────────────────────────────┤
+ * │ TCP TX / headers         │ lwIP heap (via mem_malloc / PBUF_RAM)         │
+ * ├──────────────────────────┼───────────────────────────────────────────────┤
+ * │ sys_timeout              │ lwIP heap (via memp_malloc(MEMP_SYS_TIMEOUT)) │
+ * └──────────────────────────┴───────────────────────────────────────────────┘
+ */
+
+/* MEM_SIZE: lwIP heap shared by PBUF_RAM (TCP TX copies), and with MEMP_MEM_MALLOC=1
+ * also all MEMP pools (PCBs, TCP segments, pbufs). Size accordingly.
+ * TI_MULTI_ROLE adds 512 bytes to cover the 8 extra MEMP_SYS_TIMEOUT slots: each slot
+ * costs 64 bytes from the heap (struct sys_timeo 16B + struct mem header 5B, both
+ * rounded up to MEM_ALIGNMENT=32, so 32+32=64 bytes per slot; 8 x 64 = 512). */
+#ifdef TI_MULTI_ROLE
+#define MEM_SIZE              80512
+#else
+#define MEM_SIZE              80000
+#endif
 
 /* Debug checks - will impact throughput if enabled */
 #define MEM_OVERFLOW_CHECK       (0)
@@ -161,7 +193,7 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)   
 #define MEMP_NUM_UDP_PCB        8
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define MEMP_NUM_UDP_PCB        8   
+#define MEMP_NUM_UDP_PCB        16  /* TI: System protocols (DHCP, DNS, mDNS×2, NetBIOS, SNMP) consume ~6 PCBs, leaving only 2 for app; 16 reserves 10 slots for concurrent UDP streams */
 #else
 #define MEMP_NUM_UDP_PCB        8   
 #endif
@@ -189,7 +221,20 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define MEMP_NUM_TCP_SEG        16
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define MEMP_NUM_TCP_SEG        320  /* TI: Increased to support advertised window of 80 MSS per stream (80*4=320) */
+#define MEMP_NUM_TCP_SEG        40   /* TI: Budget = 32 base + 8 system/control:
+                                      *   Base (32): 4 streams x ~8 segs (TCP_SND_BUF/TCP_MSS=8 TX + TCP_WND/TCP_MSS=8 RX ooseq)
+                                      *     covers unsent (TX) and ooseq (RX) queues per connection.
+                                      *   System (8): LwIP timer-driven control segments that allocate tcp_seg:
+                                      *     FIN on close (tcp_send_fin -> tcp_enqueue_flags): 1 per connection
+                                      *     SYN-ACK during handshake (tcp_accept_new_connection): 1 per connection
+                                      *     Total worst-case system overhead: 4 conns x 2 = 8 segments.
+                                      *     Note: persist probes, keepalives and RST use pbuf_alloc directly and
+                                      *     do NOT consume tcp_seg slots. ARP and IPv6 neighbor discovery are
+                                      *     handled entirely in etharp.c / nd6.c using pbufs and their own
+                                      *     MEMP_NUM_ARP_QUEUE pool - they do NOT touch tcp_seg at all.
+                                      * Sized to 40 so that DEFAULT_TCP_RECVMBOX_SIZE (32, set explicitly below)
+                                      * keeps 4 x recvmbox (128) == MEMP_NUM_TCPIP_MSG_INPKT (128), preventing
+                                      * INPKT pool exhaustion under simultaneous 4-stream bursts. */
 #else
 #define MEMP_NUM_TCP_SEG        128  /* TI: Supports TX queue (128) for single-stream optimal performance */
 #endif
@@ -218,8 +263,17 @@ a lot of data that needs to be copied, this should be set high. */
  * a cyclic timer), and DHCP retransmits each add 1-3 entries. Set to 24 to
  * absorb up to ~13 simultaneous dynamic allocations on top of the baseline
  * without exhausting the pool.
+ *
+ * In MULTI_ROLE (STA + AP simultaneously), MDNS probing, IGMP multicast group
+ * joins, and IPv6 DAD each run independently on both netifs, roughly doubling
+ * the dynamic demand. 32 adds 8 extra slots (8 x 16 bytes = 128 bytes from
+ * the 80 KB heap) to cover the concurrent dual-netif timer activity.
  */
+#ifdef TI_MULTI_ROLE
+#define MEMP_NUM_SYS_TIMEOUT    32
+#else
 #define MEMP_NUM_SYS_TIMEOUT    24
+#endif
 
 /* The following four are used only with the sequential API and can be
    set to 0 if the application only will use the raw API. */
@@ -242,8 +296,14 @@ a lot of data that needs to be copied, this should be set high. */
 /* MEMP_NUM_TCPIP_MSG_*: the number of struct tcpip_msg, which is used
    for sequential API communication and incoming packets. Used in
    src/api/tcpip.c. */
+#if defined(SUPPORT_4_STREAMS_CONCURRENTLY)
+#define MEMP_NUM_TCPIP_MSG_API   64   /* TI: 4 concurrent app threads posting to the tcpip thread; 64 covers
+                                       * each stream sending up to 16 queued API calls simultaneously with
+                                       * margin for DHCP/mDNS/system calls. Saves ~2KB vs 128. */
+#else
 #define MEMP_NUM_TCPIP_MSG_API   128
-#define MEMP_NUM_TCPIP_MSG_INPKT 128
+#endif
+#define MEMP_NUM_TCPIP_MSG_INPKT TCPIP_MBOX_SIZE  /* TI: Must match mbox size to prevent drops when mbox has free slots but INPKT pool is exhausted */
 
 /* Debug checks - will impact throughput if enabled */
 #define MEMP_OVERFLOW_CHECK      (0)
@@ -252,11 +312,11 @@ a lot of data that needs to be copied, this should be set high. */
 /* ---------- Pbuf options ---------- */
 /* PBUF_POOL_SIZE: the number of buffers in the pbuf pool. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
-#define PBUF_POOL_SIZE          96
+#define PBUF_POOL_SIZE          24   /* TI: 80KB heap minus 8-stream TCP budget (~35KB) leaves ~45KB; 45000/1700=26 pbufs max; 24 leaves margin for MEMP overhead */
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define PBUF_POOL_SIZE          320  /* TI: Increased further to eliminate pbuf exhaustion during TCP bursts */
+#define PBUF_POOL_SIZE          16   /* TI: 80KB heap minus 4-stream TCP budget (~52KB) leaves ~28KB; 28000/1700=16 pbufs max */
 #else
-#define PBUF_POOL_SIZE          240  /* TI: Supports TX queue (128) + RX window (72) + margin for single-stream */
+#define PBUF_POOL_SIZE          40   /* TI: Aligned to MEM_SIZE=80KB capacity (~47 pbufs@1700B); UDP TX only - TCP uses PBUF_RAM, RX uses zero-copy pool */
 #endif
 
 /* nd6 queuing: packets sent to an INCOMPLETE neighbor (NS sent, NA not yet
@@ -303,10 +363,28 @@ a lot of data that needs to be copied, this should be set high. */
 
 /* Length of TCP queue equal to number of listening connections +
    number of segments to receive*/
+#if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
+#define TCPIP_MBOX_SIZE             128  /* TI: Explicit for 8-stream; else branch gives only 24 (8+16) which starves MEMP_NUM_TCPIP_MSG_INPKT */
+#elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
+/* TI: Decoupled from MEMP_NUM_TCP_SEG for 4-stream. Sized for 2 UDP RX streams
+ * on AP+STA dual role: absorbs AP management bursts (ARP, DHCP) alongside both
+ * UDP streams without one starving the other. MEMP_NUM_TCPIP_MSG_INPKT must match. */
+#define TCPIP_MBOX_SIZE             128
+#else
 #define TCPIP_MBOX_SIZE			(MEMP_NUM_TCP_PCB_LISTEN + MEMP_NUM_TCP_SEG)
+#endif
 
 /* Number of TCP packets queued for receiving by each TCP connection*/
+#if defined(SUPPORT_4_STREAMS_CONCURRENTLY)
+#define DEFAULT_TCP_RECVMBOX_SIZE 32  /* TI: TCP_WND / TCP_MSS = 8 MSS in-flight per stream;
+                                       * 32 slots covers a full window plus burst headroom. Decoupled from
+                                       * MEMP_NUM_TCP_SEG so that 4 connections x 32 = 128 == MEMP_NUM_TCPIP_MSG_INPKT
+                                       * (== TCPIP_MBOX_SIZE). When all 4 streams burst simultaneously,
+                                       * INPKT pool demand exactly meets supply - no pool exhaustion,
+                                       * no packet drops, no spurious TCP RTO stalls. */
+#else
 #define DEFAULT_TCP_RECVMBOX_SIZE (MEMP_NUM_TCP_SEG)
+#endif
 
 /* Controls if TCP should queue segments that arrive out of
    order. Define to 0 if your device is low on memory. */
@@ -319,7 +397,7 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define TCP_SND_BUF             (TCP_MSS * 2)
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define TCP_SND_BUF             (TCP_MSS * 20)  /* TI: Increased to match TCP_WND for better ACK transmission */
+#define TCP_SND_BUF             (TCP_MSS * 8)
 #else
 #define TCP_SND_BUF             (TCP_MSS * 32)
 #endif
@@ -346,26 +424,27 @@ a lot of data that needs to be copied, this should be set high. */
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define TCP_WND                 (1 * TCP_MSS)
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define TCP_WND                 (20 * TCP_MSS)  /* TI: Increased from 16 to improve TCP RX throughput - with scaling advertises 467KB */
+#define TCP_WND                 (8 * TCP_MSS)
 #else
-#define TCP_WND                 (32 * TCP_MSS)  /* TI: Increased to maximize single-stream RX throughput - with scaling advertises 748KB */
+#define TCP_WND                 (24 * TCP_MSS)  /* TI: 24 MSS (35KB) — 18.5% mbox utilization; covers open-air RTT up to 15ms at 19Mbps; 32 MSS caused mbox overflow at 25Mbps input */
 #endif
 
-/* TCP window update threshold - send window update when this much space available */
-#define TCP_WND_UPDATE_THRESHOLD  (TCP_WND / 2)  /* TI: Update window more aggressively for better throughput */
+/* TCP window update threshold - send window update after each freed segment so Linux
+ * never stalls waiting for the window to reopen after a burst fills the receive buffer. */
+#define TCP_WND_UPDATE_THRESHOLD  TCP_MSS
 
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
 #define LWIP_WND_SCALE          0
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define LWIP_WND_SCALE          1  /* TI: Enabled window scaling for better TCP performance */
+#define LWIP_WND_SCALE          0  /* TI: Window scaling disabled; TCP_WND is sized to fit the 80KB heap budget under 4-stream concurrent load */
 #else
 #define LWIP_WND_SCALE          1
 #endif
 
 #if defined(SUPPORT_8_STREAMS_CONCURRENTLY)
-#define TCP_RCV_SCALE           4
+#define TCP_RCV_SCALE           0  /* TI: No scaling; LWIP_WND_SCALE=0 for 8-stream */
 #elif defined(SUPPORT_4_STREAMS_CONCURRENTLY)
-#define TCP_RCV_SCALE           4
+#define TCP_RCV_SCALE           0  /* TI: No scaling needed; LWIP_WND_SCALE=0 for 4-stream config */
 #else
 #define TCP_RCV_SCALE           4  /* TI: Increased from 2 to allow advertising larger windows (24*16=384 MSS) for optimal single-stream RX */
 #endif
@@ -377,8 +456,16 @@ a lot of data that needs to be copied, this should be set high. */
 /* Maximum number of retransmissions of SYN segments. */
 #define TCP_SYNMAXRTX           4
 
+/* TI fix (OSPREY_MX-2392): reduced from 250ms to 100ms so the delayed ACK
+ * timer fires before the 802.11 PM inactivity timer (200ms). Without this,
+ * an odd-numbered last frame sets TF_ACK_DELAY and waits 250ms for the ACK;
+ * the AP's RTO (Linux min 200ms) fires first, collapsing cwnd to 1 MSS and
+ * stalling throughput. At 100ms the ACK arrives before both the PM timer and
+ * RTO, allowing cwnd to grow normally. Still RFC 1122 compliant (max 500ms). */
+#define TCP_TMR_INTERVAL        100
+
 #define DEFAULT_THREAD_STACKSIZE    (8 * 1024)
-#define TCPIP_THREAD_STACKSIZE      (16 * 1024) 
+#define TCPIP_THREAD_STACKSIZE      (16 * 1024)
 
 //#define LWIP_FREERTOS_THREAD_STACKSIZE_IS_STACKWORDS (1)
 
@@ -438,6 +525,8 @@ a lot of data that needs to be copied, this should be set high. */
 
 /* ---------- Statistics options ---------- */
 
+/* OSPREY_MX-2466: LWIP_STATS must remain 1 - disabling it also disables
+ * MEMP_STATS, which breaks the PBUF_POOL back-off guard in lwip_iperf_udp_client.c. */
 #define LWIP_STATS              1
 #define LWIP_STATS_DISPLAY      1
 
@@ -449,6 +538,11 @@ a lot of data that needs to be copied, this should be set high. */
 #define IPFRAG_STATS            1
 #define UDP_STATS               0
 #define TCP_STATS               0
+/* OSPREY_MX-2466: MEM_STATS and MEMP_STATS must remain 1.
+ * The PBUF_POOL back-off guard in lwip_iperf_udp_client.c relies on
+ * MEMP_STATS_GET() to read the live pool usage count. If either is disabled,
+ * MEMP_STATS_GET() returns 0 and the guard never fires, allowing heap
+ * exhaustion under 4-stream Multi-Role traffic. */
 #define MEM_STATS               1
 #define MEMP_STATS              1
 #define PBUF_STATS              1
@@ -510,6 +604,15 @@ void sys_unlock_tcpip_core(void);
 /* Checksum on copy from app buffers to pbufs, boosts performance */
 #define LWIP_CHECKSUM_ON_COPY			1
 
+/* WiFi FW validates L2 frame integrity (FCS). Re-verifying TCP/IP/UDP checksums
+ * in lwIP on every received packet is redundant. With LWIPERF_CHECK_RX_DATA=0
+ * the TCP checksum scan is the only CPU read of payload bytes in the entire RX
+ * path; disabling it makes TCP RX truly zero-read after the WiFi DMA write.
+ * LWIP_CHECKSUM_ON_COPY above covers checksum generation on the TX side. */
+#define CHECKSUM_CHECK_IP   0
+#define CHECKSUM_CHECK_TCP  0
+#define CHECKSUM_CHECK_UDP  0
+
 /* Enables a routine to be called when netif is deleted. Used to close CPSW*/
 #define LWIP_NETIF_REMOVE_CALLBACK      1
 
@@ -521,6 +624,14 @@ void sys_unlock_tcpip_core(void);
 
 /* Prevents pbuf chain from getting created thus disabling scatter-gather*/
 #define LWIP_NETIF_TX_SINGLE_PBUF       1
+
+#ifdef TI_ZERO_COPY_RX
+/* Required for zero-copy RX via pbuf_alloced_custom() */
+#define LWIP_SUPPORT_CUSTOM_PBUF        1
+/* Pool of wrapper structs for zero-copy RX pbufs; sized to TCPIP_MBOX_SIZE so the
+ * pool is never exhausted while the mbox has free slots. Applies to all stream configs. */
+#define LWIP_RX_ZEROCOPY_POOL_SIZE      TCPIP_MBOX_SIZE
+#endif /* TI_ZERO_COPY_RX */
 
 #define DEFAULT_ACCEPTMBOX_SIZE			(TCPIP_MBOX_SIZE)
 

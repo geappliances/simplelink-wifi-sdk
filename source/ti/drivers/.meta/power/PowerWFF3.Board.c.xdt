@@ -1,6 +1,6 @@
 %%{
 /*
- * Copyright (c) 2022-2023, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -57,6 +57,7 @@
  *  =============================== Power ===============================
  */
 #include <ti/drivers/Power.h>
+#include "ti_drivers_config.h"
 
 % if (policyInitFxn !== 'NULL') {
 extern void `policyInitFxn`(void);
@@ -64,6 +65,17 @@ extern void `policyInitFxn`(void);
 % if (policyFxn !== 'NULL') {
 extern void `policyFxn`(void);
 % }
+% if (pow.MxSlowClkSource === "LFXT") {
+const uint_least8_t PowerWFF3_lfxtNPin = `pow.lfxtNPinInstance.$name`;
+const uint32_t PowerWFF3_lfxtNMux      = `pow.lfclk.lfxtNPin.$solution.muxMode`;
+const uint_least8_t PowerWFF3_lfxtPPin = `pow.lfxtPPinInstance.$name`;
+const uint32_t PowerWFF3_lfxtPMux      = `pow.lfclk.lfxtPPin.$solution.muxMode`;
+% }
+% else if (pow.MxSlowClkSource === "External LF Clock") {
+const uint_least8_t PowerWFF3_extlfPin = `pow.extlfPinInstance.$name`;
+const uint32_t PowerWFF3_extlfPinMux   = `pow.lfclk.extlfPin.$solution.muxMode`;
+% }
+
 /*
  *  This structure defines the configuration for the Power Manager.
  */

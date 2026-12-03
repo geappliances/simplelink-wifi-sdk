@@ -32,6 +32,7 @@ endmacro()
 
 find_package("TiUtils" REQUIRED)
 find_package("DriverlibCC35XX" REQUIRED)
+find_package("DriverlibCC37XX" REQUIRED)
 
 include("${CMAKE_CURRENT_LIST_DIR}/DriverslogM33FTargets.cmake")
 

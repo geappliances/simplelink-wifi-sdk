@@ -54,6 +54,8 @@
 	Type Definitions
 =============================================================================*/
 
+#define COUNTRY_CODE_LEN      2
+
 #define SCAN_MAX_CHANNELS_BG  14
 #define SCAN_MAX_CHANNELS_J    4
 #define SCAN_MAX_CHANNELS_A   32
@@ -151,6 +153,8 @@ typedef struct
     int8_t        mRSSI;
     uint32_t      mSecurityType;
     uint8_t       mChannel;
+    uint8_t       countryCode[COUNTRY_CODE_LEN];
+    uint8_t       _pad[1];
 }cmeNetworkEntryResult_t;
 
 

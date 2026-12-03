@@ -34,6 +34,7 @@ find_package("DriversUtils" REQUIRED)
 find_package("TiUtils" REQUIRED)
 find_package("TiUtilsJson" REQUIRED)
 find_package("DriverlibCC35XX" REQUIRED)
+find_package("DriverlibCC37XX" REQUIRED)
 
 include("${CMAKE_CURRENT_LIST_DIR}/DriversWFF3M33FTargets.cmake")
 

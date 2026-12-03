@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2024, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -692,7 +692,7 @@ typedef void (*SPI_InitFxn)(SPI_Handle handle);
  *  @brief      A function pointer to a driver specific implementation of
  *              SPI_open().
  */
-typedef SPI_Handle (*SPI_OpenFxn)(SPI_Handle handle, SPI_Params *params);
+typedef SPI_Handle (*SPI_OpenFxn)(SPI_Handle handle, const SPI_Params *params);
 
 /*!
  *  @brief      A function pointer to a driver specific implementation of
@@ -832,7 +832,7 @@ extern void SPI_init(void);
  *  @sa     SPI_init()
  *  @sa     SPI_close()
  */
-extern SPI_Handle SPI_open(uint_least8_t index, SPI_Params *params);
+extern SPI_Handle SPI_open(uint_least8_t index, const SPI_Params *params);
 
 /*!
  *  @brief  Function to initialize the #SPI_Params struct to its defaults

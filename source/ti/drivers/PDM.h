@@ -380,6 +380,11 @@ typedef enum
  *
  *  The enum defines the channel mode for PDM capture.
  *  (Not all modes might be available on each device)
+ *
+ *  @note The layout of the PCM samples in a transaction buffer for the
+ *        multi-channel modes is device specific. See the device-specific
+ *        header, for example PDMLPF3.h, before processing the channels
+ *        separately. Portable applications must not assume a layout.
  */
 typedef enum
 {
@@ -527,7 +532,7 @@ extern void PDM_init(void);
  *  @sa     PDM_Params_init()
  *  @sa     PDM_getOpenError()
  */
-extern PDM_Handle PDM_open(PDM_Params *params);
+extern PDM_Handle PDM_open(const PDM_Params *params);
 
 /*!
  *  @brief  Function to close a given PDM peripheral specified by the PDM
@@ -576,7 +581,7 @@ extern int_fast16_t PDM_getOpenError(void);
  *  Default values are:
  *  @code
  *  params.samplingRate    = PDM_SAMPLING_RATE_16K;
- *  params.pcmWidth        = 24;
+ *  params.pcmWidth        = 24;  (16 on LPF3 devices, which support 8 and 16 only)
  *  params.readCallback    = NULL;
  *  params.errorCallback   = NULL;
  *  @endcode

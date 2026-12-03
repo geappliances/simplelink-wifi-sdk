@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -59,7 +59,7 @@
  */
 void ADCWFF3_close(ADC_Handle handle);
 void ADCWFF3_init(ADC_Handle handle);
-ADC_Handle ADCWFF3_open(ADC_Handle handle, ADC_Params *params);
+ADC_Handle ADCWFF3_open(ADC_Handle handle, const ADC_Params *params);
 int_fast16_t ADCWFF3_convert(ADC_Handle handle, uint16_t *value);
 int_fast16_t ADCWFF3_convertChain(ADC_Handle *handleList, uint16_t *dataBuffer, uint8_t channelCount);
 int_fast16_t ADCWFF3_control(ADC_Handle handle, uint_fast16_t cmd, void *arg);
@@ -122,7 +122,7 @@ void ADCWFF3_init(ADC_Handle handle)
 /*
  *  ======== ADCWFF3_open ========
  */
-ADC_Handle ADCWFF3_open(ADC_Handle handle, ADC_Params *params)
+ADC_Handle ADCWFF3_open(ADC_Handle handle, const ADC_Params *params)
 {
     ADCWFF3_Object *object;
     ADCWFF3_HWAttrs const *hwAttrs;
@@ -321,6 +321,7 @@ int_fast16_t ADCWFF3_convertChain(ADC_Handle *handleList, uint16_t *dataBuffer, 
     uint32_t conversionValue;
     uint32_t interruptStatus;
     uint32_t semaphorePendTimeout = HwiP_inISR() ? SemaphoreP_NO_WAIT : SemaphoreP_WAIT_FOREVER;
+    uint32_t samplingDelayTime;
 
     /* Acquire the lock used arbitrate access to the ADC peripheral
      * between multiple handles.
@@ -360,6 +361,38 @@ int_fast16_t ADCWFF3_convertChain(ADC_Handle *handleList, uint16_t *dataBuffer, 
         /* Get the particular handle */
         hwAttrs = handleList[i]->hwAttrs;
 
+        /* Number of CPUDelay() loops needed to cover the synchronization and
+         * sampling phase that precede STA.BUSY going high after the trigger.
+         *
+         * The equation is built up in four steps:
+         *
+         * 1. Length of the phase in divided sample-clock cycles:
+         *        samplingDuration + 3
+         *    samplingDuration is the programmed sampling time. The 3 extra
+         *    cycles cover synchronization of the trigger into the sample
+         *    clock domain.
+         *
+         * 2. Conversion to undivided ADC input clock cycles. The SCLKDIV field
+         *    (n = adcClkDivider >> ADC_CTL0_SCLKDIV_S) divides the ADC input
+         *    clock by (n + 1), see ADC_CTL0_SCLKDIV in hw_adc.h:
+         *        (samplingDuration + 3) * (n + 1)
+         *
+         * 3. Conversion to CPU clock cycles. The ADC input clock is 80 MHz
+         *    and the CPU runs at 160 MHz, so one ADC input clock cycle is
+         *    2 CPU cycles:
+         *        (samplingDuration + 3) * (n + 1) * 2
+         *
+         * 4. Conversion to CPUDelay() loops. Each loop takes a minimum of 3
+         *    CPU cycles, so divide by 3:
+         *        (samplingDuration + 3) * (n + 1) * 2 / 3
+         *
+         * Since a loop takes at least 3 cycles, the actual delay is never
+         * shorter than the phase being covered, apart from the rounding down
+         * of the integer division.
+         */
+        samplingDelayTime = (hwAttrs->samplingDuration + 3) * 2 * ((hwAttrs->adcClkDivider >> ADC_CTL0_SCLKDIV_S) + 1) /
+                            3;
+
         /* Set clock-divider and sampling duration */
         ADCSetSampleDuration(hwAttrs->adcClkDivider, hwAttrs->samplingDuration);
 
@@ -374,12 +407,7 @@ int_fast16_t ADCWFF3_convertChain(ADC_Handle *handleList, uint16_t *dataBuffer, 
          */
         ADCStartConversion();
 
-        /* There is a delay of 16 system-clock cycles on WFF3 between writing
-         * the SC_START bit, and the BUSY-bit going high. If we start polling
-         * too early, we will miss it. Delay 6 loops, where each loop is minimum
-         * 3 cycles.
-         */
-        CPUDelay(6);
+        CPUDelay(samplingDelayTime);
 
         /* Read out conversion (blocking while ADC is busy) */
         conversionValue = ADCReadResult(0);

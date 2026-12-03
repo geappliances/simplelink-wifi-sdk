@@ -37,7 +37,7 @@
 #ifndef PSA_FWU_H
 #define PSA_FWU_H
 
-#include <stdint.h>
+#include <osi_kernel.h>
 
 #include "fwu/1.0/psa/update.h"
 #include "status-code/1.0/psa/error.h"
@@ -210,6 +210,17 @@ typedef struct
     PSA_FWU_GPEManifest_t Manifest;
 } PSA_FWU_GPESlot_t;
 
+/* This struct holds the forced-slot boot result read from the boot report.
+ * BL2 writes this before jumping to BL3. Valid after psa_fwu_request_reboot()
+ * followed by a reboot.
+ */
+typedef struct
+{
+    bool sblForceRequested;  /* SBL force was requested                              */
+    bool sblForcedSlotUsed;  /* SBL forced slot was honored (1) vs fallback (0)      */
+    bool appForceRequested;  /* vendor app force was requested; app running = success */
+} psa_fwu_force_result_t;
+
 /*****************************************************************************/
 /*                           Size of definitions                             */
 /*****************************************************************************/
@@ -237,6 +248,28 @@ typedef struct
 
 void psa_fwu_init(void);
 
+/*
+ * Forced-boot variant of psa_fwu_init().
+ * Call this OR psa_fwu_init() at startup — never both.
+ * Enables firmware version downgrade for Vendor_Image and Vendor_BL3 only.
+ */
+void psa_fwu_init_forced_boot(void);
+
+/*
+ * Request BL2 to boot a specific vendor slot after the next reboot.
+ * Only effective in forced-boot mode (after psa_fwu_init_forced_boot).
+ * target: Vendor_Image_Slot_1, Vendor_Image_Slot_2, Vendor_BL3_Slot_1, or Vendor_BL3_Slot_2.
+ * Other component IDs return PSA_ERROR_INVALID_ARGUMENT.
+ * Call before psa_fwu_request_reboot().
+ */
+psa_status_t psa_fwu_set_forced_slot(psa_fwu_component_t target);
+
+/*
+ * Read the forced-slot boot result from the boot report written by BL2.
+ * BL2 writes this before jumping to BL3. Call after psa_fwu_request_reboot()
+ * followed by a reboot to retrieve the result.
+ */
+psa_fwu_force_result_t psa_fwu_get_force_result(void);
 
 
 #ifdef __cplusplus

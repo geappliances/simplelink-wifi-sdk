@@ -241,7 +241,7 @@ struct wpa_config * wpa_config_read(const char *name, struct wpa_config *cfgp)
 
 	/* TODO: fill in configuration data */
 
-	wpa_printf(MSG_DEBUG, "Loading cc33xx supplicant configuration - %s", name);
+	wpa_printf(MSG_DEBUG, "Loading cc3xxx supplicant configuration - %s", name);
 
 	// Common configuration for both STA and AP
 	//Currently none...
@@ -302,7 +302,7 @@ struct wpa_config * wpa_config_read(const char *name, struct wpa_config *cfgp)
 	    if (cfgIsApWmeEnabled())
 	    {
 			config->wmm_enable = TRUE;
-	        wpa_printf(MSG_DEBUG, "AP config cc333xx: wmm is enabled. Setting AC parameters");
+	        wpa_printf(MSG_DEBUG, "AP config cc3xxx: wmm is enabled. Setting AC parameters");
 
             //build AC parameters from l2cfg, will be set later on the AP beacon
             cfgBuildWmmParameters_sta(config);
@@ -337,6 +337,14 @@ struct wpa_config * wpa_config_read(const char *name, struct wpa_config *cfgp)
         //Set device WPS related params
         cfgBuildWpsParameters(config);
 
+        // P2P GO group interfaces are created with a default config
+        // (no conf name), and ap.c takes WMM settings from the parent
+        // (P2P device) config. Enable WMM here so the GO beacon carries the WMM IE.
+        if (cfgIsApWmeEnabled())
+        {
+            config->wmm_enable = TRUE;
+            cfgBuildWmmParameters_sta(config);
+        }
     }
 	else if (0 == strcmp (name, NETIF_CONF_NAME(TIWLAN_DEV_NAME_P2P_CL)))
 	{
@@ -356,7 +364,7 @@ struct wpa_config * wpa_config_read(const char *name, struct wpa_config *cfgp)
 	    if (cfgIsApWmeEnabled())
 	    {
 			config->wmm_enable = TRUE;
-	        wpa_printf(MSG_DEBUG, "AP config cc333xx: wmm is enabled. Setting AC parameters");
+	        wpa_printf(MSG_DEBUG, "AP config cc3xxx: wmm is enabled. Setting AC parameters");
 
             //build AC parameters from l2cfg, will be set later on the AP beacon
             cfgBuildWmmParameters_sta(config);

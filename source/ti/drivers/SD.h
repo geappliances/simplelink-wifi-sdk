@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2020, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -262,7 +262,7 @@ typedef int_fast16_t (*SD_InitializeFxn)(SD_Handle handle);
  *  @brief A function pointer to a driver specific implementation of
  *         SD_OpenFxn().
  */
-typedef SD_Handle (*SD_OpenFxn)(SD_Handle handle, SD_Params *params);
+typedef SD_Handle (*SD_OpenFxn)(SD_Handle handle, const SD_Params *params);
 
 /*!
  *  @brief A function pointer to a driver specific implementation of
@@ -453,7 +453,7 @@ extern int_fast16_t SD_initialize(SD_Handle handle);
  *  @sa SD_init()
  *  @sa SD_close()
  */
-extern SD_Handle SD_open(uint_least8_t index, SD_Params *params);
+extern SD_Handle SD_open(uint_least8_t index, const SD_Params *params);
 
 /*!
  *  @brief Function that reads the specified sectors from the SD card.

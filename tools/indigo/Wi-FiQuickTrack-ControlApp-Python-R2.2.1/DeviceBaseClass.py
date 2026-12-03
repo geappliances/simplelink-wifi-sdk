@@ -12,10 +12,6 @@ SEC_TYPE_VAL = {
     "WPA2_PLUS": "WPA2_PLUS",
     "WPA3": "WPA3",
     "WPA2-WPA3": "WPA2/WPA3",
-    "WPA2-FT": "WPA2/FT",
-    "WPA2-PLUS-FT": "WPA2_PLUS/FT",
-    "WPA3-FT": "WPA3/FT",
-    "WPA2-WPA3-FT": "WPA2/WPA3/FT",
     "WPS-PBC": "WPS",
     "WPS-PIN": "WPS",
     "P2P-PBC": 6,
@@ -237,11 +233,17 @@ class DeviceBaseClass:
             self.serial_read_block(timeout=10)
 
     def wlan_sta_get_mac(self, role_type='0'):
+        import re
         self.serial_write(data=f'wlan_get_mac -i {role_type}\n', info=f'cmd: wlan_sta_get_mac')
         mac_str = self.serial_read_block(timeout=5)
         if not " : " in mac_str:
             mac_str = self.serial_read_block(timeout=5)
-        mac = mac_str.split(" : ")[1].replace("user:", "").rstrip('\n\r')
+        
+        MAC_RE = re.compile(r'\[MAC ADDRESS\]\s*:\s*((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})')
+        m = MAC_RE.search(mac_str)
+        mac = m.group(1).lower()
+        
+        #mac = mac_str.split(" : ")[1].replace("user:", "").rstrip('\n\r')
         print(f"MAC: {mac}")
         return mac
 

@@ -45,7 +45,7 @@
 #define INCLUDE_GUARD_CS_HWPAL_EXT_H
 
 // CC27XX interface
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 
 /*----------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2025, Texas Instruments Incorporated
+# Copyright (c) 2022-2026 Texas Instruments Incorporated
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -39,6 +39,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc23x1.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc27xx.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc283x.cmake OPTIONAL)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc35xx.cmake OPTIONAL)
+include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc37xx.cmake OPTIONAL)
 
 project(drivers LANGUAGES C ASM)
 
@@ -48,7 +49,7 @@ project(drivers LANGUAGES C ASM)
 # or when end of string ($) is reached.
 set(LPF2_REGEX "cc(13|26).[1-4][^;$]*")
 set(LPF3_REGEX "cc(23|27|283)[^;$]*")
-set(WFF3_REGEX "cc35[^;$]*")
+set(WFF3_REGEX "cc3(5|7)[^;$]*")
 
 # For each item in SUPPORTED_PLATFORMS, add it to a family-specific list
 string(REGEX MATCHALL "${LPF2_REGEX}" LPF2_PLATFORMS "${SUPPORTED_PLATFORMS}")
@@ -343,6 +344,44 @@ if(LPF3_PLATFORMS)
             target_compile_definitions(drivers_${TI_PLATFORM}_ns_log PRIVATE ti_log_Log_ENABLE_LogModule_Power=1)
             target_compile_definitions(drivers_${TI_PLATFORM}_ns_log PRIVATE ti_log_Log_ENABLE_LogModule_UART2=1)
 
+        elseif(${TI_PLATFORM} STREQUAL "cc274x_cc276x")
+            ti_add_package_dependency(DriverlibCC274X_CC276X)
+            ti_add_library(
+                drivers_${TI_PLATFORM} SOURCES ${SOURCES_SEC_ONLY_CC274X_CC276X} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}}
+            )
+
+            ti_add_library(
+                drivers_${TI_PLATFORM}_log SOURCES ${SOURCES_SEC_ONLY_CC274X_CC276X} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}}
+            )
+
+            # Set global Log include switch for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE)
+            # Set module-level Log include switches for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE_LogModule_Power=1)
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE_LogModule_UART2=1)
+
+            ti_add_library(
+                drivers_${TI_PLATFORM}_ns SOURCES ${SOURCES_NONSEC_CC274X_CC276X} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM}_ns CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}} DriversUtils::tfm_enabled
+            )
+
+            ti_add_library(
+                drivers_${TI_PLATFORM}_ns_log SOURCES ${SOURCES_NONSEC_CC274X_CC276X} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM}_ns CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}} DriversUtils::tfm_enabled
+            )
+
+            # Set global Log include switch for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_ns_log PRIVATE ti_log_Log_ENABLE)
+            # Set module-level Log include switches for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_ns_log PRIVATE ti_log_Log_ENABLE_LogModule_Power=1)
+            target_compile_definitions(drivers_${TI_PLATFORM}_ns_log PRIVATE ti_log_Log_ENABLE_LogModule_UART2=1)
+
         elseif(${TI_PLATFORM} STREQUAL "cc283x")
             ti_add_package_dependency(DriverlibCC283X)
             ti_add_library(
@@ -385,6 +424,27 @@ if(WFF3_PLATFORMS)
 
             ti_add_library(
                 drivers_${TI_PLATFORM}_log SOURCES ${SOURCES_SEC_ONLY_CC35XX} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}}
+            )
+
+            # Set global Log include switch for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE)
+            # Set module-level Log include switches for this library
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE_LogModule_Power=1)
+            target_compile_definitions(drivers_${TI_PLATFORM}_log PRIVATE ti_log_Log_ENABLE_LogModule_UART2=1)
+
+        elseif(${TI_PLATFORM} MATCHES "cc37")
+            ti_add_package_dependency(DriverlibCC37XX)
+
+            ti_add_library(
+                drivers_${TI_PLATFORM} SOURCES ${SOURCES_SEC_ONLY_CC37XX} ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Driverlib::${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                            TiUtils::json_${ARCH_${TI_PLATFORM}}
+            )
+
+            ti_add_library(
+                drivers_${TI_PLATFORM}_log SOURCES ${SOURCES_SEC_ONLY_CC37XX} ADD_SDK_INCLUDE_PATH source
                 LINK_PUBLIC Driverlib::${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
                             TiUtils::json_${ARCH_${TI_PLATFORM}}
             )

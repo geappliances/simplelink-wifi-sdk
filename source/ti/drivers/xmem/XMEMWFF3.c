@@ -54,6 +54,7 @@
 #define PHY_OFFSET             12
 #define PHYSICAL_ADDR          0
 #define LOGIC_ADDR             1
+#define ALIGN_IN_BYTES         16
 #define VERIFBUF_SIZE_IN_BYTES 256
 #define WRITE_SIZE_IN_BYTES    256
 #define READ_SIZE_IN_BYTES     256
@@ -84,17 +85,17 @@ static void *verifyBuf __attribute__((section(".internalRAM.bss")));
 __attribute__((section(".internalRAM.bss"), aligned(4))) static uint8_t verifyBuffer[VERIFBUF_SIZE_IN_BYTES];
 static void *xmemDataToWriteBuf __attribute__((section(".internalRAM.bss")));
 __attribute__((section(".internalRAM.bss"),
-               aligned(4))) static uint8_t xmemDataToWriteBuffer[WRITE_SIZE_IN_BYTES + 4]; /*!<
-                                                                                            * handling
-                                                                                            * unaligned
-                                                                                            * write
-                                                                                            */
+               aligned(4))) static uint8_t xmemDataToWriteBuffer[WRITE_SIZE_IN_BYTES]; /*!<
+                                                                                        * handling
+                                                                                        * unaligned
+                                                                                        * write
+                                                                                        */
 static void *xmemDataToReadBuf __attribute__((section(".internalRAM.bss")));
 __attribute__((section(".internalRAM.bss"),
-               aligned(4))) static uint8_t xmemDataToReadBuffer[READ_SIZE_IN_BYTES + 4]; /*!< handling
-                                                                                          * unaligned
-                                                                                          * read
-                                                                                          */
+               aligned(4))) static uint8_t xmemDataToReadBuffer[READ_SIZE_IN_BYTES]; /*!< handling
+                                                                                      * unaligned
+                                                                                      * read
+                                                                                      */
 
 extern uint8_t _Boot_report_address[];
 #define BOOT_REPORT_ADDR ((uint32_t)(_Boot_report_address))
@@ -662,8 +663,8 @@ int_fast16_t XMEMWFF3_read(XMEM_Handle handle, size_t offset, void *buffer, size
         uint32_t flashlogicAddr;
         uint32_t alignment;
 
-        /* Handling the constraint of reading from 4 Bytes aligned address */
-        alignment = offset % 4;
+        /* Handling the constraint of reading from 16 Bytes aligned address */
+        alignment = offset % ALIGN_IN_BYTES;
 
         /* Handle the constraint of reading multiples of 256 Bytes at a time. */
         while (remainingBytes >= READ_SIZE_IN_BYTES)
@@ -1076,8 +1077,8 @@ int_fast16_t XMEMWFF3_write(XMEM_Handle handle, size_t offset, void *buffer, siz
         int remainingBytes = size;
         uint32_t alignment;
 
-        /* Handling the constraint of writing from 256-byte aligned address to prevent sector crossing */
-        alignment = offset % WRITE_SIZE_IN_BYTES;
+        /* Handling the constraint of writing from 16-byte aligned address */
+        alignment = offset % ALIGN_IN_BYTES;
 
         /* Handle the constraint of writing multiples of 256 Bytes at a time. */
         while (remainingBytes >= WRITE_SIZE_IN_BYTES)
@@ -2202,6 +2203,206 @@ static void flashTypeSelection(void)
         .sectorSize    = 0x1000,
         .verifyBufSize = 256};
 
+    const FlashType BY25FQ32ES_TYPE = {
+
+        /* Operations */
+        .writeStigCfg.preStigCfg  = 1,
+        .writeStigCfg.postStigCfg = 0,
+        .readStigCfg.preStigCfg   = 0,
+        .readStigCfg.postStigCfg  = 0,
+        .eraseStigCfg.preStigCfg  = 1,
+        .eraseStigCfg.postStigCfg = 0,
+        .eraseStigCfg.StigCfg     = 1,
+
+        /* Enter STIG mode */
+        .enterStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .enterStigCfg[0].data    = 0x82080089,
+        .enterStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .enterStigCfg[1].data    = 0x0602220b,
+        .enterStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .enterStigCfg[2].data    = 0x00022002,
+
+        /* EXIT STIG mode */
+        .exitStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .exitStigCfg[0].data    = 0x82080089,
+        .exitStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .exitStigCfg[1].data    = 0x0602220b,
+        .exitStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .exitStigCfg[2].data    = 0x00022002,
+
+        /* Pre STIG configuration */
+        .writeStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.preStigOperation[0].data    = 0x06000001,
+        .eraseStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.preStigOperation[0].data    = 0x06000001,
+
+        /* Execute STIG operation */
+        .readStigCfg.stigOperation[0].address  = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .readStigCfg.stigOperation[0].data     = 0x0bba0300,
+        .writeStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.stigOperation[0].data    = 0x020ab000,
+        .eraseStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.stigOperation[0].data    = 0x200a0000,
+
+        /* Polling operation */
+        .pollingCfg.command        = 0x05900000,
+        .pollingCfg.timeOut        = 200,
+        .pollingCfg.NumOfIteration = 4,
+
+        /* General */
+        .sectorSize    = 0x1000,
+        .verifyBufSize = 256};
+
+    const FlashType BY25FQ64ES_TYPE = {
+
+        /* Operations */
+        .writeStigCfg.preStigCfg  = 1,
+        .writeStigCfg.postStigCfg = 0,
+        .readStigCfg.preStigCfg   = 0,
+        .readStigCfg.postStigCfg  = 0,
+        .eraseStigCfg.preStigCfg  = 1,
+        .eraseStigCfg.postStigCfg = 0,
+        .eraseStigCfg.StigCfg     = 1,
+
+        /* Enter STIG mode */
+        .enterStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .enterStigCfg[0].data    = 0x82080089,
+        .enterStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .enterStigCfg[1].data    = 0x0602220b,
+        .enterStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .enterStigCfg[2].data    = 0x00022002,
+
+        /* EXIT STIG mode */
+        .exitStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .exitStigCfg[0].data    = 0x82080089,
+        .exitStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .exitStigCfg[1].data    = 0x0602220b,
+        .exitStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .exitStigCfg[2].data    = 0x00022002,
+
+        /* Pre STIG configuration */
+        .writeStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.preStigOperation[0].data    = 0x06000001,
+        .eraseStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.preStigOperation[0].data    = 0x06000001,
+
+        /* Execute STIG operation */
+        .readStigCfg.stigOperation[0].address  = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .readStigCfg.stigOperation[0].data     = 0x0bba0300,
+        .writeStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.stigOperation[0].data    = 0x020ab000,
+        .eraseStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.stigOperation[0].data    = 0x200a0000,
+
+        /* Polling operation */
+        .pollingCfg.command        = 0x05900000,
+        .pollingCfg.timeOut        = 200,
+        .pollingCfg.NumOfIteration = 4,
+
+        /* General */
+        .sectorSize    = 0x1000,
+        .verifyBufSize = 256};
+
+    const FlashType BY25FQ128ES_TYPE = {
+
+        /* Operations */
+        .writeStigCfg.preStigCfg  = 1,
+        .writeStigCfg.postStigCfg = 0,
+        .readStigCfg.preStigCfg   = 0,
+        .readStigCfg.postStigCfg  = 0,
+        .eraseStigCfg.preStigCfg  = 1,
+        .eraseStigCfg.postStigCfg = 0,
+        .eraseStigCfg.StigCfg     = 1,
+
+        /* Enter STIG mode */
+        .enterStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .enterStigCfg[0].data    = 0x82080089,
+        .enterStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .enterStigCfg[1].data    = 0x0602220b,
+        .enterStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .enterStigCfg[2].data    = 0x00022002,
+
+        /* EXIT STIG mode */
+        .exitStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .exitStigCfg[0].data    = 0x82080089,
+        .exitStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .exitStigCfg[1].data    = 0x0602220b,
+        .exitStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .exitStigCfg[2].data    = 0x00022002,
+
+        /* Pre STIG configuration */
+        .writeStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.preStigOperation[0].data    = 0x06000001,
+        .eraseStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.preStigOperation[0].data    = 0x06000001,
+
+        /* Execute STIG operation */
+        .readStigCfg.stigOperation[0].address  = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .readStigCfg.stigOperation[0].data     = 0x0bba0300,
+        .writeStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.stigOperation[0].data    = 0x020ab000,
+        .eraseStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.stigOperation[0].data    = 0x200a0000,
+
+        /* Polling operation */
+        .pollingCfg.command        = 0x05900000,
+        .pollingCfg.timeOut        = 200,
+        .pollingCfg.NumOfIteration = 4,
+
+        /* General */
+        .sectorSize    = 0x1000,
+        .verifyBufSize = 256};
+
+    const FlashType BY25FQ256ES_TYPE = {
+
+        /* Operations */
+        .writeStigCfg.preStigCfg  = 1,
+        .writeStigCfg.postStigCfg = 0,
+        .readStigCfg.preStigCfg   = 0,
+        .readStigCfg.postStigCfg  = 0,
+        .eraseStigCfg.preStigCfg  = 1,
+        .eraseStigCfg.postStigCfg = 0,
+        .eraseStigCfg.StigCfg     = 1,
+
+        /* Enter STIG mode */
+        .enterStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .enterStigCfg[0].data    = 0x82080089,
+        .enterStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .enterStigCfg[1].data    = 0x0602220b,
+        .enterStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .enterStigCfg[2].data    = 0x00022002,
+
+        /* EXIT STIG mode */
+        .exitStigCfg[0].address = OSPI_REGS_BASE + OSPI_O_CONFIG,
+        .exitStigCfg[0].data    = 0x82080089,
+        .exitStigCfg[1].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_RD_CONFIG,
+        .exitStigCfg[1].data    = 0x0602220b,
+        .exitStigCfg[2].address = OSPI_REGS_BASE + OSPI_O_DEV_INSTR_WR_CONFIG,
+        .exitStigCfg[2].data    = 0x00022002,
+
+        /* Pre STIG configuration */
+        .writeStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.preStigOperation[0].data    = 0x06000001,
+        .eraseStigCfg.preStigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.preStigOperation[0].data    = 0x06000001,
+
+        /* Execute STIG operation */
+        .readStigCfg.stigOperation[0].address  = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .readStigCfg.stigOperation[0].data     = 0x0bba0300,
+        .writeStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .writeStigCfg.stigOperation[0].data    = 0x020ab000,
+        .eraseStigCfg.stigOperation[0].address = OSPI_REGS_BASE + OSPI_O_FLASH_CMD_CTRL,
+        .eraseStigCfg.stigOperation[0].data    = 0x200a0000,
+
+        /* Polling operation */
+        .pollingCfg.command        = 0x05900000,
+        .pollingCfg.timeOut        = 200,
+        .pollingCfg.NumOfIteration = 4,
+
+        /* General */
+        .sectorSize    = 0x1000,
+        .verifyBufSize = 256};
+
     /* Read data from shared memory */
     if (BOOT_REPORT_ADDR != 0 && BOOT_REPORT_ADDR >= 0x28000000)
     {
@@ -2216,43 +2417,36 @@ static void flashTypeSelection(void)
                     XMEMWFF3_hwAttrs.flashType = IS25WJ032F_TYPE;
                 }
                 break;
-
             case IS25WJ064F:
                 {
                     XMEMWFF3_hwAttrs.flashType = IS25WJ064F_TYPE;
                 }
                 break;
-
             case W25Q32JW:
                 {
                     XMEMWFF3_hwAttrs.flashType = W25Q32JW_TYPE;
                 }
                 break;
-
             case W25Q64JW:
                 {
                     XMEMWFF3_hwAttrs.flashType = W25Q64JW_TYPE;
                 }
                 break;
-
             case GD25LF32E:
                 {
                     XMEMWFF3_hwAttrs.flashType = GD25LF32E_TYPE;
                 }
                 break;
-
             case GD25LF64E:
                 {
                     XMEMWFF3_hwAttrs.flashType = GD25LF64E_TYPE;
                 }
                 break;
-
             case PY25Q32LB:
                 {
                     XMEMWFF3_hwAttrs.flashType = PY25Q32LB_TYPE;
                 }
                 break;
-
             case PY25Q64LB:
                 {
                     XMEMWFF3_hwAttrs.flashType = PY25Q64LB_TYPE;
@@ -2301,6 +2495,26 @@ static void flashTypeSelection(void)
             case W25Q12PW:
                 {
                     XMEMWFF3_hwAttrs.flashType = W25Q12PW_TYPE;
+                }
+                break;
+            case BY25FQ32ES:
+                {
+                    XMEMWFF3_hwAttrs.flashType = BY25FQ32ES_TYPE;
+                }
+                break;
+            case BY25FQ64ES:
+                {
+                    XMEMWFF3_hwAttrs.flashType = BY25FQ64ES_TYPE;
+                }
+                break;
+            case BY25FQ128ES:
+                {
+                    XMEMWFF3_hwAttrs.flashType = BY25FQ128ES_TYPE;
+                }
+                break;
+            case BY25FQ256ES:
+                {
+                    XMEMWFF3_hwAttrs.flashType = BY25FQ256ES_TYPE;
                 }
                 break;
 

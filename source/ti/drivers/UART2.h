@@ -791,7 +791,7 @@ extern size_t UART2_getRxCount(UART2_Handle handle);
  *
  *  @sa     UART2_close()
  */
-extern UART2_Handle UART2_open(uint_least8_t index, UART2_Params *params);
+extern UART2_Handle UART2_open(uint_least8_t index, const UART2_Params *params);
 
 /*!
  *  @brief  Function to initialize the UART2_Params struct to its defaults

@@ -44,7 +44,7 @@
 #include <third_party/hsmddk/include/Kit/DriverFramework/Basic_Defs_API/incl/basic_defs.h>
 #include <third_party/hsmddk/include/Kit/EIP130/DomainHelper/incl/eip130_domain_ecc_curves.h>
 
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 
 #ifndef EIP130DOMAIN_ECC_CURVES_192
 // #define EIP130DOMAIN_ECC_CURVES_192
@@ -56,9 +56,9 @@
 // #define EIP130DOMAIN_ECC_CURVES_224
 #endif
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     /* Place curves in internal RAM so they are accessible to the HSM.
-     * FLASH and PSRAM is not accessible to the HSM on CC35XX devices.
+     * FLASH and PSRAM is not accessible to the HSM on WFF3 devices.
      */
     #define LOCATION_SPECIFIER __attribute__((aligned(4), section(".internalRAM.data")))
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)

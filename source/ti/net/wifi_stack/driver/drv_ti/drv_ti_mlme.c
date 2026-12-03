@@ -97,7 +97,7 @@
 #define MAX_AUTH_MSG_LEN        (MAX_EXTRA_IES_LEN + AUTH_MSG_HEADER_LEN)
 
 
-#define TX_COMPLETE_TIMEOUT     (1000)
+#define TX_COMPLETE_TIMEOUT_MS  (4000)
 
 
 // ============================================================================
@@ -408,6 +408,12 @@ int32_t ti_drv_txAssocReqPacket(ti_driver_ifData_t *apDrv,
             // Prepare the packet
             CmeTxDesc_t *pDesc = (CmeTxDesc_t *)apDrv->pAssocInfo->pDescriptor;
 
+            if (NULL == pDesc)
+            {
+                MLME_REPORT_PRINT_ERROR("\n\rti_drv_txAssocReqPacket: ERROR resend descriptor is NULL \n\r");
+                return NOK;
+            }
+
             /* allocate descriptor and payload */
             extraHThdr = IEEE80211_HT_CTL_LEN; // Add 4 bytes gap, may be filled later on by the PMAC
             total_len = sizeof(NAB_tx_header_t)+ sizeof(TxIfDescriptor_t) + sizeof(dot11_mgmtHeader_t) + extraHThdr + pDesc->uPayloadLen;
@@ -609,7 +615,7 @@ int32_t ti_drv_txAssocReqPacket(ti_driver_ifData_t *apDrv,
         pDot11PowerCapability->hdr.eleId = DOT11_CAPABILITY_ELE_ID;
         pDot11PowerCapability->hdr.eleLen = DOT11_CAPABILITY_ELE_LEN;
         pDot11PowerCapability->minTxPower = WLAN_MIN_TX_POWER_DBM;
-        if (TRUE == regulatoryDomain_getChMaxPower(apChannel, &maxTxPower))
+        if (TRUE == regulatoryDomain_getChMaxPower(apChannel, &maxTxPower, NULL))
         {
             pDot11PowerCapability->maxTxPower = maxTxPower;
         }
@@ -657,33 +663,35 @@ int32_t ti_drv_txAssocReqPacket(ti_driver_ifData_t *apDrv,
     }
  
 
-#ifndef DISABLE_WIFI6
-    /* VHT (WiFi5) and HE (WiFi6) are not yet separated - both guarded by DISABLE_WIFI6.
-     * WiFi5 certification is mandatory for WiFi6 certification.
-     * When Wifi5 will need to be implemented a separate guard for VHT (WiFi5) is needed. */
     //if channel is 5GHZ, then add VHT Support
     if(!(is_bg_channel(apChannel)))
     {
-        if((band_cfg == L2_CFG_BAND_ONLY_5GHZ) || (band_cfg == L2_CFG_BAND_BOTH))    
+        if((band_cfg == L2_CFG_BAND_ONLY_5GHZ) || (band_cfg == L2_CFG_BAND_BOTH))
         {
+#ifndef DISABLE_WIFI6
+            /* VHT (WiFi5) and HE (WiFi6) are not yet separated - both guarded by DISABLE_WIFI6.
+             * WiFi5 certification is mandatory for WiFi6 certification.
+             * When Wifi5 will need to be implemented a separate guard for VHT (WiFi5) is needed. */
             if(FALSE != (pCandidateDesc->mVhtCapabilitesPresent && l2_cfg_isStaHeEnabled() && !(l2_GetWirelessProto()) ))
             {
-        
+
                 if ( (CIPHER_SUITE_TKIP != cipherSuite) && (CIPHER_SUITE_WEP != cipherSuite) )
                 {
                     len = l2_cfgBuildVhtCapabilitiesIe(apDrv->roleId, pPack);
                     pPack += len;
                     actualSize += len;
                     GTRACE(GRP_DRIVER_CC33, "added VHT capabilities Size %d", actualSize);
-        
+
                     len = l2_cfgBuildOperatingModeNotifcationIe(apDrv->roleId, pPack);
                     pPack += len;
                     actualSize += len;
                     GTRACE(GRP_DRIVER_CC33, "added Operating Mode Notification Size %d", actualSize);
                 }
             }
+#endif
         }
     }
+#ifndef DISABLE_WIFI6
     isHeConnection = l2_cfg_isStaHeEnabled() && !(l2_GetWirelessProto()) &&
                     (FALSE != pCandidateDesc->mHeCapabilitiesPresent) &&
                     (FALSE != pCandidateDesc->mHeOperationPresent);
@@ -961,12 +969,13 @@ int32_t ti_drv_txDeauthDisassocPacket(ti_driver_ifData_t *apDrv,
         link = udataNet_GetTxMgmtLink(TIWDRV_NETIF_ID_SAP, (uint8_t *)apBssid);
     }
 
-    if (INVALID_LINK == link)
+    if ((INVALID_LINK == link) || (link >= WLANLINKS_MAX_LINKS))
     {
-        MLME_REPORT_PRINT_ERROR("\n\rERROR ti_drv_txDeauthDisassocPacket: ERROR unsupported link id %d \n\r", pkt->link);
+        MLME_REPORT_PRINT_ERROR("\n\rERROR ti_drv_txDeauthDisassocPacket: ERROR unsupported link id %d \n\r", link);
         GTRACE(GRP_DRIVER_CC33, "ti_drv_txDeauthDisassocPacket: ERROR No valid hlid was found!  NetifId = %d", link);
         return NOK;
     }
+
     //identify if encripted mgmt frame only if not broadcast
     if (txCtrlParams_GetMgmtEncryptMode(link) && !MAC_MULTICAST((uint8_t *)apBssid))
     {
@@ -1067,11 +1076,17 @@ int32_t ti_drv_txDeauthDisassocPacket(ti_driver_ifData_t *apDrv,
         goto fail;
     }
 
-    osiRetVal = osi_SyncObjWait(&gtxCompleteSyncObj, TX_COMPLETE_TIMEOUT);
+    osiRetVal = osi_SyncObjWait(&gtxCompleteSyncObj, TX_COMPLETE_TIMEOUT_MS); // Note: in fw tx expiry is 2 sec 
     if (OSI_OK != osiRetVal)
     {
         GTRACE(GRP_GENERAL_ERROR, "ERROR: osi_SyncObjectWait failed, rc = %d", osiRetVal);
         MLME_REPORT_PRINT_ERROR("\n\rERROR: osi_SyncObjectWait failed, rc = %d", osiRetVal);
+        if (!gFwCrashOccurred)
+        {
+            /* TX completions not arriving - FW is unresponsive; mark to skip blocking FW commands (e.g. CMD_ROLE_STOP) */
+            MLME_REPORT_PRINT_ERROR("\n\rTX completions not arriving - FW is unresponsive; mark to skip blocking FW CMD_ROLE_STOP command");
+            gFwCrashOccurred = 1;
+        }
         if (gFwCrashOccurred && pkt != NULL)
         {
             TTxCtrlBlk *pPktCtrlBlk = udataNet_ExtractTxCtrlBlkFromDesc(pkt);
@@ -1086,9 +1101,6 @@ int32_t ti_drv_txDeauthDisassocPacket(ti_driver_ifData_t *apDrv,
     }
 
  fail:
-    MLME_REPORT_PRINT("\n\rdrv_ti_mlme:ti_drv_txDeauthDisassocPacket send done ret:%d ",ret);
-
-
     return ret;
 }
 
@@ -1906,8 +1918,8 @@ int32_t getWmmConfig(struct ieee802_11_elems *apParsedElems,    // IN  - points 
         GTRACE(GRP_DRIVER_CC33, "WMM IE OUI is OK, checking WME params");
 
         if( ( (*(uint8_t *)(pWmmData+3)) == dot11_WME_OUI_TYPE ) &&
-            ( (*(uint8_t *)(pWmmData+4)) == dot11_WME_OUI_SUB_TYPE_PARAMS_IE ) ||
-            ( (*(uint8_t *)(pWmmData+4)) == dot11_WME_OUI_SUB_TYPE_IE  ) )
+            ( ( (*(uint8_t *)(pWmmData+4)) == dot11_WME_OUI_SUB_TYPE_PARAMS_IE ) ||
+              ( (*(uint8_t *)(pWmmData+4)) == dot11_WME_OUI_SUB_TYPE_IE  ) ) )
         {
 
             GTRACE(GRP_DRIVER_CC33, "WME OUI type & sub type are OK, checking WME params");
@@ -1951,8 +1963,6 @@ void finalizeStaDisconnect(ti_driver_ifData_t *apDrv, uint32_t aCaller)
 	// update power state
 
     GTRACE(GRP_DRIVER_CC33, "finalizeStaDisconnect activated from %d", aCaller);
-    MLME_REPORT_PRINT("\n\rfinalize StaDisconnect ");
-
 
     if(FALSE == apDrv->roleStarted)
     {

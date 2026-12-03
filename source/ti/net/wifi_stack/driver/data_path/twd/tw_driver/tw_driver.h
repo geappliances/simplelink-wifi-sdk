@@ -353,6 +353,9 @@ typedef enum
 #define TX_CTRL_FLAG_MULTICAST             0x0004  /* A multicast ethernet packet */
 #define TX_CTRL_FLAG_BROADCAST             0x0008  /* A broadcast ethernet packet */
 #define TX_CTRL_FLAG_HDR_BUILD             0x0010  /* Set after the packet header is build */
+#ifdef TI_ZERO_COPY_TX
+#define TX_CTRL_FLAG_LWIP_PBUF             0x0020  /* pInputPkt points into lwIP pbuf payload; free via pbuf_free not os_free */
+#endif /* TI_ZERO_COPY_TX */
 
 
 #define IS_PKT_TYPE_IF_ROLE_AP(pPktCtrlBlk)      ((pPktCtrlBlk)->tTxPktParams.uRoleType == ROLE_AP)
@@ -410,7 +413,7 @@ typedef enum
 /* Data body max length */
 #define MAX_DATA_BODY_LENGTH            4096
 
-#define CTRL_BLK_ENTRIES_NUM                             120// was 120 but memory reduction for MX is required
+#define CTRL_BLK_ENTRIES_NUM                             100 /* increased from 90: 84 data + 16 mgmt; extra headroom for 4-stream 2-role concurrent TX (OSPREY_MX-2445) */
 #define CTRL_BLK_ENTRIES_FOR_DATA_NUM                    (CTRL_BLK_ENTRIES_NUM-16) //means kept for mgmt
 
 
@@ -720,6 +723,9 @@ typedef struct
     uint32_t    uAcPendTXDataDone;        /**<frame was enqueued and it is pending TX >**/
     uint8_t     extraSpareKeyCount;/* number of keys requiring extra spare mem-blocks                           */ 
     Bool_e      isNullDataFrame;  /**< Indicates whether the frame is a data frame with no payload              */
+#ifdef TI_ZERO_COPY_TX
+    void       *pLwipPbuf;        /**< non-NULL when pInputPkt is a lwIP pbuf payload; freed via tcpip_callback(pbuf_free) */
+#endif /* TI_ZERO_COPY_TX */
 } TTxPktParams;
 
 

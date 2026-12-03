@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2020, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -115,7 +115,7 @@ void ADC_init(void)
 /*
  *  ======== ADC_open ========
  */
-ADC_Handle ADC_open(uint_least8_t index, ADC_Params *params)
+ADC_Handle ADC_open(uint_least8_t index, const ADC_Params *params)
 {
     ADC_Handle handle = NULL;
 
@@ -124,7 +124,7 @@ ADC_Handle ADC_open(uint_least8_t index, ADC_Params *params)
         /* If params are NULL use defaults */
         if (params == NULL)
         {
-            params = (ADC_Params *)&ADC_defaultParams;
+            params = &ADC_defaultParams;
         }
 
         /* Get handle for this driver instance */

@@ -84,7 +84,7 @@
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/Adapter_mbedTLS/incl/platform.h>
 #include <third_party/hsmddk/include/Kit/EIP130/TokenHelper/incl/eip130_token_pk.h> // generate public key token
 #include <third_party/hsmddk/include/Config/cs_mbedtls.h>
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 
 #ifdef PSA_ENABLE_DEBUG_FUNCTIONS
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/adapter_psa_debug.h>
@@ -94,6 +94,15 @@
 /*----------------------------------------------------------------------------
  * Definitions and macros
  */
+
+/** RSA keys are parsed from DER and stored in VaultIP HW format only on devices with HSM RSA
+ * acceleration. On other devices, RSA keys are stored as DER for the SW (mbedTLS) implementation.
+ */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+#define PSA_RSA_HW_KEY_FORMAT 1
+#else
+#define PSA_RSA_HW_KEY_FORMAT 0
+#endif
 
 /** Maximum length of SHA1/SHA224/SHA256 HMAC keys */
 #define PSA_SYM_ALGO_MAX_HMAC_SHA2_KEY_SIZE     (512U / 8U)
@@ -113,11 +122,6 @@ extern const size_t MBEDTLS_KEY_PERSISTENT_COUNT;
 #define COPROCESSOR_ASSET_POLICY_FLAGS (EIP130_ASSET_POLICY_PRIVATEDATA | EIP130_ASSET_POLICY_NONMODIFIABLE | \
                                         EIP130_ASSET_POLICY_COPROIFC)
 
-/** Global value to not use ASN1DER - allowing for potential future configuration by
- * the application.
- */
-static size_t bypassASN1DER = 1;
-
 /* Physical tokens used when generating key pair or public key */
 static Eip130Token_Command_t CommandToken;
 static Eip130Token_Result_t ResultToken;
@@ -136,21 +140,22 @@ extern psa_key_context_t gl_PSA_Key[];
  * Alternatively, it can hold randomly generated key material or key material to be copied.
  * For asymmetric keys, the larger buffer is used to hold the HSM-formatted key material
  * so that it can be imported and used as an asset for public key cryptography. The largest
- * public key supported is a component form NISTP-521 public key. The 521-bit curve length
+ * key supported is an RSA key pair of 3072 bits. That bit length
  * must be converted to a word boundary, multiplied by number of bytes per word, and
  * added by 4 bytes for the additional header word per component. Since there are two components
- * in the public key, multiply the whole prior value by 2. We must add additional bytes for the
+ * in the key, multiply the whole prior value by 2. We must add additional bytes for the
  * wrapping involved with key blobs.
  */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 __attribute__((section(".internalRAM.bss"), aligned(4)))
 #endif
-static uint8_t KeyDataBuffer[PSA_KEYBLOB_ADDITIONAL_BYTES + (2U * (PSA_ASYM_DATA_VHEADER + (4U * ((521U + 31U) / 32U))))];
+static uint8_t KeyDataBuffer[PSA_KEYBLOB_ADDITIONAL_BYTES +
+    (2U * (PSA_ASYM_DATA_VHEADER + (4U * (3072 / 32U))))];
 
 /* 32 bytes is the size of the largest symmetric key supported. This second buffer would only be
  * used to hold key material for a decryption key blob for a given symmetric key.
  */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 __attribute__((section(".internalRAM.bss"), aligned(4)))
 #endif
 static uint8_t KeyDataBuffer2[PSA_KEYBLOB_ADDITIONAL_BYTES + 32];
@@ -521,6 +526,53 @@ local_AsymBigIntToHW(const uint8_t * const pData,
     }
 }
 
+/*----------------------------------------------------------------------------
+ * local_AsymRsaExponentToHW
+ *
+ * Converts an RSA exponent (public or private) to a VaultIP HW sub-vector component. Unlike
+ * local_AsymBigIntToHW(), the declared component size (and therefore the zero-padded component
+ * width) is always the modulus size in bits, even though the exponent itself is usually much
+ * shorter (e.g. a 3-byte public exponent for a 3072-bit modulus).
+ */
+static void
+local_AsymRsaExponentToHW(const uint8_t * const pData,
+                          const size_t ExponentSizeBits,
+                          const size_t ModulusSizeBits,
+                          const uint8_t BeginItem,
+                          const uint8_t Items,
+                          uint8_t * pBlob)
+{
+    uint32_t ComponentSizeBytes = PSA_ASYM_DATA_SIZE_B2WB(ModulusSizeBits);
+    uint32_t CopySize = (uint32_t)PSA_BITS_TO_BYTES(ExponentSizeBits);
+
+    pBlob[0] = (uint8_t)(ModulusSizeBits);
+    pBlob[1] = (uint8_t)(ModulusSizeBits >> 8);
+    pBlob[2] = (uint8_t)(BeginItem);
+    pBlob[3] = (uint8_t)(Items);
+
+    if (CopySize > ComponentSizeBytes)
+    {
+        /* Prevent buffer overrun */
+        LOG_WARN("Warning: Truncated BigInt data to HW conversion (%u > %u)\n",
+                 CopySize, ComponentSizeBytes);
+        CopySize = ComponentSizeBytes;
+    }
+    else
+    {
+        /* MISRA - Intentionally empty */
+    }
+
+    psaInt_ReverseMemCpy(&pBlob[PSA_ASYM_DATA_VHEADER], pData, CopySize);
+
+    if (ComponentSizeBytes > CopySize)
+    {
+        (void)memset(&pBlob[PSA_ASYM_DATA_VHEADER + CopySize], 0, ComponentSizeBytes - CopySize);
+    }
+    else
+    {
+        /* MISRA - Intentionally empty */
+    }
+}
 
 /*----------------------------------------------------------------------------
  * local_AsymBigIntPointToHW
@@ -1273,8 +1325,13 @@ local_AsymKeyType(const size_t PersistentItemSize,
 
                     if (PSA_ALG_IS_RSA_PSS(attributes->MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg)))
                     {
+                        /* Only the modulus and private exponent are parsed (no p/q), so this is
+                         * always the 2-component (N, D) vector, never the 4-component DPA-protected
+                         * form - the asset policy must declare Non-DPA to match.
+                         */
                         *AssetPolicy |= EIP130_ASSET_POLICY_PRIVATEDATA |
-                                        EIP130_ASSET_POLICY_ACA_RSAPSS;
+                                        EIP130_ASSET_POLICY_ACA_RSAPSS |
+                                        EIP130_ASSET_POLICY_AC_NDPA;
 
                         if (0U == PersistentItemSize)
                         {
@@ -1289,8 +1346,13 @@ local_AsymKeyType(const size_t PersistentItemSize,
                     }
                     else if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(attributes->MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg)))
                     {
+                        /* Only the modulus and private exponent are parsed (no p/q), so this is
+                         * always the 2-component (N, D) vector, never the 4-component DPA-protected
+                         * form - the asset policy must declare Non-DPA to match.
+                         */
                         *AssetPolicy |= EIP130_ASSET_POLICY_PRIVATEDATA |
-                                        EIP130_ASSET_POLICY_ACA_RSAPKCS1V15;
+                                        EIP130_ASSET_POLICY_ACA_RSAPKCS1V15 |
+                                        EIP130_ASSET_POLICY_AC_NDPA;
 
                         if (0U == PersistentItemSize)
                         {
@@ -1320,7 +1382,9 @@ local_AsymKeyType(const size_t PersistentItemSize,
                             }
                             else
                             {
-                                /* Convert to VaultIP HW format */
+                                exponent_size = PSA_BYTES_TO_BITS(PrvExponent.Length);
+
+                                /* Convert to VaultIP HW format. */
                                 if ((NULL == pOutputData) ||
                                     (NULL == pOutputDataLength) ||
                                     (*pOutputDataLength < (2U * PSA_ASYM_DATA_SIZE_VWB(*modulus_size))))
@@ -1332,9 +1396,9 @@ local_AsymKeyType(const size_t PersistentItemSize,
                                     *pOutputDataLength = 2U * PSA_ASYM_DATA_SIZE_VWB(*modulus_size);
                                     local_AsymBigIntToHW(Modulus.pData, *modulus_size,
                                                          0, 2, pOutputData);
-                                    local_AsymBigIntToHW(PrvExponent.pData, *modulus_size,
-                                                         1, 2, &pOutputData[PSA_ASYM_DATA_VHEADER +
-                                                         Modulus.Length]);
+                                    local_AsymRsaExponentToHW(PrvExponent.pData, exponent_size, *modulus_size,
+                                                              1, 2, &pOutputData[PSA_ASYM_DATA_VHEADER +
+                                                                                 Modulus.Length]);
                                 }
                             }
                         }
@@ -1373,22 +1437,27 @@ local_AsymKeyType(const size_t PersistentItemSize,
                 {
                     uint8_t fPSS;
 
-                    if (0U == PersistentItemSize)
+                    /* The bare PKCS#1 RSAPublicKey encoding carries no algorithm identifier, so
+                     * whether this key is used for PSS or PKCS1v15 comes from the key's declared
+                     * policy rather than the DER content.
+                     */
+                    if (PSA_ALG_IS_RSA_PSS(attributes->MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg)))
                     {
-                        funcres = PSAInt_AsymParse_RSA_PubKey(data, data_length,
-                                                              &Modulus, &PubExponent,
-                                                              &fPSS);
+                        fPSS = 255U;
                     }
                     else
                     {
-                        if (PSA_ALG_IS_RSA_PSS(attributes->MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg)))
-                        {
-                            fPSS = 255U;
-                        }
-                        else
-                        {
-                            fPSS = 0U;
-                        }
+                        fPSS = 0U;
+                    }
+
+                    if (0U == PersistentItemSize)
+                    {
+                        funcres = PSAInt_AsymParse_RSA_Pubkey_PKCS1(data, data_length,
+                                                                    &Modulus, &PubExponent);
+                    }
+                    else
+                    {
+                        /* MISRA - Intentially empty */
                     }
                     if (PSA_SUCCESS == funcres)
                     {
@@ -1440,23 +1509,21 @@ local_AsymKeyType(const size_t PersistentItemSize,
                             {
                                 exponent_size = PSA_BYTES_TO_BITS(PubExponent.Length);
 
-                                /* Convert to VaultIP HW format */
+                                /* Convert to VaultIP HW format. */
                                 if ((NULL == pOutputData) ||
                                     (NULL == pOutputDataLength) ||
-                                    (*pOutputDataLength < (PSA_ASYM_DATA_SIZE_VWB(*modulus_size) +
-                                                           PSA_ASYM_DATA_SIZE_VWB(exponent_size))))
+                                    (*pOutputDataLength < (2U * PSA_ASYM_DATA_SIZE_VWB(*modulus_size))))
                                 {
                                     funcres = PSA_ERROR_BUFFER_TOO_SMALL;
                                 }
                                 else
                                 {
-                                    *pOutputDataLength = (PSA_ASYM_DATA_SIZE_VWB(*modulus_size) +
-                                                          PSA_ASYM_DATA_SIZE_VWB(exponent_size));
+                                    *pOutputDataLength = 2U * PSA_ASYM_DATA_SIZE_VWB(*modulus_size);
                                     local_AsymBigIntToHW(Modulus.pData, *modulus_size,
                                                          0, 2, pOutputData);
-                                    local_AsymBigIntToHW(PubExponent.pData, exponent_size,
-                                                         1, 2, &pOutputData[PSA_ASYM_DATA_VHEADER +
-                                                                            Modulus.Length]);
+                                    local_AsymRsaExponentToHW(PubExponent.pData, exponent_size, *modulus_size,
+                                                              1, 2, &pOutputData[PSA_ASYM_DATA_VHEADER +
+                                                                                 Modulus.Length]);
                                 }
                             }
                         }
@@ -2843,6 +2910,10 @@ local_AsymKeyGenPub(PsaAssetId_t PrvKeyAssetId,
      */
     psa_status_t removalResult;
     uint8_t octetBytePresent = 0;
+    /* local_AsymKeyGenPub is never used for RSA DER-encoded key import, so ASN.1 DER parsing is
+     * always bypassed here.
+     */
+    const size_t bypassASN1DER = 1;
 
     /* If the caller requests an asset, the asset must be loaded from component form so componentFormat should
      * be true. However, if the caller requests plaintext, it could be in either component or octet form, depending
@@ -3151,6 +3222,70 @@ local_AsymKeyGenPub(PsaAssetId_t PrvKeyAssetId,
     return funcres;
 }
 
+/*----------------------------------------------------------------------------
+ * local_FreeAsset
+ *
+ * Releases/Frees a single asset from VaultIP/HSM.
+ */
+static inline psa_status_t local_FreeAsset(PsaAssetId_t * pAssetId)
+{
+    psa_status_t funcres = PSA_ERROR_BAD_STATE;
+
+    if (NULL != pAssetId)
+    {
+        if (PSA_ASSETID_INVALID == *pAssetId)
+        {
+            /* Asset ID is already invalid, nothing to free */
+            funcres = PSA_SUCCESS;
+        }
+        else
+        {
+            funcres = psaInt_AssetFree(*pAssetId);
+
+            if (PSA_SUCCESS == funcres)
+            {
+                *pAssetId = PSA_ASSETID_INVALID;
+            }
+        }
+    }
+    else
+    {
+        funcres = PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    return funcres;
+}
+
+/*----------------------------------------------------------------------------
+ * local_FreeKeyAssets
+ *
+ * Releases/Frees the assets associated with a key from VaultIP/HSM.
+ */
+static psa_status_t
+local_FreeKeyAssets(psa_key_context_t * pKey)
+{
+    psa_status_t funcres = PSA_ERROR_BAD_STATE;
+    psa_status_t removalResult;
+
+    if (NULL != pKey)
+    {
+        funcres = local_FreeAsset(&pKey->key_assetId);
+
+        /* Always attempt removal of the second asset */
+        removalResult = local_FreeAsset(&pKey->key_assetId2);
+
+        if ((PSA_SUCCESS != removalResult) && (PSA_SUCCESS == funcres))
+        {
+            funcres = removalResult;
+        }
+    }
+    else
+    {
+        funcres = PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    return funcres;
+}
 
 /*----------------------------------------------------------------------------
  * local_GetFreeKeyEntry
@@ -3256,25 +3391,30 @@ local_GetFreeKeyEntry(uint32_t * index, psa_key_persistence_t persistence)
         /* persistentOverwriteIndex is only valid when the provided persistence
          * is DEFAULT, which is desired. The persistent key being replaced
          * in KeyStore RAM has its key material cached here, and
-         * it should be removed.
+         * it should be removed along with any associate assets.
          */
-        if (NULL != gl_PSA_Key[persistentOverwriteIndex].key)
+        funcres = local_FreeKeyAssets(&gl_PSA_Key[persistentOverwriteIndex]);
+
+        if (PSA_SUCCESS == funcres)
         {
-            /* Remove the volatile entry */
-            psaInt_mbedtls_free(gl_PSA_Key[persistentOverwriteIndex].key);
+            if (NULL != gl_PSA_Key[persistentOverwriteIndex].key)
+            {
+                /* Remove the volatile entry */
+                psaInt_mbedtls_free(gl_PSA_Key[persistentOverwriteIndex].key);
+            }
+
+            if (NULL != gl_PSA_Key[persistentOverwriteIndex].key2)
+            {
+                /* Remove the volatile entry */
+                psaInt_mbedtls_free(gl_PSA_Key[persistentOverwriteIndex].key2);
+            }
+
+            /* Make sure that the key entry is cleared */
+            (void)memset(&gl_PSA_Key[persistentOverwriteIndex], 0, sizeof(psa_key_context_t));
+
+            gl_PSA_Key[persistentOverwriteIndex].fAllocated = 255U;
+            *index = persistentOverwriteIndex;
         }
-
-        if (NULL != gl_PSA_Key[persistentOverwriteIndex].key2)
-        {
-            /* Remove the volatile entry */
-            psaInt_mbedtls_free(gl_PSA_Key[persistentOverwriteIndex].key2);
-        }
-
-        /* Make sure that the key entry is cleared */
-        (void)memset(&gl_PSA_Key[persistentOverwriteIndex], 0, sizeof(psa_key_context_t));
-
-        gl_PSA_Key[persistentOverwriteIndex].fAllocated = 255U;
-        *index = persistentOverwriteIndex;
     }
     else
     {
@@ -3298,11 +3438,6 @@ static psa_status_t
 local_RemoveKey(psa_key_context_t * pKey)
 {
     psa_status_t funcres = PSA_SUCCESS;
-    /* removalResult is used in cases where funcres already reflects a failure, but the cleanup
-     * process is not guaranteed to succeed. removalResult will overwrite funcres when cleanup
-     * fails - but if it succeeds, we must not replace the original error condition in funcres.
-     */
-    psa_status_t removalResult;
     mbedtls_svc_key_id_t key = pKey->attributes.MBEDTLS_PRIVATE(id);
     psa_key_persistence_t key_persistence = PSA_KEY_LIFETIME_GET_PERSISTENCE(pKey->attributes.MBEDTLS_PRIVATE(lifetime));
     psa_storage_uid_t UId;
@@ -3319,52 +3454,20 @@ local_RemoveKey(psa_key_context_t * pKey)
     }
     else
     {
-        if (PSA_ASSETID_INVALID != pKey->key_assetId)
-        {
-            /* Remove the HSM Asset Store entry */
-            removalResult = psaInt_AssetFree(pKey->key_assetId);
-            if (removalResult != PSA_SUCCESS)
-            {
-                funcres = removalResult;
-            }
-        }
-        else
-        {
-            /* MISRA - Intentially empty */
-        }
-
-        if (PSA_ASSETID_INVALID != pKey->key_assetId2)
-        {
-            /* Remove the HSM Asset Store entry */
-            removalResult = psaInt_AssetFree(pKey->key_assetId2);
-            if (removalResult != PSA_SUCCESS)
-            {
-                funcres = removalResult;
-            }
-        }
-        else
-        {
-            /* MISRA - Intentially empty */
-        }
+        funcres = local_FreeKeyAssets(pKey);
 
         if (NULL != pKey->key)
         {
             /* Remove the volatile entry */
             psaInt_mbedtls_free(pKey->key);
-        }
-        else
-        {
-            /* MISRA - Intentially empty */
+            pKey->key = NULL;
         }
 
         if (NULL != pKey->key2)
         {
             /* Remove the volatile entry */
             psaInt_mbedtls_free(pKey->key2);
-        }
-        else
-        {
-            /* MISRA - Intentially empty */
+            pKey->key2 = NULL;
         }
 
         /* Keys with volatile or HSM Asset Store persistence need not perform any releases from KeyStore NVM. Also,
@@ -3376,10 +3479,6 @@ local_RemoveKey(psa_key_context_t * pKey)
             /* Remove the persistent entry */
             UId = psa_its_identifier_of_slot(key);
             funcres = psaInt_KeyStore_PersistentRelease(UId);
-        }
-        else
-        {
-            /* MISRA - Intentially empty */
         }
 
         if (PSA_SUCCESS == funcres)
@@ -3650,12 +3749,12 @@ psaInt_KeyMgmtGetKey(mbedtls_svc_key_id_t key,
                 iakIsPreProvisioned = true;
             }
         }
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-        /* Do nothing specific for CC35XX. */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+        /* Do nothing specific for WFF3. */
 #else
     #error "Device family not currently supported"
 #endif
-        /* For CC35XX, the IAK does not yet exist & cannot be pre-provisioned.
+        /* For WFF3, the IAK does not yet exist & cannot be pre-provisioned.
          * This boolean will always be false from its initialization at the
          * top of the function.
          */
@@ -3818,8 +3917,8 @@ psaInt_KeyMgmtGetKey(mbedtls_svc_key_id_t key,
          */
         funcres = KeyMgmt_getPreProvisionedKey(key, &pEntry);
     }
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-        /* Do nothing specific for CC35XX. */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+        /* Do nothing specific for WFF3. */
 #else
     #error "Device family not currently supported"
 #endif
@@ -3871,6 +3970,7 @@ psaInt_KeyMgmtLoadKey(psa_key_context_t * pKey,
     /* Reassigned in the case that there are two asset IDs involved with a symmetric key. */
     PsaAssetId_t * pKeyAssetId;
     PsaPolicyMask_t AssetPolicy;
+    size_t bypassASN1DER = 1;
     bool pubKeyGenerated = false;
     uint8_t fECDH = 0U;
     uint8_t CurveFamily = 0U;
@@ -3907,6 +4007,17 @@ psaInt_KeyMgmtLoadKey(psa_key_context_t * pKey,
             else if (PSA_KEY_TYPE_IS_ASYMMETRIC(pKey->attributes.MBEDTLS_PRIVATE(type)))
             {
                 size_t KeyDataBufferSize = sizeof(KeyDataBuffer);
+
+#if PSA_RSA_HW_KEY_FORMAT
+                if (PSA_KEY_TYPE_IS_RSA(pKey->attributes.MBEDTLS_PRIVATE(type)))
+                {
+                    /* pKey->key holds the original ASN.1 DER-encoded RSA key material, which must
+                     * be parsed and converted to VaultIP HW format for use in this crypto operation.
+                     */
+                    bypassASN1DER = 0;
+                }
+#endif
+
                 funcres = local_AsymKeyType(bypassASN1DER, &pKey->attributes,
                                             false, pKey->key, pKey->key_size,
                                             KeyDataBuffer, &KeyDataBufferSize,
@@ -4301,7 +4412,6 @@ exit:
     return funcres;
 }
 
-
 /*----------------------------------------------------------------------------
  * psaInt_KeyMgmtReleaseKey
  *
@@ -4310,33 +4420,25 @@ exit:
 psa_status_t
 psaInt_KeyMgmtReleaseKey(psa_key_context_t * pKey)
 {
-    psa_status_t funcres;
+    psa_status_t funcres = PSA_ERROR_BAD_STATE;
     psa_key_persistence_t persistence;
 
     if (NULL != pKey)
     {
-        if (pKey->key_assetId != PSA_ASSETID_INVALID)
-        {
-            funcres = psaInt_AssetFree(pKey->key_assetId);
-            pKey->key_assetId = PSA_ASSETID_INVALID;
+        funcres = local_FreeKeyAssets(pKey);
 
-            persistence = PSA_KEY_LIFETIME_GET_PERSISTENCE(pKey->attributes.MBEDTLS_PRIVATE(lifetime));
-            if (persistence == PSA_KEY_PERSISTENCE_HSM_ASSET_STORE)
-            {
-                /* If the persistence is PSA_KEY_PERSISTENCE_HSM_ASSET_STORE, then there is no use for the key entry once
-                 * the key has been removed from the asset store.
-                 */
-                (void)memset(pKey, 0, sizeof(psa_key_context_t));
-            }
-            else
-            {
-                /* Nothing to do. If the key has a different persistence, then there is still valuable data stored in cache. */
-            }
+        persistence = PSA_KEY_LIFETIME_GET_PERSISTENCE(pKey->attributes.MBEDTLS_PRIVATE(lifetime));
+
+        if (PSA_KEY_PERSISTENCE_HSM_ASSET_STORE == persistence)
+        {
+            /* If the persistence is PSA_KEY_PERSISTENCE_HSM_ASSET_STORE, then there is no use for the key entry once
+             * the key has been removed from the asset store.
+             */
+            (void)memset(pKey, 0, sizeof(psa_key_context_t));
         }
         else
         {
-            /* Key is already not in the Asset Store */
-            funcres = PSA_SUCCESS;
+            /* Nothing to do. If the key has a different persistence, then there is still valuable data stored in cache. */
         }
     }
     else
@@ -4573,6 +4675,10 @@ psaInt_KeyMgmtDeriveKey(const psa_key_attributes_t * attributes,
     psa_key_type_t key_usage = attributes->MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(usage);
     psa_key_id_t derivationKeyID;
     psa_key_id_t derivedKeyID;
+    /* Key derivation never has ASN.1 DER-encoded input to parse - the derived key's size is
+     * computed from attributes/curve_bits instead, so ASN.1 DER parsing is always bypassed here.
+     */
+    const size_t bypassASN1DER = 1;
 #ifdef MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER
     derivationKeyID = operation->inputKey.MBEDTLS_PRIVATE(key_id);
     derivedKeyID = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id);
@@ -4777,36 +4883,25 @@ psaInt_KeyMgmtDeriveKey(const psa_key_attributes_t * attributes,
 #endif
     }
 
-    if (pKey != NULL)
+    if (PSA_SUCCESS != funcres)
     {
-        if (PSA_SUCCESS != funcres)
+        if (PSA_ASSETID_INVALID != derivedKeyAssetID)
         {
-            if (PSA_ASSETID_INVALID != pKey->key_assetId)
+            /* Remove the HSM Asset Store entry */
+            removalResult = psaInt_AssetFree(derivedKeyAssetID);
+            if (removalResult != PSA_SUCCESS)
             {
-                /* Remove the HSM Asset Store entry */
-                removalResult = psaInt_AssetFree(pKey->key_assetId);
-                if (removalResult != PSA_SUCCESS)
-                {
-                    funcres = removalResult;
-                }
+                funcres = removalResult;
             }
-            else
-            {
-                /* MISRA - Intentially empty */
-            }
+        }
 
-            if (PSA_ASSETID_INVALID != pKey->key_assetId2)
+        if (PSA_ASSETID_INVALID != derivedKeyAssetID2)
+        {
+            /* Remove the HSM Asset Store entry */
+            removalResult = psaInt_AssetFree(derivedKeyAssetID2);
+            if (removalResult != PSA_SUCCESS)
             {
-                /* Remove the HSM Asset Store entry */
-                removalResult = psaInt_AssetFree(pKey->key_assetId2);
-                if (removalResult != PSA_SUCCESS)
-                {
-                    funcres = removalResult;
-                }
-            }
-            else
-            {
-                /* MISRA - Intentially empty */
+                funcres = removalResult;
             }
         }
     }
@@ -4846,6 +4941,10 @@ psa_import_key(const psa_key_attributes_t * attributes,
     uint32_t key_index;
     psa_key_id_t attributesID;
     bool isBidirectionalKey = false;
+    /* Set to false below for RSA keys, which are always provided as ASN.1 DER and must be parsed
+     * and converted to VaultIP HW format.
+     */
+    size_t bypassASN1DER = 1;
 #ifdef MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER
     attributesID = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id);
 #else
@@ -4927,19 +5026,32 @@ psa_import_key(const psa_key_attributes_t * attributes,
              */
             isBidirectionalKey = true;
         }
+
+#if PSA_RSA_HW_KEY_FORMAT
+        if (PSA_KEY_TYPE_IS_RSA(key_type))
+        {
+            /* RSA keys are provided as an ASN.1 DER encoding, which must be parsed and converted to
+             * VaultIP HW format regardless of destination (local storage or HSM Asset Store).
+             */
+            bypassASN1DER = 0;
+        }
+#endif
     }
     if (PSA_SUCCESS == funcres)
     {
         /* Check exceptions before normal cases */
-        if ((PSA_KEY_TYPE_IS_RSA(attributes->MBEDTLS_PRIVATE(type))) ||
-            (PSA_KEY_TYPE_IS_DH(attributes->MBEDTLS_PRIVATE(type))) ||
-            (attributes->MBEDTLS_PRIVATE(type) == PSA_KEY_TYPE_CHACHA20))
+        if ((PSA_KEY_TYPE_IS_DH(attributes->MBEDTLS_PRIVATE(type))) ||
+            (attributes->MBEDTLS_PRIVATE(type) == PSA_KEY_TYPE_CHACHA20)
+#if !PSA_RSA_HW_KEY_FORMAT
+            || (PSA_KEY_TYPE_IS_RSA(attributes->MBEDTLS_PRIVATE(type)))
+#endif
+            )
         {
-            /* RSA keys need to be stored in the DER format directly if used for
-             * SW operations. When RSA is enabled via HW acceleration, this condition should be removed.
-             * At that point, local_AsymKeyType will be needed to translate the RSA attributes
-             * into an HSM Asset Policy. For DH keys, only SW is supported currently as well,
-             * so we must skip the local_AsymKeyType call, even though they are not DER-encoded.
+            /* For DH keys, only SW is currently supported, so we must skip the local_AsymKeyType call.
+             * RSA keys need to be stored in the DER format directly if used for SW operations. On
+             * devices with HSM RSA acceleration (PSA_RSA_HW_KEY_FORMAT), RSA keys instead take the
+             * local_AsymKeyType path below, which parses the ASN.1 DER encoding and converts it to
+             * VaultIP HW format regardless of destination (local storage or HSM Asset Store).
              */
             if (NULL == data)
             {
@@ -5971,10 +6083,19 @@ psa_purge_key(mbedtls_svc_key_id_t key)
     id = key;
 #endif
 
-    /* This function does nothing and returns successfully for volatile keys */
+    /* For volatile keys, free any allocated HSM assets but leave key material intact */
     if (psa_key_id_is_volatile(id))
     {
-        funcres = PSA_SUCCESS;
+        funcres = psaInt_KeyMgmtGetKey(key, &pKey);
+
+        if (PSA_SUCCESS == funcres)
+        {
+            funcres = local_FreeKeyAssets(pKey);
+        }
+        else
+        {
+            /* Error already set */
+        }
     }
     else if ((!psa_is_valid_key_id(id, 0)) && (id != PSA_KEY_ID_IAK))
     {
@@ -6000,40 +6121,44 @@ psa_purge_key(mbedtls_svc_key_id_t key)
                 }
                 else
                 {
-                    /* Remove the cached copy (key material and attributes) of the persistent key.
-                     * It can (and will) still be loaded back upon next request to use the key.
-                     */
-                    if (NULL != pKey->key)
-                    {
-                        /* Remove the volatile entry */
-                        psaInt_mbedtls_free(pKey->key);
+                    funcres = local_FreeKeyAssets(pKey);
 
-                        funcres = PSA_SUCCESS;
-                    }
-                    else
+                    if (PSA_SUCCESS == funcres)
                     {
-                        /* If the key is found in the cache, then the key material is
-                        * expected to be allocated there too
+                        /* Remove the cached copy (key material and attributes) of the persistent key.
+                        * It can (and will) still be loaded back upon next request to use the key.
                         */
-                        funcres = PSA_ERROR_CORRUPTION_DETECTED;
-                    }
+                        if (NULL != pKey->key)
+                        {
+                            /* Remove the volatile entry */
+                            psaInt_mbedtls_free(pKey->key);
+                            pKey->key = NULL; /* Entire key struct is cleared below so this should be optimized out */
+                        }
+                        else
+                        {
+                            /* If the key is found in the cache, then the key material is
+                            * expected to be allocated there too
+                            */
+                            funcres = PSA_ERROR_CORRUPTION_DETECTED;
+                        }
 
-                    /* If the key is symmetric with bi-directional usage, we may have to
-                     * free the second allocated key blob
-                     */
-                    if (NULL != pKey->key2)
-                    {
-                        /* Remove the volatile entry */
-                        psaInt_mbedtls_free(pKey->key2);
+                        /* If the key is symmetric with bi-directional usage, we may have to
+                        * free the second allocated key blob
+                        */
+                        if (NULL != pKey->key2)
+                        {
+                            /* Remove the volatile entry */
+                            psaInt_mbedtls_free(pKey->key2);
+                            pKey->key2 = NULL; /* Entire key struct is cleared below so this should be optimized out */
+                        }
+                        else
+                        {
+                            /* Intentially empty */
+                        }
 
-                        funcres = PSA_SUCCESS;
+                        /* Clear the entire key context structure which will mark it as freed and set pointers to NULL */
+                        (void)memset(pKey, 0, sizeof(psa_key_context_t));
                     }
-                    else
-                    {
-                        /* MISRA - Intentially empty */
-                    }
-
-                    (void)memset(pKey, 0, sizeof(psa_key_context_t));
                 }
 
                 break;
@@ -6134,6 +6259,9 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
     psa_key_location_t key_location_src;
     psa_key_usage_t key_usage_src;
     psa_key_type_t key_type_src;
+    psa_key_bits_t key_bits_src;
+    size_t key_size_src;
+    PsaPolicyMask_t asset_policy_src;
     psa_key_persistence_t key_persistence_trgt;
     psa_key_location_t key_location_trgt;
     psa_status_t funcres = PSA_SUCCESS;
@@ -6251,65 +6379,14 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
             {
                 key_location_trgt = PSA_KEY_LIFETIME_GET_LOCATION(attributes->MBEDTLS_PRIVATE(lifetime));
 
-                /* If key_persistence_trgt is PSA_KEY_PERSISTENCE_DEFAULT, then another persistent
-                 * key may be replaced in the cache if storage is limited.
+                /* Store the source key metadata and material before acquiring the target key entry.
+                 * If the target persistence is PSA_KEY_PERSISTENCE_DEFAULT, local_GetFreeKeyEntry() may
+                 * evict the cache entry of a persistent source key, so pSrcKeyEntry must not be used
+                 * after that call.
                  */
-                funcres = local_GetFreeKeyEntry(&target_index, key_persistence_trgt);
-            }
-            else
-            {
-                /* Error already set */
-            }
-
-            if (PSA_SUCCESS == funcres)
-            {
-                psa_key_context_t * pTrgtKeyEntry = &gl_PSA_Key[target_index];
-                psa_key_id_t tKeyID;
-                if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
-                {
-                    /* Volatile key IDs exist in a specific region of the global array. The base index of this
-                     * region is the difference between the max number of entries and the number of volatile
-                     * keys
-                     */
-                    tKeyID = PSA_KEY_ID_VOLATILE_MIN + (target_index -
-                                                       (MBEDTLS_MAX_KEY_BUFF_ENTRIES - MBEDTLS_KEY_VOLATILE_COUNT));
-                }
-                else if ((PSA_KEY_PERSISTENCE_HSM_ASSET_STORE == key_persistence_trgt) &&
-                         (PSA_KEY_ID_NULL == attributesID))
-                {
-                    /* Set an automatic key ID for an Asset Store key. Only persistent keys come
-                     * before asset store keys in the key array.
-                     */
-                    tKeyID = PSA_KEY_ID_ASSET_STORE_AUTO_MIN + (target_index - MBEDTLS_KEY_PERSISTENT_COUNT);
-                }
-                else
-                {
-                    tKeyID = attributesID;
-                }
-                /* Set the attributes of the target key entry. Note that the key policy is the only thing that may be different between actual_attributes and the passed in
-                 * attributes pointer. Therefore, the attributes pointer will be used directly to store all information besides the key policy.
-                 */
-#ifdef MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER
-                target_key->MBEDTLS_PRIVATE(key_id) = tKeyID;
-                target_key->MBEDTLS_PRIVATE(owner) = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner);
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id) = tKeyID;
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner) = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner);
-                trgtKeyEntryID = pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id);
-#else
-                *target_key = tKeyID;
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id) = tKeyID;
-                trgtKeyEntryID = pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id);
-#endif
-
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(lifetime) = attributes->MBEDTLS_PRIVATE(lifetime);
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(type) = pSrcKeyEntry->attributes.MBEDTLS_PRIVATE(type);
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(bits) = pSrcKeyEntry->attributes.MBEDTLS_PRIVATE(bits);
-                /* The intersection of the policies provided and of the source key are stored in actual_attributes */
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(usage) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(usage);
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg);
-                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg2) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg2);
-                pTrgtKeyEntry->key_size = pSrcKeyEntry->key_size;
-                pTrgtKeyEntry->AssetPolicy = pSrcKeyEntry->AssetPolicy;
+                key_bits_src = pSrcKeyEntry->attributes.MBEDTLS_PRIVATE(bits);
+                key_size_src = pSrcKeyEntry->key_size;
+                asset_policy_src = pSrcKeyEntry->AssetPolicy;
 
                 /* First get the source key from right location */
                 if (PSA_KEY_LOCATION_LOCAL_STORAGE == key_location_src)
@@ -6363,20 +6440,119 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
                 {
                     /* Error already set */
                 }
+            }
+            else
+            {
+                /* Error already set */
+            }
 
-                if (PSA_SUCCESS == funcres)
+            if (PSA_SUCCESS == funcres)
+            {
+                /* If key_persistence_trgt is PSA_KEY_PERSISTENCE_DEFAULT, then another persistent
+                 * key may be replaced in the cache if storage is limited.
+                 */
+                funcres = local_GetFreeKeyEntry(&target_index, key_persistence_trgt);
+            }
+            else
+            {
+                /* Error already set */
+            }
+
+            if (PSA_SUCCESS == funcres)
+            {
+                psa_key_context_t * pTrgtKeyEntry = &gl_PSA_Key[target_index];
+                psa_key_id_t tKeyID;
+                if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
                 {
-                    /* Check the location of the target key */
-                    if (PSA_KEY_LOCATION_LOCAL_STORAGE == key_location_trgt)
+                    /* Volatile key IDs exist in a specific region of the global array. The base index of this
+                     * region is the difference between the max number of entries and the number of volatile
+                     * keys
+                     */
+                    tKeyID = PSA_KEY_ID_VOLATILE_MIN + (target_index -
+                                                       (MBEDTLS_MAX_KEY_BUFF_ENTRIES - MBEDTLS_KEY_VOLATILE_COUNT));
+                }
+                else if ((PSA_KEY_PERSISTENCE_HSM_ASSET_STORE == key_persistence_trgt) &&
+                         (PSA_KEY_ID_NULL == attributesID))
+                {
+                    /* Set an automatic key ID for an Asset Store key. Only persistent keys come
+                     * before asset store keys in the key array.
+                     */
+                    tKeyID = PSA_KEY_ID_ASSET_STORE_AUTO_MIN + (target_index - MBEDTLS_KEY_PERSISTENT_COUNT);
+                }
+                else
+                {
+                    tKeyID = attributesID;
+                }
+                /* Set the attributes of the target key entry. Note that the key policy is the only thing that may be different between actual_attributes and the passed in
+                 * attributes pointer. Therefore, the attributes pointer will be used directly to store all information besides the key policy.
+                 */
+#ifdef MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER
+                target_key->MBEDTLS_PRIVATE(key_id) = tKeyID;
+                target_key->MBEDTLS_PRIVATE(owner) = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner);
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id) = tKeyID;
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner) = attributes->MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(owner);
+                trgtKeyEntryID = pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id).MBEDTLS_PRIVATE(key_id);
+#else
+                *target_key = tKeyID;
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id) = tKeyID;
+                trgtKeyEntryID = pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(id);
+#endif
+
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(lifetime) = attributes->MBEDTLS_PRIVATE(lifetime);
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(type) = key_type_src;
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(bits) = key_bits_src;
+                /* The intersection of the policies provided and of the source key are stored in actual_attributes */
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(usage) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(usage);
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg);
+                pTrgtKeyEntry->attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg2) = actual_attributes.MBEDTLS_PRIVATE(policy).MBEDTLS_PRIVATE(alg2);
+                pTrgtKeyEntry->key_size = key_size_src;
+                pTrgtKeyEntry->AssetPolicy = asset_policy_src;
+
+                /* Check the location of the target key */
+                if (PSA_KEY_LOCATION_LOCAL_STORAGE == key_location_trgt)
+                {
+                    /* We have already checked that the source location is also
+                     * PSA_KEY_LOCATION_LOCAL_STORAGE if we are in this condition.
+                     * Therefore, there is no need to use KeyDataBuffer2 and
+                     * pTrgetKeyEntry->key2.
+                     */
+                    if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
                     {
-                        /* We have already checked that the source location is also
-                         * PSA_KEY_LOCATION_LOCAL_STORAGE if we are in this condition.
-                         * Therefore, there is no need to use KeyDataBuffer2 and
-                         * pTrgetKeyEntry->key2.
-                         */
-                        if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
+                        /* Store in volatile storage */
+                        pTrgtKeyEntry->key = psaInt_mbedtls_calloc(1, CopyKeySize);
+                        if (NULL == pTrgtKeyEntry->key)
                         {
-                            /* Store in volatile storage */
+                            funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
+                        }
+                        else
+                        {
+                            (void)memcpy(pTrgtKeyEntry->key, KeyDataBuffer, CopyKeySize);
+                        }
+                    }
+                    else if ((PSA_KEY_PERSISTENCE_DEFAULT == key_persistence_trgt) &&
+                             (PSA_KEY_ID_NULL != trgtKeyEntryID))
+                    {
+                        /* Store in persistent storage */
+                        funcres = psa_save_persistent_key(pTrgtKeyEntry,
+                                                          &pTrgtKeyEntry->attributes,
+                                                          &pTrgtKeyEntry->AssetPolicy,
+                                                          KeyDataBuffer,
+                                                          NULL,
+                                                          CopyKeySize);
+                    }
+                    else
+                    {
+                        funcres = PSA_ERROR_INVALID_ARGUMENT;
+                    }
+                }
+                else if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_trgt)
+                {
+                    /* Target key goes to Secure Element store */
+                    if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
+                    {
+                        if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
+                        {
+                            /* Source key is already in wrapped format */
                             pTrgtKeyEntry->key = psaInt_mbedtls_calloc(1, CopyKeySize);
                             if (NULL == pTrgtKeyEntry->key)
                             {
@@ -6384,185 +6560,52 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
                             }
                             else
                             {
-                                (void)memcpy(pTrgtKeyEntry->key, KeyDataBuffer, CopyKeySize);
-                            }
-                        }
-                        else if ((PSA_KEY_PERSISTENCE_DEFAULT == key_persistence_trgt) &&
-                                 (PSA_KEY_ID_NULL != trgtKeyEntryID))
-                        {
-                            /* Store in persistent storage */
-                            funcres = psa_save_persistent_key(pTrgtKeyEntry,
-                                                              &pTrgtKeyEntry->attributes,
-                                                              &pTrgtKeyEntry->AssetPolicy,
-                                                              KeyDataBuffer,
-                                                              NULL,
-                                                              CopyKeySize);
-                        }
-                        else
-                        {
-                            funcres = PSA_ERROR_INVALID_ARGUMENT;
-                        }
-                    }
-                    else if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_trgt)
-                    {
-                        /* Target key goes to Secure Element store */
-                        if (PSA_KEY_PERSISTENCE_VOLATILE == key_persistence_trgt)
-                        {
-                            if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
-                            {
-                                /* Source key is already in wrapped format */
-                                pTrgtKeyEntry->key = psaInt_mbedtls_calloc(1, CopyKeySize);
-                                if (NULL == pTrgtKeyEntry->key)
-                                {
-                                    funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
-                                }
-                                else
-                                {
-                                    (void)memcpy(pTrgtKeyEntry->key,
-                                                 KeyDataBuffer, CopyKeySize);
-                                }
-
-                                if ((PSA_SUCCESS == funcres) && isBidirectionalKey)
-                                {
-                                    pTrgtKeyEntry->key2 = psaInt_mbedtls_calloc(1, CopyKeySize);
-                                    if (NULL == pTrgtKeyEntry->key2)
-                                    {
-                                        funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
-                                    }
-                                    else
-                                    {
-                                        (void)memcpy(pTrgtKeyEntry->key2,
-                                                     KeyDataBuffer2, CopyKeySize);
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                /* Source key is in plaintext format and must
-                                 * be converted to wrapped format */
-                                size_t KeyBlobSize = PSA_KEYBLOB_SIZE(CopyKeySize);
-
-                                pTrgtKeyEntry->key = psaInt_mbedtls_calloc(1, KeyBlobSize);
-                                if (NULL == pTrgtKeyEntry->key)
-                                {
-                                    funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
-                                }
-                                else
-                                {
-                                    funcres = local_LoadPlaintextExport(pTrgtKeyEntry->AssetPolicy,
-                                                                        KeyDataBuffer,
-                                                                        CopyKeySize,
-                                                                        pTrgtKeyEntry->key,
-                                                                        &KeyBlobSize);
-                                }
-
-                                if ((PSA_SUCCESS == funcres) && isBidirectionalKey)
-                                {
-                                    pTrgtKeyEntry->key2 = psaInt_mbedtls_calloc(1, KeyBlobSize);
-                                    if (NULL == pTrgtKeyEntry->key2)
-                                    {
-                                        funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
-                                    }
-                                    else
-                                    {
-                                        /* XOR the asset policy of the first (encryption) key we've stored to get
-                                         * the policy for the decryption key.
-                                         */
-                                        AssetPolicy2 = (pTrgtKeyEntry->AssetPolicy ^ EIP130_ASSET_POLICY_SCDIRENCDEC);
-
-                                        funcres = local_LoadPlaintextExport(AssetPolicy2,
-                                                                            KeyDataBuffer,
-                                                                            CopyKeySize,
-                                                                            pTrgtKeyEntry->key2,
-                                                                            &KeyBlobSize);
-                                    }
-                                }
-                            }
-                        }
-                        else if (PSA_KEY_PERSISTENCE_HSM_ASSET_STORE == key_persistence_trgt)
-                        {
-                            /* Target key goes to VaultIP */
-                            funcres = psaInt_AssetAlloc(pTrgtKeyEntry->AssetPolicy,
-                                                        pSrcKeyEntry->key_size,
-                                                        &pTrgtKeyEntry->key_assetId);
-                            if (PSA_SUCCESS == funcres)
-                            {
-                                if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
-                                {
-                                    /* Source key is in wrapped format */
-                                    funcres = local_LoadImport(pTrgtKeyEntry->key_assetId,
-                                                               KeyDataBuffer,
-                                                               PSA_KEYBLOB_SIZE(pSrcKeyEntry->key_size));
-                                }
-                                else
-                                {
-                                    /* Source key is in plaintext format */
-                                    funcres = psaInt_AssetLoadPlaintext(pTrgtKeyEntry->key_assetId,
-                                                                        KeyDataBuffer,
-                                                                        pSrcKeyEntry->key_size);
-                                }
-                            }
-                            else
-                            {
-                                /* Error already set */
+                                (void)memcpy(pTrgtKeyEntry->key,
+                                             KeyDataBuffer, CopyKeySize);
                             }
 
                             if ((PSA_SUCCESS == funcres) && isBidirectionalKey)
                             {
-                                /* XOR the asset policy of the first (encryption) key we've stored to get
-                                 * the policy for the decryption key.
-                                 */
-                                AssetPolicy2 = (pTrgtKeyEntry->AssetPolicy ^ EIP130_ASSET_POLICY_SCDIRENCDEC);
-
-                                funcres = psaInt_AssetAlloc(AssetPolicy2,
-                                                            pSrcKeyEntry->key_size,
-                                                            &pTrgtKeyEntry->key_assetId2);
-                                if (PSA_SUCCESS == funcres)
+                                pTrgtKeyEntry->key2 = psaInt_mbedtls_calloc(1, CopyKeySize);
+                                if (NULL == pTrgtKeyEntry->key2)
                                 {
-                                    if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
-                                    {
-                                        /* Source key is in wrapped format */
-                                        funcres = local_LoadImport(pTrgtKeyEntry->key_assetId2,
-                                                                   KeyDataBuffer2,
-                                                                   PSA_KEYBLOB_SIZE(pSrcKeyEntry->key_size));
-                                    }
-                                    else
-                                    {
-                                        /* Source key is in plaintext format. In this case, there's only
-                                         * one version of the key stored, so we will retrieve it from
-                                         * KeyDataBuffer instead of KeyDataBuffer2
-                                         */
-                                        funcres = psaInt_AssetLoadPlaintext(pTrgtKeyEntry->key_assetId2,
-                                                                            KeyDataBuffer,
-                                                                            pSrcKeyEntry->key_size);
-                                    }
+                                    funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
                                 }
                                 else
                                 {
-                                    /* Error already set */
+                                    (void)memcpy(pTrgtKeyEntry->key2,
+                                                 KeyDataBuffer2, CopyKeySize);
                                 }
                             }
                         }
-                        else if ((PSA_KEY_PERSISTENCE_DEFAULT == key_persistence_trgt) &&
-                                 (PSA_KEY_ID_NULL != trgtKeyEntryID))
+                        else
                         {
-                            if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
+                            /* Source key is in plaintext format and must
+                             * be converted to wrapped format */
+                            size_t KeyBlobSize = PSA_KEYBLOB_SIZE(CopyKeySize);
+
+                            pTrgtKeyEntry->key = psaInt_mbedtls_calloc(1, KeyBlobSize);
+                            if (NULL == pTrgtKeyEntry->key)
                             {
-                                /* Source key is already in wrapped format */
-                                funcres = psa_save_persistent_key(pTrgtKeyEntry,
-                                                                  &pTrgtKeyEntry->attributes,
-                                                                  &pTrgtKeyEntry->AssetPolicy,
-                                                                  KeyDataBuffer,
-                                                                  KeyDataBuffer2,
-                                                                  CopyKeySize);
+                                funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
                             }
                             else
                             {
-                                /* Source key is in plaintext format and must
-                                 * be converted to wrapped format */
-                                size_t KeyBlobSize = PSA_KEYBLOB_SIZE(CopyKeySize);
+                                funcres = local_LoadPlaintextExport(pTrgtKeyEntry->AssetPolicy,
+                                                                    KeyDataBuffer,
+                                                                    CopyKeySize,
+                                                                    pTrgtKeyEntry->key,
+                                                                    &KeyBlobSize);
+                            }
 
-                                if (isBidirectionalKey)
+                            if ((PSA_SUCCESS == funcres) && isBidirectionalKey)
+                            {
+                                pTrgtKeyEntry->key2 = psaInt_mbedtls_calloc(1, KeyBlobSize);
+                                if (NULL == pTrgtKeyEntry->key2)
+                                {
+                                    funcres = PSA_ERROR_INSUFFICIENT_MEMORY;
+                                }
+                                else
                                 {
                                     /* XOR the asset policy of the first (encryption) key we've stored to get
                                      * the policy for the decryption key.
@@ -6572,41 +6615,109 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
                                     funcres = local_LoadPlaintextExport(AssetPolicy2,
                                                                         KeyDataBuffer,
                                                                         CopyKeySize,
-                                                                        KeyDataBuffer2,
+                                                                        pTrgtKeyEntry->key2,
                                                                         &KeyBlobSize);
+                                }
+                            }
+                        }
+                    }
+                    else if (PSA_KEY_PERSISTENCE_HSM_ASSET_STORE == key_persistence_trgt)
+                    {
+                        /* Target key goes to VaultIP */
+                        funcres = psaInt_AssetAlloc(pTrgtKeyEntry->AssetPolicy,
+                                                    key_size_src,
+                                                    &pTrgtKeyEntry->key_assetId);
+                        if (PSA_SUCCESS == funcres)
+                        {
+                            if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
+                            {
+                                /* Source key is in wrapped format */
+                                funcres = local_LoadImport(pTrgtKeyEntry->key_assetId,
+                                                           KeyDataBuffer,
+                                                           PSA_KEYBLOB_SIZE(key_size_src));
+                            }
+                            else
+                            {
+                                /* Source key is in plaintext format */
+                                funcres = psaInt_AssetLoadPlaintext(pTrgtKeyEntry->key_assetId,
+                                                                    KeyDataBuffer,
+                                                                    key_size_src);
+                            }
+                        }
+                        else
+                        {
+                            /* Error already set */
+                        }
 
-                                    if (PSA_SUCCESS == funcres)
-                                    {
-                                        /* KeyDataBuffer contains the plaintext, but we'll also use it to retrieve
-                                         * the key blob. We can overwrite the plaintext.
-                                         */
-                                        funcres = local_LoadPlaintextExport(pTrgtKeyEntry->AssetPolicy,
-                                                                            KeyDataBuffer,
-                                                                            CopyKeySize,
-                                                                            KeyDataBuffer,
-                                                                            &KeyBlobSize);
-                                    }
-                                    else
-                                    {
-                                        /* Error already set */
-                                    }
+                        if ((PSA_SUCCESS == funcres) && isBidirectionalKey)
+                        {
+                            /* XOR the asset policy of the first (encryption) key we've stored to get
+                             * the policy for the decryption key.
+                             */
+                            AssetPolicy2 = (pTrgtKeyEntry->AssetPolicy ^ EIP130_ASSET_POLICY_SCDIRENCDEC);
 
-                                    if (PSA_SUCCESS == funcres)
-                                    {
-                                        /* Store in persistent storage */
-                                        funcres = psa_save_persistent_key(pTrgtKeyEntry,
-                                                                          &pTrgtKeyEntry->attributes,
-                                                                          &pTrgtKeyEntry->AssetPolicy,
-                                                                          KeyDataBuffer,
-                                                                          KeyDataBuffer2,
-                                                                          KeyBlobSize);
-                                    }
-                                    else
-                                    {
-                                        /* Error already set */
-                                    }
+                            funcres = psaInt_AssetAlloc(AssetPolicy2,
+                                                        key_size_src,
+                                                        &pTrgtKeyEntry->key_assetId2);
+                            if (PSA_SUCCESS == funcres)
+                            {
+                                if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
+                                {
+                                    /* Source key is in wrapped format */
+                                    funcres = local_LoadImport(pTrgtKeyEntry->key_assetId2,
+                                                               KeyDataBuffer2,
+                                                               PSA_KEYBLOB_SIZE(key_size_src));
                                 }
                                 else
+                                {
+                                    /* Source key is in plaintext format. In this case, there's only
+                                     * one version of the key stored, so we will retrieve it from
+                                     * KeyDataBuffer instead of KeyDataBuffer2
+                                     */
+                                    funcres = psaInt_AssetLoadPlaintext(pTrgtKeyEntry->key_assetId2,
+                                                                        KeyDataBuffer,
+                                                                        key_size_src);
+                                }
+                            }
+                            else
+                            {
+                                /* Error already set */
+                            }
+                        }
+                    }
+                    else if ((PSA_KEY_PERSISTENCE_DEFAULT == key_persistence_trgt) &&
+                             (PSA_KEY_ID_NULL != trgtKeyEntryID))
+                    {
+                        if (PSA_KEY_LOCATION_HSM_ASSET_STORE == key_location_src)
+                        {
+                            /* Source key is already in wrapped format */
+                            funcres = psa_save_persistent_key(pTrgtKeyEntry,
+                                                              &pTrgtKeyEntry->attributes,
+                                                              &pTrgtKeyEntry->AssetPolicy,
+                                                              KeyDataBuffer,
+                                                              KeyDataBuffer2,
+                                                              CopyKeySize);
+                        }
+                        else
+                        {
+                            /* Source key is in plaintext format and must
+                             * be converted to wrapped format */
+                            size_t KeyBlobSize = PSA_KEYBLOB_SIZE(CopyKeySize);
+
+                            if (isBidirectionalKey)
+                            {
+                                /* XOR the asset policy of the first (encryption) key we've stored to get
+                                 * the policy for the decryption key.
+                                 */
+                                AssetPolicy2 = (pTrgtKeyEntry->AssetPolicy ^ EIP130_ASSET_POLICY_SCDIRENCDEC);
+
+                                funcres = local_LoadPlaintextExport(AssetPolicy2,
+                                                                    KeyDataBuffer,
+                                                                    CopyKeySize,
+                                                                    KeyDataBuffer2,
+                                                                    &KeyBlobSize);
+
+                                if (PSA_SUCCESS == funcres)
                                 {
                                     /* KeyDataBuffer contains the plaintext, but we'll also use it to retrieve
                                      * the key blob. We can overwrite the plaintext.
@@ -6616,36 +6727,62 @@ psa_copy_key(mbedtls_svc_key_id_t source_key,
                                                                         CopyKeySize,
                                                                         KeyDataBuffer,
                                                                         &KeyBlobSize);
-                                    if (PSA_SUCCESS == funcres)
-                                    {
-                                        /* Store in persistent storage */
-                                        funcres = psa_save_persistent_key(pTrgtKeyEntry,
-                                                                          &pTrgtKeyEntry->attributes,
-                                                                          &pTrgtKeyEntry->AssetPolicy,
-                                                                          KeyDataBuffer,
-                                                                          NULL,
-                                                                          KeyBlobSize);
-                                    }
-                                    else
-                                    {
-                                        /* Error already set */
-                                    }
+                                }
+                                else
+                                {
+                                    /* Error already set */
+                                }
+
+                                if (PSA_SUCCESS == funcres)
+                                {
+                                    /* Store in persistent storage */
+                                    funcres = psa_save_persistent_key(pTrgtKeyEntry,
+                                                                      &pTrgtKeyEntry->attributes,
+                                                                      &pTrgtKeyEntry->AssetPolicy,
+                                                                      KeyDataBuffer,
+                                                                      KeyDataBuffer2,
+                                                                      KeyBlobSize);
+                                }
+                                else
+                                {
+                                    /* Error already set */
                                 }
                             }
-                        }
-                        else
-                        {
-                            funcres = PSA_ERROR_INVALID_ARGUMENT;
+                            else
+                            {
+                                /* KeyDataBuffer contains the plaintext, but we'll also use it to retrieve
+                                 * the key blob. We can overwrite the plaintext.
+                                 */
+                                funcres = local_LoadPlaintextExport(pTrgtKeyEntry->AssetPolicy,
+                                                                    KeyDataBuffer,
+                                                                    CopyKeySize,
+                                                                    KeyDataBuffer,
+                                                                    &KeyBlobSize);
+                                if (PSA_SUCCESS == funcres)
+                                {
+                                    /* Store in persistent storage */
+                                    funcres = psa_save_persistent_key(pTrgtKeyEntry,
+                                                                      &pTrgtKeyEntry->attributes,
+                                                                      &pTrgtKeyEntry->AssetPolicy,
+                                                                      KeyDataBuffer,
+                                                                      NULL,
+                                                                      KeyBlobSize);
+                                }
+                                else
+                                {
+                                    /* Error already set */
+                                }
+                            }
                         }
                     }
                     else
                     {
-                        funcres = PSA_ERROR_NOT_PERMITTED;
+                        funcres = PSA_ERROR_INVALID_ARGUMENT;
                     }
                 }
                 else
                 {
-                    /* Error already set */
+                    funcres = PSA_ERROR_NOT_PERMITTED;
                 }
                 if (funcres != PSA_SUCCESS)
                 {
@@ -6723,6 +6860,17 @@ psa_export_key(mbedtls_svc_key_id_t key,
         {
             if (NULL != pKey->key)
             {
+#if PSA_RSA_HW_KEY_FORMAT
+                if (PSA_KEY_TYPE_IS_RSA(pKey->attributes.MBEDTLS_PRIVATE(type)))
+                {
+                    /* RSA keys in local storage are kept in VaultIP HW (sub-vector) format, which is a
+                     * two-component (modulus, exponent) structure rather than the single scalar that
+                     * the ECC export logic below assumes. Exporting RSA keys is not yet supported.
+                     */
+                    funcres = PSA_ERROR_NOT_SUPPORTED;
+                }
+                else
+#endif
                 if ((PSA_KEY_TYPE_IS_ASYMMETRIC(pKey->attributes.MBEDTLS_PRIVATE(type))) &&
                     (PSA_KEY_TYPE_IS_KEY_PAIR(pKey->attributes.MBEDTLS_PRIVATE(type))))
                 {

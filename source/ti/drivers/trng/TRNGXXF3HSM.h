@@ -89,7 +89,7 @@
  *  Requests smaller than 256 bytes always support callback mode regardless of
  *  output buffer location. Use #TRNG_RETURN_BEHAVIOR_BLOCKING or
  *  #TRNG_RETURN_BEHAVIOR_POLLING for larger PSRAM output operations.
- *  See #HSMXXF3_BounceBuffers.
+ *  See @ref HSMXXF3_BounceBuffers.
  */
 
 #ifndef ti_drivers_TRNG_TRNGXXF3HSM__include
@@ -145,7 +145,7 @@ extern "C" {
 /*!
  * @brief   The requested operation or configuration is not supported.
  *
- *  See the CC35XX section in #TRNGXXF3HSM.h for conditions and alternatives.
+ *  See the CC35XX section in @ref TRNGXXF3HSM.h for conditions and alternatives.
  */
 #define TRNG_STATUS_UNSUPPORTED ((int_fast16_t)(TRNG_STATUS_RESERVED - 3))
 

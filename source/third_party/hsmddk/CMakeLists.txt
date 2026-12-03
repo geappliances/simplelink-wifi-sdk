@@ -1,4 +1,4 @@
-# Copyright (c) 2022-2026, Texas Instruments Incorporated
+# Copyright (c) 2022-2026 Texas Instruments Incorporated
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -33,13 +33,14 @@ include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_common.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc27xx.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc23x1.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc35xx.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/CMakeSources_cc37xx.cmake)
 
 # Regular expressions used to split SUPPORTED_PLATFORMS into a per-family list.
 # Lists are stringified on the form "cc13x1;cc35xx;...", so the resulting list
 # should include everything until (but not including) the next semicolon (;),
 # or when end of string ($) is reached.
 set(LPF3_REGEX "cc(23|27)[^;$]*")
-set(WFF3_REGEX "cc35[^;$]*")
+set(WFF3_REGEX "cc3(5|7)[^;$]*")
 
 # For each item in SUPPORTED_PLATFORMS, add it to a family-specific list
 string(REGEX MATCHALL "${LPF3_REGEX}" LPF3_PLATFORMS "${SUPPORTED_PLATFORMS}")
@@ -53,11 +54,13 @@ if(LPF3_PLATFORMS)
             DriversLPF3
     )
     foreach(TI_PLATFORM ${LPF3_PLATFORMS})
-        if(${TI_PLATFORM} MATCHES "cc27xxx")
+        if(${TI_PLATFORM} MATCHES "cc27")
             if(${TI_PLATFORM} STREQUAL "cc27xxx10")
                 ti_add_package_dependency(DriverlibCC27XXX10)
             elseif(${TI_PLATFORM} STREQUAL "cc27xxx20")
                 ti_add_package_dependency(DriverlibCC27XXX20)
+            elseif(${TI_PLATFORM} STREQUAL "cc274x_cc276x")
+                ti_add_package_dependency(DriverlibCC274X_CC276X)
             endif()
 
             ti_add_package_dependency(DriversLPF3)
@@ -144,6 +147,30 @@ if(WFF3_PLATFORMS)
                 hsmddk_${TI_PLATFORM}_its
                 OUTPUT_NAME hsmddk_${TI_PLATFORM}_its
                 SOURCES ${SOURCES_ITS_CC35XX}
+                ARCH m33f
+                ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Drivers::drivers_${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                Driverlib::${TI_PLATFORM}
+            )
+
+        elseif(${TI_PLATFORM} MATCHES "cc37")
+            ti_add_package_dependency(DriverlibCC37XX)
+            ti_add_package_dependency(DriversWFF3)
+
+            ti_add_library(
+                hsmddk_${TI_PLATFORM}
+                OUTPUT_NAME hsmddk_${TI_PLATFORM}
+                SOURCES ${SOURCES_CC37XX}
+                ARCH m33f
+                ADD_SDK_INCLUDE_PATH source
+                LINK_PUBLIC Drivers::drivers_${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}
+                Driverlib::${TI_PLATFORM}
+            )
+
+            ti_add_library(
+                hsmddk_${TI_PLATFORM}_its
+                OUTPUT_NAME hsmddk_${TI_PLATFORM}_its
+                SOURCES ${SOURCES_ITS_CC37XX}
                 ARCH m33f
                 ADD_SDK_INCLUDE_PATH source
                 LINK_PUBLIC Drivers::drivers_${TI_PLATFORM} CMakeCommon::${TI_TOOLCHAIN_NAME}_${ARCH_${TI_PLATFORM}}

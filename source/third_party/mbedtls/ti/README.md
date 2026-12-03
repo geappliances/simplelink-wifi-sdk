@@ -20,8 +20,9 @@ in their project:
   * `[SDK]/source/third_party/mbedtls/ti/port`
 * Add predefined symbol:
   * `"MBEDTLS_CONFIG_FILE="<configs/config-<device>.h>"`
-* Link the library:
-  * `[SDK]/source/third_party/mbedtls/ti/lib/[TOOL]/m33f/mbedtls.a`
+* Link the library for your device family:
+  * `[SDK]/source/third_party/mbedtls/ti/lib/[TOOL]/[ISA]/mbedtls_[FAMILY].a`
+  * e.g. `lib/gcc/m33f/mbedtls_cc35xx.a` or `lib/ticlang/m0p/mbedtls_cc23x1r10.a`
 
 ## Customizing the Mbed TLS support
 
@@ -40,6 +41,8 @@ using the following steps:
 
 >       cd source/third_party/mbedtls/ti/
 >       make
+
+  This builds the libraries for the device families of the SDK.
 
 Once the library is built with the desired configurations, the user can use the
 libraries as described above in "Using pre-built libraries".

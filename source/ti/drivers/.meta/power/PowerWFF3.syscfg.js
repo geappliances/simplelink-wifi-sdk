@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -134,7 +134,7 @@ dynamically changed at runtime, via the Power_setPolicy() API.
 
     {
         name: "MxSlowClkSource",
-        displayName: "Slow-clock Mode",
+        displayName: "Slow-clock Source",
         hidden: false,
         description: `This setting selects the source for the system's LFCLK`,
         default: "LFOSC",
@@ -147,8 +147,49 @@ dynamically changed at runtime, via the Power_setPolicy() API.
             {
                 name: "LFXT",
                 description: "External Crystal Oscillator."
+            },
+            {
+                name: "External LF Clock",
+                description: "External square wave clock on the SLOW_CLOCK_IN pin."
+            },
+            {
+                name: "PLL32",
+                description: "32 kHz clock derived from the SOC PLL. Only"
+                    + " available while the device is active, so sleep is"
+                    + " disallowed."
             }
         ]
+    },
+
+    {
+        name: "lfxtCapLoad",
+        displayName: "LFXT Cap Load",
+        description: "Controls the load capacitance for the external crystal oscillator.",
+        longDescription: `
+The value should be chosen based on the load capacitance (CL) needed for
+the external crystal used. The value is not a capacitance itself, but
+corresponds to an estimated CL. Valid range is 0 to 31. Estimated examples:
+`,
+        isInteger: true,
+        range: [0, 31],
+        default: 4,
+        hidden: true
+    },
+
+    {
+        name: "lfxtSettlingTime",
+        displayName: "LFXT Settling Time (in ms)",
+        description: "Time to wait for the LFXT to settle before checking"
+            + " that the clock is detected.",
+        longDescription: `
+The delay in milliseconds between enabling the LFXT and checking that its
+clock has been detected. The worst case settling time depends on the crystal
+used. The default is 500 ms.
+`,
+        isInteger: true,
+        range: [{ val: 1, units: "ms" }, { val: 1000, units: "ms" }],
+        default: { val: 500, units: "ms" },
+        hidden: true
     }
 ];
 
@@ -161,6 +202,7 @@ let devSpecific = {
     moduleStatic        : {
         config   : config,
         moduleInstances: moduleInstances,
+        pinmuxRequirements: pinmuxRequirements,
         validate : validate,
         modules: Common.autoForceModules(["Board"])
     },
@@ -231,7 +273,102 @@ function moduleInstances(inst)
         );
     }
 
+    /* The slow-clock pins are fixed, but are added as GPIO instances so that
+     * SysConfig warns if they are used for anything else. The Power driver
+     * configures them at runtime, so the GPIO driver must not.
+     */
+    let slowClkPins = [];
+
+    if (inst.MxSlowClkSource === "LFXT") {
+        slowClkPins.push(
+            { name: "lfxtNPinInstance", signal: "lfxtNPin", displayName: "LFXT_N pin", gpioName: "CONFIG_GPIO_LFXT_N" },
+            { name: "lfxtPPinInstance", signal: "lfxtPPin", displayName: "LFXT_P pin", gpioName: "CONFIG_GPIO_LFXT_P" }
+        );
+    }
+    else if (inst.MxSlowClkSource === "External LF Clock") {
+        slowClkPins.push(
+            { name: "extlfPinInstance", signal: "extlfPin", displayName: "External LF clock pin", gpioName: "CONFIG_GPIO_EXTLF" }
+        );
+    }
+
+    for (let pin of slowClkPins) {
+        powerInstances.push(
+            {
+                name: pin.name,
+                displayName: pin.displayName,
+                moduleName: "/ti/drivers/GPIO",
+                collapsed: true,
+                hidden: false,
+                requiredArgs: {
+                    parentInterfaceName: "lfclk",
+                    parentSignalName: pin.signal,
+                    parentSignalDisplayName: pin.displayName,
+                    mode: "Input",
+                    doNotConfig: true
+                },
+                args: {
+                    $name: pin.gpioName
+                }
+            }
+        );
+    }
+
     return (powerInstances);
+}
+
+/*
+ *  ======== pinmuxRequirements ========
+ *  Returns peripheral pin requirements of the Power module
+ */
+function pinmuxRequirements(inst)
+{
+    let resources = [];
+
+    if (inst.MxSlowClkSource === "LFXT") {
+        resources.push(
+            {
+                name: "lfxtNPin",
+                displayName: "LFXT_N pin",
+                interfaceNames: ["N"]
+            },
+            {
+                name: "lfxtPPin",
+                displayName: "LFXT_P pin",
+                /* Use the SLOWCLOCKIN interface pin instead of P, since the SysConfig
+                 * metadata is using a wrong mux option for the P interface pin
+                 */
+                interfaceNames: ["SLOWCLOCKIN"]
+            }
+        );
+    }
+    else if (inst.MxSlowClkSource === "External LF Clock") {
+        resources.push(
+            {
+                name: "extlfPin",
+                displayName: "External LF clock pin",
+                interfaceNames: ["SLOWCLOCKIN"]
+            }
+        );
+    } else {
+        /* The selected clock source does not have any pinmux requirements. */
+        return ([]);
+    }
+
+    /* The device data only has the LFXT interface (peripheral LFXT0) for the
+     * SLOWCLOCKIN pin, so the external clock has to be requested through it
+     * as well. Name the requirement after the selected mode to make it clear
+     * that no crystal is used for the external clock.
+     */
+    let isExternalClock = (inst.MxSlowClkSource === "External LF Clock");
+
+    return ([
+        {
+            name: "lfclk",
+            displayName: isExternalClock ? "External LF clock" : "Low frequency clock",
+            interfaceName: "LFXT",
+            resources: resources
+        }
+    ]);
 }
 
 /*

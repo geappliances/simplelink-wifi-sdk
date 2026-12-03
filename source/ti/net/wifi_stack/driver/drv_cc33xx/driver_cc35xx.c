@@ -64,6 +64,7 @@
 #include "errors.h"
 
 extern int wlanDispatcherSendEvent(uint16_t opcode, uint8_t *args, uint16_t argsLen);
+extern volatile uint8_t gFwCrashOccurred;
 
 
 // ============================================================================
@@ -191,7 +192,8 @@ void cc3xxx_trnspt_cmd_if_event_handle(EventMailBox_t *pWlanFwEvent)
 
     if(eventId & CSI_EVENT_ID)
     {
-        WlanGetCSIData_t csiData = {0};
+        WlanGetCSIData_t csiData;
+        os_memset(&csiData, 0, sizeof(csiData));
     
         //need to copy the data from FW csiData into WlanGetCSIData_t by each parameter
         CME_CC3XX_EVENT_PRINT("\n\rCSI_EVENT_ID:  ts=0x%x pktLen=%d csiInfoLen=%d rssi=%d rate=%d sig=%d mcs=%d sgi=%d ch=%u ant=%u cw=%u \n\r",
@@ -718,7 +720,16 @@ int cc3xxx_trnspt_cmd_if_stop_role (void *apDrv)
     // --------------------------
     //  Send CMD
     // --------------------------
-    retVal = cmd_Send((char *)&cmd,cmd.nabHeader.len, (char *)&(cmdComplete.info.param), 0 );
+    if (gFwCrashOccurred)
+    {
+        GTRACE(GRP_GENERAL_ERROR, "WARNING: FW unresponsive, skipping CMD_ROLE_STOP for role %d", pDrv->roleId);
+        CME_CC3XX_PORT_PRINT_ERROR("\n\rWARNING: FW unresponsive, skipping CMD_ROLE_STOP for role %d", pDrv->roleId);
+        retVal = WLAN_RET_TIMEOUT;
+    }
+    else
+    {
+        retVal = cmd_Send((char *)&cmd,cmd.nabHeader.len, (char *)&(cmdComplete.info.param), 0 );
+    }
 
     cmdComplete.info.status = retVal;
 
@@ -761,6 +772,7 @@ int cc3xxx_trnspt_cmd_if_stop_role (void *apDrv)
             uint32_t    uHlid;
             linkType_e eLinkType;
             EWlanLinkState eState;
+	    os_memset(&eLinkType, 0x0, sizeof(eLinkType));
 
             for (uHlid=0; uHlid<WLANLINKS_MAX_LINKS; uHlid++)
             {
@@ -800,6 +812,7 @@ int cc3xxx_trnspt_cmd_if_stop_role (void *apDrv)
             uint32_t    uHlid;
             linkType_e eLinkType;
             EWlanLinkState eState;
+            os_memset(&eLinkType, 0x0, sizeof(eLinkType));
             for (uHlid=0; uHlid<WLANLINKS_MAX_LINKS; uHlid++)
             {
                 wlanLinks_GetLinkState(&eState, uHlid);
@@ -1591,10 +1604,18 @@ int8_t cc3xxx_trnspt_cmd_if_cfg_assoc_info (RoleID_t roleID, uint16_t aid, Bool_
 
     int8_t retVal;
 
-    AssocInfoCfg_t  param = {0};
+    AssocInfoCfg_t  param;
     // --------------------------
     //  Prepare param
     // --------------------------
+
+    if (NULL == mbssidData)
+    {
+        return NOK;
+    }
+
+    os_memset(&param, 0, sizeof(param));
+
     param.roleID = roleID;
     param.aid    = aid;
     param.wmeEnabled = wmeEnabled;
@@ -1981,7 +2002,6 @@ int8_t trnspt_cmd_send_ies(uint32_t roleID,
         len = l2_cfgBuildHeCapabilitiesIe(roleType, pBuf);
         size += len;
         pBuf += len;
-
     }
 #endif
 
@@ -2212,8 +2232,8 @@ int cc3xxx_trnspt_cmd_if_one_shot_scan(void *apPriv, struct wpa_driver_scan_para
     }
 
     // For p2p related we use ssid scan if FW
-    if ((ROLE_IS_TYPE_P2P_CLIENT(apDrv->roleType) || (ROLE_IS_TYPE_DEVICE(apDrv->roleType)) 
-        && (apParams->num_ssids > 0)))
+    if ((ROLE_IS_TYPE_P2P_CLIENT(apDrv->roleType) || ROLE_IS_TYPE_DEVICE(apDrv->roleType))
+        && (apParams->num_ssids > 0))
     {
         if(apParams->ssids[0].ssid_len > 0)
         {
@@ -2657,7 +2677,7 @@ out:
 ******************************************************************************/
 int cc3xxx_trnspt_cmd_if_site_survey(uint8_t roleID, CMEWlanScanCommon_t* pScanCommon) //wlan_scan command
 {
-    CommandParamContol_t cmd;
+    CommandParamContol_t    cmd;
     CommandComplete_t       cmdComplete;
     int                     retVal, i;
     ScanReqStartCmdParam_t *pScanCmd;      // Scan command parameters
@@ -2776,6 +2796,10 @@ int cc3xxx_trnspt_cmd_if_site_survey(uint8_t roleID, CMEWlanScanCommon_t* pScanC
     RoleType_e roleType;
     // Extract the driver object related to this role
     apDrv = getDriverForRoleId(roleID, gpSupplicantGlobals);
+    if (NULL == apDrv)
+    {
+        return -1;
+    }
     roleType = apDrv->roleType;
 
     status = trnspt_cmd_send_ies(pScanCmd->roleID,
@@ -3256,6 +3280,13 @@ int cc3xxx_trnspt_cmd_if_sta_remove(void *apPriv, const uint8_t *apAddr)
         GTRACE(GRP_DRIVER_CC33, "NOTIFY: Can't find link ID for peer %s", macStr);
         return -1;
     }
+
+    if (lid >= WLANLINKS_MAX_LINKS)
+    {
+        GTRACE(GRP_DRIVER_CC33, "NOTIFY: link ID out of range for peer %s", macStr);
+        return -1;
+    }
+
     CME_PRINT_REPORT("\n\r CMD_REMOVE_PEER :%s", macStr);
 
     // --------------------------
@@ -3323,7 +3354,7 @@ int cc3xxx_trnspt_cmd_if_sta_remove(void *apPriv, const uint8_t *apAddr)
 int cc3xxx_trnspt_cmd_if_sta_set_flags(void *apPriv, const u8 *apAddr, unsigned int total_flags,
                          unsigned int flags_or, unsigned int flags_and)
 {
-    int                     rc;
+    int                     rc = OK;
     CommandParamContol_t    cmd;
     CommandComplete_t       cmdComplete;
     uint16_t                retVal;
@@ -3557,6 +3588,12 @@ int cc3xxx_trnspt_cmd_if_sta_set_flags(void *apPriv, const u8 *apAddr, unsigned 
 
         if (INVALID_LINK == lid)
         {
+            return -1;
+        }
+
+        if (lid >= WLANLINKS_MAX_LINKS)
+        {
+            GTRACE(GRP_DRIVER_MX, "update peer, peer: %s link id:%d out of range", macStr, lid);
             return -1;
         }
 

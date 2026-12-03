@@ -59,7 +59,7 @@
     #include <third_party/mbedtls/library/psa_crypto_slot_management.h>
     #include <third_party/mbedtls/library/psa_crypto_storage.h>
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+       (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #include <ti/drivers/cryptoutils/cryptokey/CryptoKey.h>
 #else
     #error "Unsupported DeviceFamily_Parent for CryptoKeyKeyStore_PSA_helpers"
@@ -125,7 +125,7 @@ int_fast16_t KeyStore_PSA_getKey(KeyStore_PSA_KeyFileId key,
                                  KeyStore_PSA_KeyUsage usage);
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 /**
  * @brief Attempt to acquire lock to access KeyStore.
  * This function is used to synchronize drivers and the application
@@ -263,9 +263,10 @@ int_fast16_t KeyStore_PSA_getKeyAssetId(KeyStore_PSA_KeyFileId key,
  */
 int_fast16_t KeyStore_PSA_assetPostProcessing(KeyStore_PSA_KeyFileId key);
 /*! @endcond */
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) \
-        * || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)                                                     \
-        */
+#endif
+/* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) ||
+ * (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX) \
+ */
 
 /**
  * @brief Initialize the Key Store.

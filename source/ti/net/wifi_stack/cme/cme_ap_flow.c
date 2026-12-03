@@ -369,14 +369,6 @@ int32_t setApSecurityParams (WlanSecParams_t*  pWlanSecConfig, int saePwe, struc
             break;
         case CME_SEC_TYPE_WPA2_WPA3:
 
-            if (l2_cfg_isMixedModeSupported() == FALSE)
-            {
-                CME_PRINT_REPORT("\n\rCan't start AP role with WPA2/WPA3 mixed "
-                                 "mode security since it's not supported");
-                rc = -1;
-                break;
-            }
-
             if ((pWlanSecConfig->KeyLen < WPA_HEX_PASSPHRASE_LENGTH ) 
                 && (pWlanSecConfig->KeyLen >= WPA_HEX_MIN_PASSPHRASE_LENGTH ))
             {

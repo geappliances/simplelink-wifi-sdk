@@ -47,9 +47,9 @@
  *  well as additional key/asset management operations.
  *
  *  @anchor HSMXXF3_BounceBuffers
- *  ## Bounce Buffers (CC35xx only)
+ *  ## Bounce Buffers (CC35XX/CC37XX only)
  *
- *  On CC35xx, the HSM cannot access external memory directly. When data
+ *  On CC35XX/CC37XX, the HSM cannot access external memory directly. When data
  *  resides in external memory, crypto drivers stage it through internal-RAM
  *  bounce buffers before submitting tokens to the HSM, and copy results back
  *  out afterwards:
@@ -65,7 +65,7 @@
  *
  *  Setting a buffer's `size` field to zero disables it. Any operation that
  *  requires the disabled buffer will return
- *  #HSMXXF3_STATUS_BOUNCE_UNAVAILABLE. The SysConfig HSM module configures
+ *  @c HSMXXF3_STATUS_BOUNCE_UNAVAILABLE. The SysConfig HSM module configures
  *  buffers based on which external memory types are used with crypto drivers.
  *
  *  When defining buffers manually, each array must be aligned to 4 bytes and
@@ -93,7 +93,7 @@
  *    driver object in external memory (EdDSA sign-initial maximum length).
  *  - At least 384 bytes if EdDSA sign or verify operations are used with the
  *    message in external memory (SHA-512 intermediate hash chunking:
- *    2 × 128-byte blocks reserved for finalization + up to 127-byte SHA-512
+ *    2 * 128-byte blocks reserved for finalization + up to 127-byte SHA-512
  *    alignment remainder).
  *
  *  **Output buffer** (`HSMXXF3_outputBounce.size`):
@@ -101,6 +101,9 @@
  *  - At least 144 bytes if ECDSA, EdDSA sign, or ECDH operations are used
  *    with a driver object in external memory (ECDSA/ECDH component vector
  *    length for P-521).
+ *  - At least `ECIESXXF3HSM_ENCRYPT_OUTPUT_SIZE(plaintextLen) -
+ *    ECIES_PADDING_BYTES - ECIES_PUBLIC_KEY_SIZE` bytes if ECIES encrypt is
+ *    used with the output buffer in external memory.
  *
  *  **Auxiliary buffer** (`HSMXXF3_auxBounce.size`):
  *  - At least 16 bytes (one AES block).
@@ -113,140 +116,143 @@
 
 /*! @cond NODOC */
 
-#include <stdint.h>
-#include <stdbool.h>
+#ifndef ti_drivers_cryptoutils_hsm_HSMXXF3__include
+    #define ti_drivers_cryptoutils_hsm_HSMXXF3__include
 
-#include <ti/devices/DeviceFamily.h>
-#include <ti/drivers/SHA2.h>
-#include <ti/drivers/sha2/SHA2XXF3HSM.h>
+    #include <stdint.h>
+    #include <stdbool.h>
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* SHA3 only supported for CC35XX */
-    #include <ti/drivers/SHA3.h>
-    #include <ti/drivers/sha3/SHA3XXF3HSM.h>
-#endif
+    #include <ti/devices/DeviceFamily.h>
+    #include <ti/drivers/SHA2.h>
+    #include <ti/drivers/sha2/SHA2XXF3HSM.h>
 
-#include <ti/drivers/AESGCM.h>
-#include <ti/drivers/aesgcm/AESGCMXXF3HSM.h>
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+        /* SHA3 only supported for WFF3 */
+        #include <ti/drivers/SHA3.h>
+        #include <ti/drivers/sha3/SHA3XXF3HSM.h>
+    #endif
 
-#include <ti/drivers/AESECB.h>
-#include <ti/drivers/aesecb/AESECBXXF3.h>
+    #include <ti/drivers/AESGCM.h>
+    #include <ti/drivers/aesgcm/AESGCMXXF3HSM.h>
 
-#include <ti/drivers/AESCTR.h>
-#include <ti/drivers/aesctr/AESCTRXXF3.h>
+    #include <ti/drivers/AESECB.h>
+    #include <ti/drivers/aesecb/AESECBXXF3.h>
 
-#include <ti/drivers/AESCBC.h>
-#include <ti/drivers/aescbc/AESCBCXXF3.h>
+    #include <ti/drivers/AESCTR.h>
+    #include <ti/drivers/aesctr/AESCTRXXF3.h>
 
-#include <ti/drivers/AESCMAC.h>
-#include <ti/drivers/aescmac/AESCMACXXF3.h>
+    #include <ti/drivers/AESCBC.h>
+    #include <ti/drivers/aescbc/AESCBCXXF3.h>
 
-#include <ti/drivers/AESCCM.h>
-#include <ti/drivers/aesccm/AESCCMXXF3.h>
+    #include <ti/drivers/AESCMAC.h>
+    #include <ti/drivers/aescmac/AESCMACXXF3.h>
 
-#include <ti/drivers/ECDH.h>
-#include <ti/drivers/ecdh/ECDHXXF3HSM.h>
+    #include <ti/drivers/AESCCM.h>
+    #include <ti/drivers/aesccm/AESCCMXXF3.h>
 
-#include <ti/drivers/ECDSA.h>
-#include <ti/drivers/ecdsa/ECDSAXXF3HSM.h>
+    #include <ti/drivers/ECDH.h>
+    #include <ti/drivers/ecdh/ECDHXXF3HSM.h>
 
-#include <ti/drivers/EDDSA.h>
-#include <ti/drivers/eddsa/EDDSAXXF3HSM.h>
+    #include <ti/drivers/ECDSA.h>
+    #include <ti/drivers/ecdsa/ECDSAXXF3HSM.h>
 
-#include <ti/drivers/TRNG.h>
-#include <ti/drivers/trng/TRNGXXF3HSM.h>
+    #include <ti/drivers/EDDSA.h>
+    #include <ti/drivers/eddsa/EDDSAXXF3HSM.h>
 
-#include <ti/drivers/dpl/SemaphoreP.h>
-#include <ti/drivers/cryptoutils/cryptokey/CryptoKey.h>
-#include <third_party/hsmddk/include/Kit/EIP130/TokenHelper/incl/eip130_token_common.h>
+    #include <ti/drivers/TRNG.h>
+    #include <ti/drivers/trng/TRNGXXF3HSM.h>
 
+    #include <ti/drivers/dpl/SemaphoreP.h>
+    #include <ti/drivers/cryptoutils/cryptokey/CryptoKey.h>
+    #include <third_party/hsmddk/include/Kit/EIP130/TokenHelper/incl/eip130_token_common.h>
+
+    /*!
+     *  @brief   Successful status code.
+     *
+     *  Functions return #HSMXXF3_STATUS_SUCCESS if the function was executed
+     *  successfully.
+     */
+    #define HSMXXF3_STATUS_SUCCESS ((int_fast16_t)0)
+
+    /*!
+     *  @brief   Generic error status code.
+     *
+     *  Functions return #HSMXXF3_STATUS_ERROR if the function was not executed
+     *  successfully and no more specific error is applicable.
+     */
+    #define HSMXXF3_STATUS_ERROR ((int_fast16_t)-1)
+
+    /*!
+     *  @brief   Timeout for polling mode response.
+     *
+     *  Functions return #HSMXXF3_STATUS_TIMEOUT if the #HSMXXF3_ReturnBehavior is
+     *  set to #HSMXXF3_RETURN_BEHAVIOR_POLLING and the HSM does not provide an output
+     *  token in sufficient time.
+     */
+    #define HSMXXF3_STATUS_TIMEOUT ((int_fast16_t)-2)
+
+    /*!
+     *  @brief   HSM is in Sleep Mode
+     *
+     *  Functions return #HSMXXF3_STATUS_TIMEOUT if the #HSMXXF3_ReturnBehavior is
+     *  set to #HSMXXF3_RETURN_BEHAVIOR_POLLING and the HSM does not provide an output
+     *  token in sufficient time.
+     */
+    #define HSMXXF3_STATUS_IN_SLEEP_MODE ((int_fast16_t)-3)
+
+    /*!
+     *  @brief  Acquiring a semaphore failed
+     *
+     *  Functions return #HSMXXF3_STATUS_RESOURCE_UNAVAILABLE if acquiring a
+     *  semaphore failed.
+     */
+    #define HSMXXF3_STATUS_RESOURCE_UNAVAILABLE ((int_fast16_t)-4)
+
+    /*!
+     *  @brief  A required bounce buffer is not configured.
+     *
+     *  Returned when an operation targets external memory but the corresponding
+     *  bounce buffer has `size` zero. Configure the buffer via SysConfig by
+     *  enabling the relevant external memory type. If not using SysConfig, define
+     *  an #HSMXXF3_BounceBuffer directly. See @ref HSMXXF3_BounceBuffers.
+     */
+    #define HSMXXF3_STATUS_BOUNCE_UNAVAILABLE ((int_fast16_t)-5)
+
+    /* Co-processor ID for LAES */
+    #define HSMXXF3_LAES_COPROCESSOR_ID 0x1
+
+    /* The following defines are the default RNG configuration parameters */
+
+    /* Default TRNG parameters */
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_AUTOSEED           0xFF
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SAMPLE_CYCLE       0x4BBE
+    #define HSMXXF3_RNG_CONFG_TRNG_MAX_SAMPLE_CYCLE           0x00
+    #define HSMXXF3_RNG_CONFG_DEFAULT_NOISEBLOCKS             0x01
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SCALE              0x01
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SAMPLEDIV          0x00
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_REPCNTCUTOFF       0x09
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_ADAPTPROP64CUTOFF  0x15
+    #define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_ADAPTPROP512CUTOFF 0x47
+
+    /* Default CRNG parameters */
+    #define HSMXXF3_RNG_CONFG_CRNG_DEFAULT_AUTOSEED 0x1
+    #define HSMXXF3_RNG_CONFG_CRNG_DEFAULT_MIXCYCLE 0x2
+
+    #define HSMXXF3_RETVAL_MASK MASK_8_BITS
+
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+        /* Power state defines from LPF3 to WFF3 mapping. */
+        #define PowerLPF3_ENTERING_STANDBY PowerWFF3_ENTERING_SLEEP
+        #define PowerLPF3_AWAKE_STANDBY    PowerWFF3_AWAKE_SLEEP
+        #define PowerLPF3_DISALLOW_STANDBY PowerWFF3_DISALLOW_SLEEP
+
+    #endif
+
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 /*!
- *  @brief   Successful status code.
+ *  @brief  Bounce buffer descriptor for HSM external-memory staging (WFF3 only).
  *
- *  Functions return #HSMXXF3_STATUS_SUCCESS if the function was executed
- *  successfully.
- */
-#define HSMXXF3_STATUS_SUCCESS ((int_fast16_t)0)
-
-/*!
- *  @brief   Generic error status code.
- *
- *  Functions return #HSMXXF3_STATUS_ERROR if the function was not executed
- *  successfully and no more specific error is applicable.
- */
-#define HSMXXF3_STATUS_ERROR ((int_fast16_t)-1)
-
-/*!
- *  @brief   Timeout for polling mode response.
- *
- *  Functions return #HSMXXF3_STATUS_TIMEOUT if the #HSMXXF3_ReturnBehavior is
- *  set to #HSMXXF3_RETURN_BEHAVIOR_POLLING and the HSM does not provide an output
- *  token in sufficient time.
- */
-#define HSMXXF3_STATUS_TIMEOUT ((int_fast16_t)-2)
-
-/*!
- *  @brief   HSM is in Sleep Mode
- *
- *  Functions return #HSMXXF3_STATUS_TIMEOUT if the #HSMXXF3_ReturnBehavior is
- *  set to #HSMXXF3_RETURN_BEHAVIOR_POLLING and the HSM does not provide an output
- *  token in sufficient time.
- */
-#define HSMXXF3_STATUS_IN_SLEEP_MODE ((int_fast16_t)-3)
-
-/*!
- *  @brief  Acquiring a semaphore failed
- *
- *  Functions return #HSMXXF3_STATUS_RESOURCE_UNAVAILABLE if acquiring a
- *  semaphore failed.
- */
-#define HSMXXF3_STATUS_RESOURCE_UNAVAILABLE ((int_fast16_t)-4)
-
-/*!
- *  @brief  A required bounce buffer is not configured.
- *
- *  Returned when an operation targets external memory but the corresponding
- *  bounce buffer has `size` zero. Configure the buffer via SysConfig by
- *  enabling the relevant external memory type. If not using SysConfig, define
- *  an #HSMXXF3_BounceBuffer directly. See #HSMXXF3_BounceBuffers.
- */
-#define HSMXXF3_STATUS_BOUNCE_UNAVAILABLE ((int_fast16_t)-5)
-
-/* Co-processor ID for LAES */
-#define HSMXXF3_LAES_COPROCESSOR_ID 0x1
-
-/* The following defines are the default RNG configuration parameters */
-
-/* Default TRNG parameters */
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_AUTOSEED           0xFF
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SAMPLE_CYCLE       0x4BBE
-#define HSMXXF3_RNG_CONFG_TRNG_MAX_SAMPLE_CYCLE           0x00
-#define HSMXXF3_RNG_CONFG_DEFAULT_NOISEBLOCKS             0x01
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SCALE              0x01
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_SAMPLEDIV          0x00
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_REPCNTCUTOFF       0x09
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_ADAPTPROP64CUTOFF  0x15
-#define HSMXXF3_RNG_CONFG_TRNG_DEFAULT_ADAPTPROP512CUTOFF 0x47
-
-/* Default CRNG parameters */
-#define HSMXXF3_RNG_CONFG_CRNG_DEFAULT_AUTOSEED 0x1
-#define HSMXXF3_RNG_CONFG_CRNG_DEFAULT_MIXCYCLE 0x2
-
-#define HSMXXF3_RETVAL_MASK MASK_8_BITS
-
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Power state defines from LPF3 to WFF3 mapping. */
-    #define PowerLPF3_ENTERING_STANDBY PowerWFF3_ENTERING_SLEEP
-    #define PowerLPF3_AWAKE_STANDBY    PowerWFF3_AWAKE_SLEEP
-    #define PowerLPF3_DISALLOW_STANDBY PowerWFF3_DISALLOW_SLEEP
-
-#endif
-
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-/*!
- *  @brief  Bounce buffer descriptor for HSM external-memory staging (CC35xx only).
- *
- *  The HSM on CC35xx cannot access external memory (PSRAM or external flash)
+ *  The HSM on WFF3 cannot access external memory (PSRAM or external flash)
  *  directly. Crypto drivers stage data through internal-RAM buffers described
  *  by this type before submitting tokens to the HSM.
  *
@@ -255,14 +261,14 @@
  *  internal RAM aligned to 4 bytes and placed in `.internalRAM.bss` whenever
  *  `size` is non-zero.
  *
- *  See #HSMXXF3_BounceBuffers for size constraints and a usage example.
+ *  See @ref HSMXXF3_BounceBuffers for size constraints and a usage example.
  */
 typedef struct
 {
     size_t size;     /*!< Capacity of the buffer in bytes; 0 disables the buffer */
     uint8_t *buffer; /*!< Pointer to the internal-RAM backing array */
 } HSMXXF3_BounceBuffer;
-#endif
+    #endif
 
 /*!
  *  @brief  HSM firmware version
@@ -285,6 +291,68 @@ typedef enum
     HSMXXF3_MODE_CRNG = 1,
     HSMXXF3_MODE_TRNG = 2,
 } HSMXXF3_NRBGMode;
+
+typedef struct
+{
+    Eip130TokenAssetId_t staticPublicKeyAssetId; /* Word 4 */
+    Eip130TokenAssetId_t curveParametersAssetId; /* Word 5 */
+    Eip130TokenAssetId_t dataAssetId;            /* Word 6 */
+
+    /* Word 7 */
+    uint16_t otherInfoSize:12;
+    uint16_t res0:4;
+    uint16_t ephemeralPublicKeySize:12;
+    uint16_t res1:4;
+
+    Eip130TokenDmaAddress_t otherInfoAddr; /* Word 8-9 */
+    /* Word 10-11. On CC35XX/CC37XX this address must be in internal RAM;
+     * external memory addresses are rejected by
+     * #HSMXXF3_constructEciesWrapPhysicalToken() causing the subsequent
+     * #HSMXXF3_submitToken() call to fail.
+     */
+    Eip130TokenDmaAddress_t ephemeralPublicKeyAddr;
+    Eip130TokenDmaSize_t wrappedDataSize;    /* Word 12 */
+    Eip130TokenDmaAddress_t wrappedDataAddr; /* Word 13-14 */
+
+    /* Extra config(s) not directly mapped to the ECIES-WRAP token. */
+    uint16_t curveLength; /* Curve scalar size in bits (e.g. 256 for P-256) */
+} HSMXXF3_EciesWrapConfig;
+
+typedef struct
+{
+    Eip130TokenAssetId_t staticPrivateKeyAssetId; /* Word 4 */
+    Eip130TokenAssetId_t curveParametersAssetId;  /* Word 5 */
+    Eip130TokenAssetId_t dataAssetId;             /* Word 6 */
+
+    /* Word 7 */
+    uint16_t otherInfoSize:12;
+    uint16_t res0:4;
+    uint16_t wrappedDataSize:12;
+    uint16_t res1:4;
+
+    Eip130TokenDmaAddress_t otherInfoAddr;          /* Word 8-9 */
+    Eip130TokenDmaAddress_t wrappedDataAddr;        /* Word 10-11 */
+    Eip130TokenAssetId_t ephemeralPublicKeyAssetId; /* Word 12 */
+
+    /* Extra config(s) not directly mapped to the ECIES-UNWRAP token. */
+    uint16_t curveLength; /* Curve scalar size in bits (e.g. 256 for P-256) */
+} HSMXXF3_EciesUnwrapConfig;
+
+/*!
+ *  @brief  Parameters for #HSMXXF3_constructRSASignVerifyPhysicalToken().
+ *
+ *  @c signature is the HSM-format signature buffer: input for verify, output
+ *  for sign. @c digest is the precomputed hash that is signed or verified.
+ */
+typedef struct
+{
+    Eip130TokenDmaAddress_t signature;
+    uint32_t modulusSizeBits;
+    Eip130TokenAssetId_t keyAssetID;
+    const uint8_t *const digest;
+    uint32_t digestSize;
+    bool isSignOperation;
+} HSMXXF3_RsaSignVerifyConfig;
 
 /*!
  * @brief   The way in which #HSMXXF3_waitForResult() function calls return after performing an
@@ -349,7 +417,7 @@ typedef struct
     uintptr_t driverHandle;
 } HSMXXF3_Operation;
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 /*!
  *  @brief  Input bounce buffer; `size` 0 disables it.
  *
@@ -357,7 +425,7 @@ typedef struct
  *  driver object may reside in external memory, at least 96 if EdDSA
  *  operations are used with a driver object in external memory, and at least
  *  384 if EdDSA sign/verify is used with messages in external memory.
- *  See #HSMXXF3_BounceBuffers for full constraints and an example.
+ *  See @ref HSMXXF3_BounceBuffers for full constraints and an example.
  */
 extern HSMXXF3_BounceBuffer HSMXXF3_inputBounce;
 
@@ -367,7 +435,7 @@ extern HSMXXF3_BounceBuffer HSMXXF3_inputBounce;
  *  Only used for PSRAM output; may have `size` 0 when PSRAM is not used with
  *  crypto drivers. When `size` is non-zero: at least 16 bytes, at least 144
  *  if ECDSA or EdDSA sign operations are used with a driver object in external
- *  memory. See #HSMXXF3_BounceBuffers for full constraints and an example.
+ *  memory. See @ref HSMXXF3_BounceBuffers for full constraints and an example.
  */
 extern HSMXXF3_BounceBuffer HSMXXF3_outputBounce;
 
@@ -376,11 +444,11 @@ extern HSMXXF3_BounceBuffer HSMXXF3_outputBounce;
  *
  *  When `size` is non-zero: at least 16 bytes, at least 144 if ECDSA verify
  *  is used with a driver object in external memory, or at least 72 for EdDSA
- *  verify only. See #HSMXXF3_BounceBuffers for full constraints and an
+ *  verify only. See @ref HSMXXF3_BounceBuffers for full constraints and an
  *  example.
  */
 extern HSMXXF3_BounceBuffer HSMXXF3_auxBounce;
-#endif
+    #endif
 
 /*!
  *  @brief  Initializes the HWI and semaphores for HSMXXF3.
@@ -666,13 +734,18 @@ void HSMXXF3_getAESIV(uint8_t *iv);
 void HSMXXF3_getAESCMACSignMac(uint8_t *mac, uint8_t macLength);
 
 /*!
- *  @brief  Fetches the content of a public data asset
+ *  @brief  Constructs a public-data read command token.
+ *
+ *  Does NOT submit the token. Call HSMXXF3_submitToken() + HSMXXF3_waitForResult()
+ *  after this function to execute the read.
  *
  *  @param  [in] assetId            Asset Identification Number
  *  @param  [in] data               Location to copy the data to
- *  @param  [in] dataLength         Data length
+ *  @param  [in] dataLength         Data length in bytes
+ *                                   - Must be a multiple of 4.
+ *                                   - Must be at most 1020
  */
-void HSMXXF3_getPublicDataRead(uint32_t assetId, const uint8_t *data, uint8_t dataLength);
+void HSMXXF3_getPublicDataRead(uint32_t assetId, const uint8_t *data, uint16_t dataLength);
 
 /*
  *  ================ APIs to construct key/asset management-related command tokens ================
@@ -739,7 +812,7 @@ int_fast16_t HSMXXF3_constructExportAssetCopToken(uint32_t assetId, uint16_t cop
  */
 void HSMXXF3_constructSHA2PhysicalToken(SHA2XXF3HSM_Object *object);
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 /*!
  *  @brief  Constructs a SHA3 onestep/segmented command token
  *
@@ -747,7 +820,7 @@ void HSMXXF3_constructSHA2PhysicalToken(SHA2XXF3HSM_Object *object);
  *
  */
 void HSMXXF3_constructSHA3PhysicalToken(SHA3XXF3HSM_Object *object);
-#endif
+    #endif
 
 /*!
  *  @brief  Constructs a ECDH gen pub key command token
@@ -776,6 +849,23 @@ void HSMXXF3_constructECDHVerifyKeysPhysicalToken(ECDHXXF3HSM_Object *object);
  *  @param  [in] object             ECDSAXXF3HSM object
  */
 void HSMXXF3_constructECDSAPhysicalToken(ECDSAXXF3HSM_Object *object);
+
+/*
+ *  ======== HSMXXF3_constructECIESWrapPhysicalToken ========
+ */
+void HSMXXF3_constructEciesWrapPhysicalToken(const HSMXXF3_EciesWrapConfig *wrapConfig);
+
+/*
+ *  ======== HSMXXF3_constructECIESUnwrapPhysicalToken ========
+ */
+void HSMXXF3_constructEciesUnwrapPhysicalToken(const HSMXXF3_EciesUnwrapConfig *unwrapConfig);
+
+/*!
+ *  @brief  Construct an RSA PKCS#1v1.5 sign or verify command token
+ *
+ *  @param[in]  config              #HSMXXF3_RsaSignVerifyConfig object
+ */
+void HSMXXF3_constructRSASignVerifyPhysicalToken(const HSMXXF3_RsaSignVerifyConfig *config);
 
 /*!
  *  @brief  Constructs a EDDSA gen pub key command token
@@ -881,7 +971,7 @@ void HSMXXF3_constructAESCBCOneStepPhysicalToken(AESCBCXXF3_Object *object, uint
  */
 void HSMXXF3_constructCMACToken(AESCMACXXF3_Object *object, bool isFirst, bool isFinal);
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
 /*!
  *  @brief  Constructs an RNG configure token for CRNG/TRNG operations command token
  *
@@ -904,8 +994,9 @@ void HSMXXF3_constructRNGSwitchNRBGWithDefaultsPhysicalToken(HSMXXF3_NRBGMode HS
  *
  */
 void HSMXXF3_constructRNGReseedDRBGPhysicalToken(void);
-#endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) \
-        */
+    #endif /* (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == \
+            * DeviceFamily_PARENT_CC23X1)                                                    \
+            */
 
 /*!
  *  @brief  Constructs an RNG get random number command token
@@ -922,5 +1013,7 @@ void HSMXXF3_constructRNGGetRandomNumberPhysicalToken(uintptr_t entropyBuffer, s
  *  @param  [in] entropyRequested   The size of the entropy requested.
  */
 void HSMXXF3_constructRNGGetRawRandomNumberPhysicalToken(uintptr_t entropyBuffer, size_t entropyRequested);
+
+#endif /* ti_drivers_cryptoutils_hsm_HSMXXF3__include */
 
 /*! @endcond */

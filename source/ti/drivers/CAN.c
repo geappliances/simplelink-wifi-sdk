@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2026, Texas Instruments Incorporated
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -46,7 +46,7 @@
 #endif /* ( DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX ) */
 
 /* Externally defined device-specific functions */
-extern int_fast16_t CAN_initDevice(uint_least8_t index, CAN_Params *params);
+extern int_fast16_t CAN_initDevice(uint_least8_t index, const CAN_Params *params);
 extern int_fast16_t CAN_deinitDevice(void);
 
 /* Default CAN parameters structure */
@@ -78,7 +78,7 @@ void CAN_init(void)
 /*
  *  ======== CAN_open ========
  */
-CAN_Handle CAN_open(uint_least8_t index, CAN_Params *params)
+CAN_Handle CAN_open(uint_least8_t index, const CAN_Params *params)
 {
     const CAN_Config *config   = &CAN_config[index];
     CAN_Handle handle          = NULL;
@@ -174,21 +174,21 @@ int_fast16_t CAN_write(CAN_Handle handle, const CAN_TxBufElement *elem)
         /* Disable interrupts as the ISR may call CAN_write */
         hwiKey = HwiP_disable();
 
-    #ifdef CAN_SUPPORTS_DCAN
-        DCAN_getTxFifoQStatus(&fifoQStatus);
-    #else
+    #ifdef CAN_SUPPORTS_MCAN
         MCAN_getTxFifoQStatus(&fifoQStatus);
-    #endif /* CAN_SUPPORTS_DCAN */
+    #else
+        DCAN_getTxFifoQStatus(&fifoQStatus);
+    #endif /* CAN_SUPPORTS_MCAN */
 
         if (fifoQStatus.fifoFull == 0U)
         {
-    #ifdef CAN_SUPPORTS_DCAN
-            DCAN_writeTxMsg(fifoQStatus.putIdx, elem);
-            DCAN_setTxBufAddReq(fifoQStatus.putIdx);
-    #else
+    #ifdef CAN_SUPPORTS_MCAN
             MCAN_writeTxMsg(fifoQStatus.putIdx, elem);
             MCAN_setTxBufAddReq(fifoQStatus.putIdx);
-    #endif /* CAN_SUPPORTS_DCAN */
+    #else
+            DCAN_writeTxMsg(fifoQStatus.putIdx, elem);
+            DCAN_setTxBufAddReq(fifoQStatus.putIdx);
+    #endif /* CAN_SUPPORTS_MCAN */
 
             status = CAN_STATUS_SUCCESS;
         }
@@ -222,18 +222,7 @@ int_fast16_t CAN_writeBuffer(CAN_Handle handle, uint32_t bufIdx, const CAN_TxBuf
 
     if (bufIdx < object->txBufNum)
     {
-    #ifdef CAN_SUPPORTS_DCAN
-        pendingTx = DCAN_getTxBufReqPend();
-
-        if ((((uint32_t)1U << bufIdx) & pendingTx) == 0U)
-        {
-            DCAN_writeTxMsg(bufIdx, elem);
-
-            DCAN_setTxBufAddReq(bufIdx);
-
-            status = CAN_STATUS_SUCCESS;
-        }
-    #else
+    #ifdef CAN_SUPPORTS_MCAN
         pendingTx = MCAN_getTxBufReqPend();
 
         if ((((uint32_t)1U << bufIdx) & pendingTx) == 0U)
@@ -244,7 +233,18 @@ int_fast16_t CAN_writeBuffer(CAN_Handle handle, uint32_t bufIdx, const CAN_TxBuf
 
             status = CAN_STATUS_SUCCESS;
         }
-    #endif /* CAN_SUPPORTS_DCAN */
+    #else
+        pendingTx = DCAN_getTxBufReqPend();
+
+        if ((((uint32_t)1U << bufIdx) & pendingTx) == 0U)
+        {
+            DCAN_writeTxMsg(bufIdx, elem);
+
+            DCAN_setTxBufAddReq(bufIdx);
+
+            status = CAN_STATUS_SUCCESS;
+        }
+    #endif /* CAN_SUPPORTS_MCAN */
     }
 
     return status;
@@ -261,17 +261,17 @@ int_fast16_t CAN_readTxEvent(CAN_Handle handle, CAN_TxEventElement *elem)
 
     if (object->txEventFifoNum != 0U)
     {
-#ifdef CAN_SUPPORTS_DCAN
-        if (DCAN_readTxEventFifo(elem) == DCAN_STATUS_SUCCESS)
-        {
-            status = CAN_STATUS_SUCCESS;
-        }
-#else
+#ifdef CAN_SUPPORTS_MCAN
         if (MCAN_readTxEventFifo(elem) == MCAN_STATUS_SUCCESS)
         {
             status = CAN_STATUS_SUCCESS;
         }
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+        if (DCAN_readTxEventFifo(elem) == DCAN_STATUS_SUCCESS)
+        {
+            status = CAN_STATUS_SUCCESS;
+        }
+#endif /* CAN_SUPPORTS_MCAN */
         else
         {
             status = CAN_STATUS_NO_TX_EVENT_AVAIL;

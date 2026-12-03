@@ -56,7 +56,7 @@
  *
  *  Returns #AESECB_STATUS_FEATURE_NOT_SUPPORTED in both cases.
  *  Use #AESECB_RETURN_BEHAVIOR_BLOCKING or #AESECB_RETURN_BEHAVIOR_POLLING
- *  instead. See #HSMXXF3_BounceBuffers.
+ *  instead. See @ref HSMXXF3_BounceBuffers.
  *
  *  # Runtime Parameter Validation #
  *  The driver implementation does not perform runtime checks for most input
@@ -99,8 +99,8 @@ extern "C" {
     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define AESECBXXF3_SINGLE_BLOCK_AUTOCFG \
         ((uint32_t)AES_AUTOCFG_AESSRC_BUF | (uint32_t)AES_AUTOCFG_TRGAES_WRBUF3S | (uint32_t)AES_AUTOCFG_BUSHALT_EN)
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Not used for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Not used for WFF3 */
 #else
     #error "Unsupported DeviceFamily_Parent for AESECBXXF3!"
 #endif
@@ -127,7 +127,7 @@ typedef struct
     AESECB_OperationType operationType;
     bool threadSafe;
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     const uint8_t *input;
     uint8_t *output;
     size_t inputLength;

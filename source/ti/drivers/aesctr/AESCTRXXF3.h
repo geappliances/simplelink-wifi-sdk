@@ -58,7 +58,7 @@
  *
  *  Returns #AESCTR_STATUS_FEATURE_NOT_SUPPORTED in that case.
  *  Use #AESCTR_RETURN_BEHAVIOR_BLOCKING or #AESCTR_RETURN_BEHAVIOR_POLLING
- *  instead. See #HSMXXF3_BounceBuffers.
+ *  instead. See @ref HSMXXF3_BounceBuffers.
  *
  *  # Runtime Parameter Validation #
  *  The driver implementation does not perform runtime checks for most input parameters.
@@ -79,7 +79,7 @@
 
 #include <ti/devices/DeviceFamily.h>
 
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
     #include DeviceFamily_constructPath(driverlib/aes.h)
 #endif
 
@@ -102,8 +102,8 @@ extern "C" {
         ((uint32_t)AES_AUTOCFG_AESSRC_BUF | (uint32_t)AES_AUTOCFG_TRGAES_WRBUF3S |    \
          (uint32_t)AES_AUTOCFG_TRGAES_RDTXT3 | (uint32_t)AES_AUTOCFG_CTRSIZE_CTR128 | \
          (uint32_t)AES_AUTOCFG_CTRENDN_BIGENDIAN | (uint32_t)AES_AUTOCFG_BUSHALT_EN)
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Not used for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Not used for WFF3 */
 #else
     #error "Unsupported DeviceFamily_Parent for AESCTRXXF3!"
 #endif
@@ -126,8 +126,8 @@ extern "C" {
         ((uint32_t)AES_AUTOCFG_AESSRC_BUF | (uint32_t)AES_AUTOCFG_TRGAES_WRBUF3S |        \
          (uint32_t)AES_AUTOCFG_CTRSIZE_CTR128 | (uint32_t)AES_AUTOCFG_CTRENDN_BIGENDIAN | \
          (uint32_t)AES_AUTOCFG_BUSHALT_EN)
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-    /* Not used for CC35XX */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Not used for WFF3 */
 #else
     #error "Unsupported DeviceFamily_Parent for AESCTRXXF3!"
 #endif
@@ -159,7 +159,7 @@ typedef struct
     AESCTR_OperationType operationType;
     bool threadSafe;
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     /*!
      * @brief The status of the HSM Boot up process
      * if HSMXXF3_STATUS_SUCCESS, the HSM booted properly.
@@ -193,7 +193,7 @@ typedef struct
 void AESCTRXXF3_processData(const uint8_t *input, uint8_t *output, size_t inputLength, bool isOneStepOrFinalOperation);
 /*! @endcond */
 
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
 /*! @cond NODOC */
 
 /*!
@@ -303,7 +303,8 @@ __STATIC_INLINE void AESCTR_disableThreadSafety(AESCTR_Handle handle)
     object->threadSafe        = false;
 }
 /*! @endcond */
-#endif /* (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) */
+#endif /* ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX)) \
+        */
 
 #ifdef __cplusplus
 }

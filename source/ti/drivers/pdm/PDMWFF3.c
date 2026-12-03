@@ -65,7 +65,7 @@ static void PDMWFF3_initDMA(PDM_Handle handle);
 static void PDMWFF3_finalizeIO(PDM_Handle handle);
 static void PDMWFF3_hwiIntFxn(uintptr_t arg);
 static void PDMWFF3_dmaIntFxn(uintptr_t arg);
-static bool PDMWFF3_configObject(PDM_Handle handle, PDM_Params *params);
+static bool PDMWFF3_configObject(PDM_Handle handle, const PDM_Params *params);
 static int PDMWFF3_postNotify(unsigned int eventType, uintptr_t eventArg, uintptr_t clientArg);
 
 /* Extern globals */
@@ -88,7 +88,7 @@ void PDM_init(void)
 /*
  *  ======== PDM_open ========
  */
-PDM_Handle PDM_open(PDM_Params *params)
+PDM_Handle PDM_open(const PDM_Params *params)
 {
     PDM_Handle handle = (PDM_Handle)&PDM_config;
     PDM_Params defaultParams;
@@ -174,7 +174,7 @@ PDM_Handle PDM_open(PDM_Params *params)
 /*
  *  ======== PDMWFF3_configObject ========
  */
-static bool PDMWFF3_configObject(PDM_Handle handle, PDM_Params *params)
+static bool PDMWFF3_configObject(PDM_Handle handle, const PDM_Params *params)
 {
     PDMWFF3_Object *object         = handle->object;
     PDMWFF3_HWAttrs const *hwAttrs = handle->hwAttrs;
@@ -196,7 +196,7 @@ static bool PDMWFF3_configObject(PDM_Handle handle, PDM_Params *params)
     }
 
     /*!
-     * Both callbacks are required – NULL callbacks cause silent data loss or
+     * Both callbacks are required - NULL callbacks cause silent data loss or
      * unhandled errors at runtime
      */
     if (params->readCallback == NULL || params->errorCallback == NULL)
@@ -205,7 +205,7 @@ static bool PDMWFF3_configObject(PDM_Handle handle, PDM_Params *params)
         return false;
     }
 
-    /* Validate samplingRate before use — a zero or unlisted value causes
+    /* Validate samplingRate before use - a zero or unlisted value causes
      * division-by-zero in the ADFS calculation at line ~389.
      */
     if (params->samplingRate != PDM_SAMPLING_RATE_8K && params->samplingRate != PDM_SAMPLING_RATE_16K &&
@@ -503,13 +503,13 @@ void PDM_startStream(PDM_Handle handle)
          * Manchester decoder needs valid transitions to lock.
          * Timeout is based on expected lock time:
          *   - At 16kHz sample rate with OSR=16: BCLK = 256kHz
-         *   - Each bit period = ~4µs
-         *   - Assume ~32 transitions needed for lock = ~128µs
-         *   - Use 1ms (1000µs) timeout for safety margin
+         *   - Each bit period = ~4 us
+         *   - Assume ~32 transitions needed for lock = ~128 us
+         *   - Use 1ms (1000 us) timeout for safety margin
          *
          */
         uint32_t startTick    = ClockP_getSystemTicks();
-        uint32_t timeoutTicks = 1000U / ClockP_getSystemTickPeriod(); /* 1ms */
+        uint32_t timeoutTicks = 1000U / ClockP_getSystemTickPeriod(); /* 1 ms */
 
         while (!PDMIsManClkLocked())
         {
@@ -683,7 +683,7 @@ static void PDMWFF3_dmaIntFxn(uintptr_t arg)
          * No more transactions in the DMA list.  PDM hardware is still
          * running and will continue to produce samples into the FIFO.
          * Because there is no buffer to receive the next DMA transfer,
-         * any new data will be lost — this is effectively an overflow
+         * any new data will be lost - this is effectively an overflow
          * condition caused by the application not re-queuing buffers in
          * time.
          *

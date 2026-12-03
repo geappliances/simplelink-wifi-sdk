@@ -16,7 +16,7 @@ set(CMAKE_IMPORT_FILE_VERSION 1)
 set(_targetsDefined)
 set(_targetsNotDefined)
 set(_expectedTargets)
-foreach(_expectedTarget Drivers::drivers_cc35xx Drivers::drivers_cc35xx_log)
+foreach(_expectedTarget Drivers::drivers_cc35xx Drivers::drivers_cc35xx_log Drivers::drivers_cc37xx Drivers::drivers_cc37xx_log)
   list(APPEND _expectedTargets ${_expectedTarget})
   if(NOT TARGET ${_expectedTarget})
     list(APPEND _targetsNotDefined ${_expectedTarget})
@@ -67,6 +67,22 @@ set_target_properties(Drivers::drivers_cc35xx_log PROPERTIES
   INTERFACE_LINK_LIBRARIES "Driverlib::cc35xx;TOOLCHAIN_ticlang_m33f;TiUtils::json_m33f"
 )
 
+# Create imported target Drivers::drivers_cc37xx
+add_library(Drivers::drivers_cc37xx STATIC IMPORTED)
+
+set_target_properties(Drivers::drivers_cc37xx PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Driverlib::cc37xx;TOOLCHAIN_ticlang_m33f;TiUtils::json_m33f"
+)
+
+# Create imported target Drivers::drivers_cc37xx_log
+add_library(Drivers::drivers_cc37xx_log STATIC IMPORTED)
+
+set_target_properties(Drivers::drivers_cc37xx_log PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/source"
+  INTERFACE_LINK_LIBRARIES "Driverlib::cc37xx;TOOLCHAIN_ticlang_m33f;TiUtils::json_m33f"
+)
+
 if(CMAKE_VERSION VERSION_LESS 2.8.12)
   message(FATAL_ERROR "This file relies on consumers using CMake 2.8.12 or greater.")
 endif()
@@ -103,7 +119,7 @@ unset(_IMPORT_CHECK_TARGETS)
 # Make sure the targets which have been exported in some other
 # export set exist.
 unset(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets)
-foreach(_target "Driverlib::cc35xx" "TiUtils::json_m33f" )
+foreach(_target "Driverlib::cc35xx" "TiUtils::json_m33f" "Driverlib::cc37xx" )
   if(NOT TARGET "${_target}" )
     set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets "${${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE_targets} ${_target}")
   endif()

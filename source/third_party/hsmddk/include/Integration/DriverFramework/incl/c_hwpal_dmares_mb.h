@@ -46,12 +46,14 @@
 /*----------------------------------------------------------------
  * get configuration settings from product config file
  */
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <third_party/hsmddk/include/Config/cc35xx/cs_hwpal_mb.h>
-#else
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #include <third_party/hsmddk/include/Config/cc27xx/cs_hwpal_mb.h>
+#else
+    #error "Device family not currently supported"
 #endif
 
 

@@ -1,6 +1,6 @@
 %%{
 /*
- * Copyright (c) 2024, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -48,6 +48,10 @@
 
     /* CONFIG_XXXCOUNT string, derived from defaultInstanceName */
     let countDef = SPI.defaultInstanceName + 'COUNT';
+
+    let memCfgMod    = system.modules["/ti/memoryconfig/MemoryConfigurator/Mem_cfg"];
+    let psramPresent = (memCfgMod.$static.psram_type !== "NO_PSRAM");
+    let flashPresent = (memCfgMod.$static.flash_type !== "NO_FLASH");
 %%}
 /*
  *  =============================== SPI DMA ===============================
@@ -66,6 +70,37 @@
  */
 SPIWFF3DMA_Object SPIWFF3DMA_objects[`countDef`];
 
+% for (let i = 0; i < instances.length; i++) {
+%   let inst = instances[i];
+%   let needTXBounce = (psramPresent && inst.usePsramWithSPI) || (flashPresent && inst.useFlashWithSPI);
+%   let needRXBounce = psramPresent && inst.usePsramWithSPI;
+%   if (needTXBounce || needRXBounce) {
+/*
+ *  ======== External memory bounce buffers for `inst.$name` ========
+ *  Placed in .internalRAM.bss so that the host DMA can reach the buffers.
+ *  TX bounce buffer: used for staging from PSRAM or external flash.
+ *  RX bounce buffer: used for staging to PSRAM only (flash is read-only).
+ */
+#if defined(__IAR_SYSTEMS_ICC__)
+%     if (needTXBounce) {
+#pragma data_alignment=4
+static unsigned char spiTXBounceBuffer`i`[`inst.TXBounceSize`] @ ".internalRAM.bss";
+%     }
+%     if (needRXBounce) {
+#pragma data_alignment=4
+static unsigned char spiRXBounceBuffer`i`[`inst.RXBounceSize`] @ ".internalRAM.bss";
+%     }
+#else
+%     if (needTXBounce) {
+static unsigned char spiTXBounceBuffer`i`[`inst.TXBounceSize`] __attribute__((aligned(4), section(".internalRAM.bss")));
+%     }
+%     if (needRXBounce) {
+static unsigned char spiRXBounceBuffer`i`[`inst.RXBounceSize`] __attribute__((aligned(4), section(".internalRAM.bss")));
+%     }
+#endif
+
+%   }
+% }
 /*
  *  ======== SPIWFF3DMA_hwAttrs ========
  */
@@ -115,6 +150,14 @@ const SPIWFF3DMA_HWAttrs SPIWFF3DMA_hwAttrs[`countDef`] = {
         .csnPin  = GPIO_INVALID_INDEX,
     % }
         .powerID = PowerWFF3_PERIPH_`name`,
+    % let usePsram  = psramPresent && inst.usePsramWithSPI;
+    % let useFlash  = flashPresent && inst.useFlashWithSPI;
+    % let hasTXBuf  = usePsram || useFlash;
+    % let hasRXBuf  = usePsram;
+        .usePsram = `usePsram`,
+        .useFlash = `useFlash`,
+        .TXBounceBuffer = {.size = `hasTXBuf ? inst.TXBounceSize : 0`, .buffer = `hasTXBuf ? ("spiTXBounceBuffer" + i) : "NULL"`},
+        .RXBounceBuffer = {.size = `hasRXBuf ? inst.RXBounceSize : 0`, .buffer = `hasRXBuf ? ("spiRXBounceBuffer" + i) : "NULL"`},
     },
 % }
 };

@@ -31,7 +31,7 @@
 #include <ti/drivers/cryptoutils/ecc/ECCParams.h>
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
     #include <ti/drivers/ECDH.h>
     #include <ti/drivers/ECDSA.h>
 #endif
@@ -71,6 +71,7 @@ psa_status_t map_AES_status(int_fast16_t status);
 psa_status_t map_ECDH_status(int_fast16_t status);
 psa_status_t map_ECDSA_status(int_fast16_t status, bool isVerifyOp);
 psa_status_t map_EDDSA_status(int_fast16_t status, bool isVerifyOp);
+psa_status_t map_RSA_status(int_fast16_t status);
 psa_status_t map_RNG_status(int_fast16_t status);
 psa_status_t map_SHA2_status(int_fast16_t status);
 psa_status_t map_TRNG_status(int_fast16_t status);
@@ -80,7 +81,7 @@ psa_key_id_t toKeyID(mbedtls_svc_key_id_t keystoreKeyID);
 mbedtls_svc_key_id_t toKeyStoreKeyID(psa_key_id_t keyID);
 
 #if ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
+     (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX))
 /* Maps PSA ECC key types to their corresponding ECDSA Curve Type for HSM.
  * Assumes that the keyType is some form of ECC key type. Returns 0 if could not
  * find a mapping.

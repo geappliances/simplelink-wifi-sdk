@@ -502,6 +502,11 @@ void perror(const char *s);
 #define BIT(x) (1U << (x))
 #endif
 
+//TI Compilation
+#ifndef BIT_ULL
+#define BIT_ULL(x) (1ULL << (x))
+#endif
+
 /*
  * Definitions for sparse validation
  * (http://kernel.org/pub/linux/kernel/people/josh/sparse/)

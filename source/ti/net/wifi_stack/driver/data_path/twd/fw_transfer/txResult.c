@@ -79,6 +79,8 @@ static void txResult_Restart(void);
 
 TTxResultObj *gTxResultCB = NULL;
 
+
+
 /****************************************************************************
  *                      txResult_Create()
  ****************************************************************************
@@ -201,7 +203,7 @@ void tx_ImmediateComplete(FwStatus_t *pFwEvent)
 ETxnStatus txResult_TxCmpltIntr(FwStatus_t *pFwStatus, uint32_t *outNumOfTxCmpltPckts)
 {
     TTxResultObj   *pTxResult = gTxResultCB;
-    uint8_t         index = 0, hostDescr=0;
+    uint8_t         index = 0, hostDescr = 0;
     TTxResultInfo   tTxResultInfo[TX_RESULT_QUEUE_SIZE];
     uint32_t        counter = 0;
 
@@ -227,19 +229,17 @@ ETxnStatus txResult_TxCmpltIntr(FwStatus_t *pFwStatus, uint32_t *outNumOfTxCmplt
     {
         hostDescr = pFwStatus->fwInfo.txResultQueue[index];
 
-        tTxResultInfo[counter].uDescId = (hostDescr & TX_STATUS_DESC_ID_MASK);// tx_stat_byte = (uint8) (frame->tcw | (hifStatus << 7));
-        //eStatus == 1 means success
+        tTxResultInfo[counter].uDescId = (hostDescr & TX_STATUS_DESC_ID_MASK);
         tTxResultInfo[counter].eStatus = !(hostDescr & TI_BIT(TX_STATUS_STAT_BIT_IDX));
 
         if(tTxResultInfo[counter].eStatus != 1)
         {
-            TX_RESULT_PRINT("\n\rtxResult_TxCmpltIntr, loop:tx result:failed!!!,index:%u offset:%d uDescId:%d", index,counter, tTxResultInfo[counter].uDescId);
+            TX_RESULT_PRINT("\n\rtxResult_TxCmpltIntr, loop:tx result:failed!!!,index:%u offset:%d uDescId:%d", index, counter, tTxResultInfo[counter].uDescId);
         }
         else
         {
-            TX_RESULT_PRINT("\n\rtxResult_TxCmpltIntr, loop:tx result:success!!!,index:%u offset:%d uDescId:%d",index, counter, tTxResultInfo[counter].uDescId);
+            TX_RESULT_PRINT("\n\rtxResult_TxCmpltIntr, loop:tx result:success!!!,index:%u offset:%d uDescId:%d", index, counter, tTxResultInfo[counter].uDescId);
         }
-
         counter++;
         index++;
         /* cyclic buffer */

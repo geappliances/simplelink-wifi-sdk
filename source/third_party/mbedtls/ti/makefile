@@ -1,20 +1,13 @@
-# This makefile builds all TI libraries it finds.  To build a specific
+# This makefile builds all TI libraries it finds. To build a specific
 # library, run the appropriate lib/<toolchain>/<isa>/makefile
 
-.PHONY: all $(SUBDIRS) clean $(SUBCLEAN)
+.PHONY: all clean
 
-# Locate all subdirectories to build
-SUBDIRS := $(wildcard lib/*/*)
+# Locate all subdirectories that have a makefile
+SUBDIRS := $(foreach d,$(wildcard lib/*/*),$(if $(wildcard $(d)/makefile),$(d)))
 
-# phony '<subdir>.clean' build goals (used during clean)
-SUBCLEAN := $(addsuffix .clean,$(SUBDIRS))
+all:
+	@for dir in $(SUBDIRS); do $(MAKE) -C $$dir || exit 1; done
 
-all: $(addsuffix /mbedtls.a,$(SUBDIRS))
-
-%/mbedtls.a: %/makefile
-	$(MAKE) -C $*
-
-clean: $(SUBCLEAN)
-
-$(SUBCLEAN): %.clean:
-	$(MAKE) -C $* clean
+clean:
+	@for dir in $(SUBDIRS); do $(MAKE) -C $$dir clean; done

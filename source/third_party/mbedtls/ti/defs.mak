@@ -1,36 +1,81 @@
 #
-# By default, look for an SDK-provided imports.mak file to provide
-# dependency locations (e.g. toolchains).
+# Dependency locations (toolchains and TI packages) are provided as make
+# variables. When building from the mbedtlsprod repository these come from the
+# conan generated imports.conan.mak, so the library is always built against the
+# exact secure_drivers, drivers, driverlib, hsmddk and tiposix versions listed in
+# conanfile.py rather than whatever SDK happens to surround this directory.
 #
-# Note, this SDK's imports.mak inclusion is optional (the leading '-'
-# when including).  If exists, we'll use variables in it, else the
-# user will have to set these variables themselves.  The variables
-# this build system may use, depending on what you're trying to build, include:
-#    CCS_ARMCOMPILER     - CCS ARM toolchain
-#    IAR_ARMCOMPILER     - IAR ARM toolchain
-#    GCC_ARMCOMPILER     - GCC ARM toolchain
-#    GCC_ARM64COMPILER   - GCC 64-bit ARM toolchain
-#    CCS_C6XCOMPILER     - CCS C6x toolchain
-#    TICLANG_ARMCOMPILER - TI ARM CLANG toolchain
-#    RM                  - delete a file in an OS-independent way
-#    RMDIR               - delete a directory in an OS-independent way
+# The variables this build system uses include:
+#    GCC_ARMCOMPILER                 - GCC ARM toolchain
+#    IAR_ARMCOMPILER                 - IAR ARM toolchain
+#    ARM_LLVM_INSTALL_DIR            - TI ARM CLANG toolchain
+#    TIPOSIX_INSTALL_DIR             - TI POSIX package
+#    HSMDDK_INSTALL_DIR              - HSMDDK package
+#    SECURE_DRIVERS_LPF3_INSTALL_DIR - Secure drivers package (LPF3)
+#    SECURE_DRIVERS_WFF3_INSTALL_DIR - Secure drivers package (WFF3)
+#    TIDRIVERS_LPF3_INSTALL_DIR      - Drivers package (LPF3)
+#    TIDRIVERS_WFF3_INSTALL_DIR      - Drivers package (WFF3)
+#    DRIVERLIB_LOKI_INSTALL_DIR      - Driverlib package (CC23X1, CC27XX)
+#    DRIVERLIB_CC35XX_INSTALL_DIR    - Driverlib package (CC35XX)
+#    RM                              - delete a file in an OS-independent way
+#    RMDIR                           - delete a directory in an OS-independent way
 #
-# Note that this SDK_INSTALL_DIR path is relative to the
-# makefiles including this defs.mak, which are 3 directories deeper
-# (lib/<toolchain>/<isa>) than this file.
-# NOTE: This assumes the same folder structure for SDKs across
-# CC13XX/CC26XX devices and CC27XX/CC35XX devices.
+# The mbedtlsprod repository root is 5 directories above the makefiles including
+# this defs.mak (mbedtls/ti/lib/<toolchain>/<isa>).
+MBEDTLSPROD_ROOT ?= $(abspath ../../../../..)
 
-# When developing outside of an SDK context, the SDK_INSTALL_DIR
-# should be manually set to a local SDK installation.
-SDK_INSTALL_DIR ?= $(abspath ../../../../../../..)
+CONAN_IMPORTS = $(wildcard $(MBEDTLSPROD_ROOT)/imports.conan.mak)
 
-# Retrieve variables defined in the SDK's imports.mak, such as compiler paths
-include $(SDK_INSTALL_DIR)/imports.mak
+ifneq ($(CONAN_IMPORTS),)
+    # Retrieve the conan provided dependency locations
+    include $(CONAN_IMPORTS)
 
-# Default POSIX is in the SDK's source/ directory, but users can
-# override this
-POSIX_ROOT = $(SDK_INSTALL_DIR)/source
+    # Build all device families by default
+    SDK_FAMILY ?= all
+else
+    # Inside an SDK (source/third_party/mbedtls/ti/lib/<toolchain>/<isa>), all TI
+    # packages are merged into the SDK, so use the SDK's imports.mak and source/
+    # directory instead. Only include the SDK's imports.mak when conan did not
+    # provide the dependencies, so it cannot override the conan toolchains.
+    SDK_INSTALL_DIR ?= $(abspath ../../../../../../..)
+    -include $(SDK_INSTALL_DIR)/imports.mak
+
+    # An SDK only contains the LPF3 or the WFF3 device families, so only build
+    # the families of the SDK this directory is part of.
+    ifneq ($(wildcard $(SDK_INSTALL_DIR)/source/ti/devices/cc35xx),)
+        SDK_FAMILY ?= wff3
+    else ifneq ($(wildcard $(SDK_INSTALL_DIR)/source/ti/devices/cc27xxx10),)
+        SDK_FAMILY ?= lpf3
+    endif
+endif
+
+TIPOSIX_INSTALL_DIR             ?= $(SDK_INSTALL_DIR)
+HSMDDK_INSTALL_DIR              ?= $(SDK_INSTALL_DIR)
+SECURE_DRIVERS_LPF3_INSTALL_DIR ?= $(SDK_INSTALL_DIR)
+SECURE_DRIVERS_WFF3_INSTALL_DIR ?= $(SDK_INSTALL_DIR)
+TIDRIVERS_LPF3_INSTALL_DIR      ?= $(SDK_INSTALL_DIR)
+TIDRIVERS_WFF3_INSTALL_DIR      ?= $(SDK_INSTALL_DIR)
+DRIVERLIB_LOKI_INSTALL_DIR      ?= $(SDK_INSTALL_DIR)
+DRIVERLIB_CC35XX_INSTALL_DIR    ?= $(SDK_INSTALL_DIR)
+
+# Device families to build. Defaults to all families when building from the
+# mbedtlsprod repository, and to the families of the SDK otherwise.
+# Valid values: lpf3, wff3, all
+SDK_FAMILY ?= all
+
+ifeq ($(SDK_FAMILY),lpf3)
+    FAMILIES_M0P  = cc23x1r10
+    FAMILIES_M33F = cc27xxx10 cc27xxx20
+else ifeq ($(SDK_FAMILY),wff3)
+    FAMILIES_M0P  =
+    FAMILIES_M33F = cc35xx
+else
+    FAMILIES_M0P  = cc23x1r10
+    FAMILIES_M33F = cc27xxx10 cc27xxx20 cc35xx
+endif
+
+RM    ?= rm -f
+RMDIR ?= rm -rf
 
 OBJS_X509= \
 	   x509.obj \
@@ -149,28 +194,34 @@ OBJS_HSM = \
 		version_features.obj \
 		# This line is intentionally left blank
 
-# For development outside of an SDK context: Add the following two include
-# paths:
-# -I$(SECURE_DRIVERS_LPF3_INSTALL_DIR)/source \
-# -I$(HSMDDK_INSTALL_DIR)/source
-# These paths are not needed in an SDK context, because the POSIX_ROOT
-# include path is equivalent to it in the SDK. Outside of the SDK,
-# the paths must start from separate conan packages.
-
 INCS_GENERAL = -I../../../../include \
 			   -I../../../../ti/configs \
 			   -I../../../../ti/port \
 
-# For development outside of an SDK context: If using the LPF3 SDK for the
-# SDK_INSTALL_DIR change -DDeviceFamily_CC35XX to an LPF3 device family
+INCS_HSM_BASE = $(INCS_GENERAL) \
+				-DMBEDTLS_CONFIG_FILE='"config-hsm.h"' \
+				-DMBEDTLS_PSA_CRYPTO_CONFIG_FILE='"config-psa-crypto-hsm.h"' \
 
-INCS_HSM = $(INCS_GENERAL) \
-		   -DMBEDTLS_CONFIG_FILE='"config-hsm.h"' \
-		   -DMBEDTLS_PSA_CRYPTO_CONFIG_FILE='"config-psa-crypto-hsm.h"' \
-		   -DDeviceFamily_CC35XX
+# Include paths of the TI packages that provide the PSA Crypto types used by
+# the mbedTLS PSA driver contexts. These must match the packages the
+# application is linked with, since mbedTLS embeds those types by value.
+INCS_LPF3 = -I$(SECURE_DRIVERS_LPF3_INSTALL_DIR)/source \
+			-I$(HSMDDK_INSTALL_DIR)/source \
+			-I$(TIDRIVERS_LPF3_INSTALL_DIR)/source \
+			-I$(DRIVERLIB_LOKI_INSTALL_DIR)/source \
 
+INCS_WFF3 = -I$(SECURE_DRIVERS_WFF3_INSTALL_DIR)/source \
+			-I$(HSMDDK_INSTALL_DIR)/source \
+			-I$(TIDRIVERS_WFF3_INSTALL_DIR)/source \
+			-I$(DRIVERLIB_CC35XX_INSTALL_DIR)/source \
 
-POSIX_INCS_CCS = -I$(POSIX_ROOT)/ti/posix/ccs -I$(POSIX_ROOT)
+INCS_cc23x1r10 = $(INCS_HSM_BASE) $(INCS_LPF3) -DDeviceFamily_CC23X1R10
+INCS_cc27xxx10 = $(INCS_HSM_BASE) $(INCS_LPF3) -DDeviceFamily_CC27XXX10
+INCS_cc27xxx20 = $(INCS_HSM_BASE) $(INCS_LPF3) -DDeviceFamily_CC27XXX20
+INCS_cc35xx    = $(INCS_HSM_BASE) $(INCS_WFF3) -DDeviceFamily_CC35XX
+
+POSIX_ROOT = $(TIPOSIX_INSTALL_DIR)/source
+
 POSIX_INCS_IAR = -I$(POSIX_ROOT)/ti/posix/iar -I$(POSIX_ROOT)
 POSIX_INCS_GCC = -I$(POSIX_ROOT)/ti/posix/gcc -I$(POSIX_ROOT)
 POSIX_INCS_TICLANG = -I$(POSIX_ROOT)/ti/posix/ticlang -I$(POSIX_ROOT)

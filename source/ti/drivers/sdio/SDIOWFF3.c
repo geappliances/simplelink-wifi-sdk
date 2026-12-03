@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -56,7 +56,7 @@
 SDIO_Handle SDIOWFF3_handle_P;
 SDIOWFF3_HwAttrs *SDIOWFF3_attrs_P;
 SDIOWFF3_Object *SDIOWFF3_object_P;
-SDIOWFF3_Param *SDIOWFF3_param_P;
+const SDIOWFF3_Param *SDIOWFF3_param_P;
 Power_NotifyObj SDIOWFF3_NotifyObj;
 
 /* ========================================================================== */
@@ -106,10 +106,10 @@ void SDIO_init()
 /*
  *  ======== SDMMCWFF3_open ========
  */
-SDIO_Handle SDIO_open(uint_least8_t index, SDIO_Params *params)
+SDIO_Handle SDIO_open(uint_least8_t index, const SDIO_Params *params)
 {
     uintptr_t key;
-    SDIOWFF3_param_P         = (SDIOWFF3_Param *)params;
+    SDIOWFF3_param_P         = (const SDIOWFF3_Param *)params;
     uintptr_t clientArg_temp = (uintptr_t)NULL;
 
     if (index > SDIO_count)

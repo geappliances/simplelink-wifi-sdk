@@ -148,7 +148,9 @@ set (${TARGET_NAME}_LIBRARIES
     ${CMAKE_COMMON_LIBRARY}
 )
 
-set (${TARGET_NAME}_COMPILER_FLAGS )
+set (${TARGET_NAME}_COMPILER_FLAGS
+    -Wno-default-const-init-var-unsafe   # third-party tinycrypt: const VLA without init (hmac.c:63), suppress until nimble moves to mbedTLS
+)
 
 set (${TARGET_NAME}_DEFINITIONS )
 

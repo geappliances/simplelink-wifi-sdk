@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2018-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -316,7 +316,8 @@ function device2Family(device, mod)
         {prefix: "CC23.1",   family: "CC23X1"},
         {prefix: "CC27",     family: "CC27XX"},
         {prefix: "CC283",    family: "CC283X"},
-        {prefix: "CC35",     family: "CC35XX"}
+        {prefix: "CC35",     family: "CC35XX"},
+        {prefix: "CC37",     family: "CC37XX"}
     ];
 
     /* CC26X4 specific module delegates */
@@ -380,7 +381,8 @@ function device2Family(device, mod)
         "SHA2" :         "LPF3HSM",
         "TRNG":          "LPF3HSM",
         "RNG"  :         "LPF3HSM",
-        "AESGCM":        "LPF3HSM"
+        "AESGCM":        "LPF3HSM",
+        "CryptoKeyKeyStore_PSA" : "CC23X1"
     };
 
     /* CC27XX specific module delegates
@@ -426,6 +428,13 @@ function device2Family(device, mod)
         "AESCTR":          "LPF3",
         "CAN" :            "WFF3",
         "SHA2":            "LPF3HSM"
+    };
+
+    /* CC37XX specific module delegates
+     * Note, the default family name returned below is WFF3, so this list must
+     * contain all CC37XX specific modules
+     */
+    let cc37xxMods = {
     };
 
     /* deviceId is the directory name within the pinmux/deviceData */
@@ -495,6 +504,14 @@ function device2Family(device, mod)
             else if (d2f.prefix == "CC35") {
                 if (mod in cc35xxMods) {
                     return (cc35xxMods[mod]);
+                }
+                else {
+                    return ("WFF3");
+                }
+            }
+            else if (d2f.prefix == "CC37") {
+                if (mod in cc37xxMods) {
+                    return (cc37xxMods[mod]);
                 }
                 else {
                     return ("WFF3");

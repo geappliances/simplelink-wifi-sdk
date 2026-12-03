@@ -124,6 +124,8 @@ typedef enum {
 #define IS_COMPONENT_ID_PRIMARY(componentID)                      ( gImageStore[componentID].ComponentInfo.impl.Primary == PRIMARY )
 #define IS_COMPONENT_ID_ACTIVE(componentID)                       ( gImageStore[componentID].ComponentInfo.impl.running_status == ACTIVE )
 #define IS_WSOC_COMPONENT(componentID)                            ( componentID == WSOC_OR_RFTool_Slot_1 || componentID == WSOC_OR_RFTool_Slot_2 )
+/* Vendor components are Vendor_Image_Slot_1/2 and Vendor_BL3_Slot_1/2 (IDs 4-7) */
+#define IS_VENDOR_COMPONENT(componentID)                          ( (componentID) >= Vendor_Image_Slot_1 )
 #define UPDATE_COMPONENT_INFO_AND_RETURN_ERROR(state, error)        update_ComponentInfo(component, state, error); \
                                                                     return error;
 extern uint32_t _Boot_report_address;
@@ -136,14 +138,19 @@ typedef union
 {
     struct
     {
-        uint16_t BL2                      : 3; /* BITS:[0:2] */
-        uint16_t WSOC_OR_RFTOOL           : 3; /* BITS:[3:5] */
-        uint16_t VENDOR_BL3               : 3; /* BITS:[6:8] */
-        uint16_t VENDOR_IMAGE             : 3; /* BITS:[9:11] */
-        uint16_t START_MODE               : 3; /* BITS:[12:14] */
-        uint16_t M33_REQUEST              : 1; /* BITS:[15:15] */
+        uint32_t BL2                      : 3; /* BITS:[0:2]   */
+        uint32_t WSOC_OR_RFTOOL           : 3; /* BITS:[3:5]   */
+        uint32_t VENDOR_BL3               : 3; /* BITS:[6:8]   */
+        uint32_t VENDOR_IMAGE             : 3; /* BITS:[9:11]  */
+        uint32_t START_MODE               : 3; /* BITS:[12:14] */
+        uint32_t M33_REQUEST              : 1; /* BITS:[15:15] */
+        uint32_t SBL_FORCE_POLICY         : 1; /* BITS:[16:16] Forced-boot: BL2 must boot the forced BL3 slot */
+        uint32_t SBL_FORCE_SLOT           : 1; /* BITS:[17:17] 0=Slot1, 1=Slot2 */
+        uint32_t APP_FORCE_POLICY         : 1; /* BITS:[18:18] Forced-boot: BL2 must boot the forced App slot  */
+        uint32_t APP_FORCE_SLOT           : 1; /* BITS:[19:19] 0=Slot1, 1=Slot2 */
+        uint32_t RESERVED                 : 12;/* BITS:[20:31] */
     } FIELD;
-    uint16_t ALL;
+    uint32_t ALL;
 } PSA_FWU_SCRATCHPAD_FOR_TYPES;
 
 typedef union
@@ -200,6 +207,26 @@ PSA_FWU_Slot_Info_t gImageStore[MAX_COMPONENT_ID] = {0};
 uint16_t Request_type[MAX_COMPONENT_TYPES] = {0};
 
 static bool isInitialized = false;
+
+/* Byte offset of bl3_report[512] within the boot report at BOOT_REPORT_ADDR.
+ * Must stay in sync with offsetof(bl3_bootReport_t, bl3_report) in boot_report_types.h */
+#define BL3_REPORT_OFFSET (2742U)
+
+/* Must match ForcedBootReport_t in boot_report.h and boot_report_types.h */
+typedef struct {
+    uint8_t sblForceRequested : 1;
+    uint8_t sblForcedSlotUsed : 1;
+    uint8_t appForceRequested : 1;
+    uint8_t reserved          : 5;
+} ForcedBootReport_t;
+
+/* Forced-boot mode context. Zeroed at startup; populated by psa_fwu_init_forced_boot(). */
+static struct
+{
+    bool    forcedBootMode;
+    bool    forcePolicy[MAX_COMPONENT_TYPES];  /* indexed by PSA_FWU_Component_TYPES_e */
+    uint8_t forceSlot[MAX_COMPONENT_TYPES];    /* 0=Slot1, 1=Slot2 */
+} gFwuCtx = {0};
 
 /*****************************************************************************/
 /*                           Extern parameters                               */
@@ -262,8 +289,8 @@ void         update_ComponentInfo(psa_fwu_component_t component, uint8_t state, 
 psa_status_t validation_check(psa_fwu_component_t component, uint8_t state);
 bool         flow_check(psa_fwu_component_t component, uint8_t state);
 psa_status_t erase_GPE(psa_fwu_component_t component);
-uint32_t     Read_report_and_update_status(psa_fwu_component_t component);
-void         update_component_loaded_state(psa_fwu_component_t component, uint32_t readReportStatus);
+uint32_t     Read_report_and_update_status(psa_fwu_component_t active_component, psa_fwu_component_t loaded_component);
+void         update_component_loaded_state(psa_fwu_component_t loaded_component, psa_fwu_component_t active_component, uint32_t readReportStatus);
 void         initialize_slot_addresses(void);
 
 /*****************************************************************************/
@@ -286,12 +313,14 @@ psa_status_t is_manifest_integrity_valid(uint32_t *manifest)
 
 psa_status_t is_GPE_magic_number_valid(psa_fwu_component_t component, PSA_FWU_Magic_t *GPE_magic_number)
 {
-    uint8_t Index;
-    
-    if (GPE_magic_number->Magic_Number != gGPEMagicNumber[component >> 1].Magic_Number)
+    uint8_t magicIndex = component >> 1;
+
+    if ((magicIndex >= MAX_COMPONENT_TYPES) ||
+        (GPE_magic_number->Magic_Number != gGPEMagicNumber[magicIndex].Magic_Number))
     {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
+
     return PSA_SUCCESS;
 }
 
@@ -433,12 +462,19 @@ psa_status_t erase_GPE(psa_fwu_component_t component)
 
 uint32_t Retrieve_active_and_loaded_components(psa_fwu_component_t component, psa_fwu_component_t *active_component, psa_fwu_component_t *loaded_component)
 {
-    if (gOTAReport[component>>1].Image_Select_Report & SLOT_1_OK)
+    uint8_t reportIndex = component >> 1;
+
+    if (reportIndex >= MAX_COMPONENT_TYPES)
+    {
+        return READ_STATUS_ERROR;
+    }
+
+    if (gOTAReport[reportIndex].Image_Select_Report & SLOT_1_OK)
     {
         *active_component = component;
         *loaded_component = component ^ 0x1;
     }
-    else if (gOTAReport[component>>1].Image_Select_Report & SLOT_2_OK)
+    else if (gOTAReport[reportIndex].Image_Select_Report & SLOT_2_OK)
     {
         *active_component = component ^ 0x1;
         *loaded_component = component;
@@ -455,19 +491,36 @@ void Create_component_XMEMHandle(psa_fwu_component_t component, uint32_t readSta
 {
     psa_fwu_component_t AlternateImage_component;
     XMEM_Params params;
+    uint8_t slotIndex = component;
 
-    if ((readStatus == READ_STATUS_SECONDARY_SLOT) && (component >= Vendor_Image_Slot_1))
+    if (component >= MAX_COMPONENT_ID)
     {
-        AlternateImage_component = component - Vendor_Image_Slot_1;
+        return;
+    }
+
+    if ((readStatus == READ_STATUS_SECONDARY_SLOT) && (slotIndex >= Vendor_Image_Slot_1))
+    {
+        AlternateImage_component = slotIndex - Vendor_Image_Slot_1;
+
+        if (AlternateImage_component >= MAX_COMPONENT_TYPES)
+        {
+            return;
+        }
+
         params.regionBase = gSlotAddressAlternate[AlternateImage_component].Physical_Slot_Address;
         params.regionStartAddr = gSlotAddressAlternate[AlternateImage_component].Logical_Slot_Address;
         params.regionSize = gSlotAddressAlternate[AlternateImage_component].Region_Size;
     }
     else
     {
-        params.regionBase = gSlotAddress[component].Physical_Slot_Address;
-        params.regionStartAddr = gSlotAddress[component].Logical_Slot_Address;
-        params.regionSize = gSlotAddress[component].Region_Size;
+        if (slotIndex >= MAX_COMPONENT_ID)
+        {
+            return;
+        }
+
+        params.regionBase = gSlotAddress[slotIndex].Physical_Slot_Address;
+        params.regionStartAddr = gSlotAddress[slotIndex].Logical_Slot_Address;
+        params.regionSize = gSlotAddress[slotIndex].Region_Size;
     }
 
     params.deviceNum = 0;
@@ -549,38 +602,47 @@ void update_ComponentInfo(psa_fwu_component_t component, uint8_t state, psa_stat
     return;
 }
 
-uint32_t Read_report_and_update_status(psa_fwu_component_t component)
+uint32_t Read_report_and_update_status(psa_fwu_component_t active_component, psa_fwu_component_t loaded_component)
 {
     int8_t flash_state;
     int8_t reset_state;
     uint32_t readStateRetVal;
+    uint8_t reportIndex = active_component >> 1;
 
-    psa_fwu_component_info_t *info = &(gImageStore[component].ComponentInfo);
+    psa_fwu_component_info_t *info = &(gImageStore[active_component].ComponentInfo);
 
-    
-    info->impl.request_type = gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_TYPE;
-    info->impl.extended_report_status = gOTAReport[component>>1].Image_Select_Report;
+    if (reportIndex >= MAX_COMPONENT_TYPES)
+    {
+        info->error = PSA_ERROR_INVALID_ARGUMENT;
+        return READ_STATUS_ERROR;
+    }
 
-    uint8_t magic_exists = Magic_validation_and_coping_version(component);
-    readStateRetVal = read_component_state_from_flash(component, &flash_state, &reset_state);
+    info->impl.request_type = gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_TYPE;
+    info->impl.extended_report_status = gOTAReport[reportIndex].Image_Select_Report;
+
+    uint8_t magic_exists = Magic_validation_and_coping_version(active_component);
+    uint8_t second_slot_magic_exists;
+    readStateRetVal = read_component_state_from_flash(active_component, &flash_state, &reset_state);
     info->state = flash_state;
     info->impl.running_status = ACTIVE;
     info->impl.Primary = PRIMARY;
 
-    if (gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_TYPE == NO_OTA)
+    if (gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_TYPE == NO_OTA)
     {
         if ( (info->impl.extended_report_status & AUTH_ERROR) ||
-             (info->impl.extended_report_status & NO_VALID_MAIN) || 
+             (info->impl.extended_report_status & NO_VALID_MAIN) ||
              (info->impl.extended_report_status & BOTH_SLOTS_INVALID) )
         {
             info->error = PSA_ERROR_DATA_INVALID;
         }
-        else 
+        else
         {
             info->error = PSA_SUCCESS;
         }
 
-        if (readStateRetVal == COMPONENT_READ_STATUS_EMPTY)
+        second_slot_magic_exists = Magic_validation_and_coping_version(loaded_component);
+
+        if ( (readStateRetVal == COMPONENT_READ_STATUS_EMPTY) || (second_slot_magic_exists == MAGIC_MISSING) )
         {
             if (info->error == PSA_ERROR_DATA_INVALID)
             {
@@ -588,10 +650,10 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
                 info->impl.Primary = NOT_PRIMARY;
             }
             info->state = PSA_FWU_UPDATED;
-            update_ComponentInfo(component, info->state, info->error);
+            update_ComponentInfo(active_component, info->state, info->error);
 
             flash_state = (1 << PSA_FWU_TRIAL) | (1 << PSA_FWU_STAGED) | (1 << PSA_FWU_CANDIDATE) | (1 << PSA_FWU_WRITING) | (1 << PSA_FWU_READY);
-            write_component_multiple_state_in_flash(component, flash_state);
+            write_component_multiple_state_in_flash(active_component, flash_state);
         }
 
         return READ_STATUS_NO_OTA;
@@ -602,15 +664,15 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
     if (readStateRetVal == COMPONENT_READ_STATUS_EMPTY)
     {
         flash_state = (1 << PSA_FWU_TRIAL) | (1 << PSA_FWU_STAGED) | (1 << PSA_FWU_CANDIDATE) | (1 << PSA_FWU_WRITING) | (1 << PSA_FWU_READY);
-        write_component_multiple_state_in_flash(component, flash_state);
+        write_component_multiple_state_in_flash(active_component, flash_state);
     }
     #endif
 
-    if (gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_STATUS == SUCCESS)
+    if (gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_STATUS == SUCCESS)
     {
-        if (!(gOTAReport[component>>1].Image_Select_Report & ALTERNATE_OTA))
+        if (!(gOTAReport[reportIndex].Image_Select_Report & ALTERNATE_OTA))
         {
-            if (flow_check(component, PSA_FWU_STAGED))
+            if (flow_check(active_component, PSA_FWU_STAGED))
             {
                 if (info->impl.request_type == OTA_VALIDATE)
                 {
@@ -618,7 +680,7 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
                     info->state = PSA_FWU_TRIAL;
                 }
             }
-            else if (flow_check(component, PSA_FWU_TRIAL))
+            else if (flow_check(active_component, PSA_FWU_TRIAL))
             {
                 if (info->impl.request_type == OTA_COMMIT)
                 {
@@ -632,7 +694,7 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
         }
         info->error = PSA_SUCCESS;
     }
-    else if (gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_STATUS == ROLLBACK_NEXT_BOOT)
+    else if (gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_STATUS == ROLLBACK_NEXT_BOOT)
     {
         if (info->impl.request_type == OTA_COMMIT_AND_PROTECT)
         {
@@ -647,12 +709,11 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
     }
     else
     {
-        //Think more
-        if (gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_STATUS == SECURITY_FAILURE) 
+        if (gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_STATUS == SECURITY_FAILURE)
         {
             info->error = PSA_ERROR_INVALID_SIGNATURE;
         }
-        else if (gOTAReport[component>>1].Logical_Slot_Address.FIELD.REQ_STATUS == GENERAL_ERROR)
+        else if (gOTAReport[reportIndex].Logical_Slot_Address.FIELD.REQ_STATUS == GENERAL_ERROR)
         {
             info->error = PSA_ERROR_PROGRAMMER_ERROR;
         }
@@ -663,12 +724,12 @@ uint32_t Read_report_and_update_status(psa_fwu_component_t component)
         info->impl.running_status = LOADED;
         info->impl.Primary = NOT_PRIMARY;
     }
-    update_ComponentInfo(component, info->state, info->error);
+    update_ComponentInfo(active_component, info->state, info->error);
 
     return READ_STATUS_SUCCESS;
 }
 
-void update_component_loaded_state(psa_fwu_component_t component, uint32_t readReportStatus)
+void update_component_loaded_state(psa_fwu_component_t loaded_component, psa_fwu_component_t active_component, uint32_t readReportStatus)
 {
     psa_status_t retVal = PSA_SUCCESS;
     uint8_t state;
@@ -677,61 +738,61 @@ void update_component_loaded_state(psa_fwu_component_t component, uint32_t readR
     int8_t reset_state;
     uint32_t readStateRetVal;
     
-    gImageStore[component].ComponentInfo.impl.running_status = LOADED;
-    gImageStore[component].ComponentInfo.impl.Primary = NOT_PRIMARY;
+    gImageStore[loaded_component].ComponentInfo.impl.running_status = LOADED;
+    gImageStore[loaded_component].ComponentInfo.impl.Primary = NOT_PRIMARY;
 
-    magic_exists = Magic_validation_and_coping_version(component);
-    readStateRetVal = read_component_state_from_flash(component, &flash_state, &reset_state);
+    magic_exists = Magic_validation_and_coping_version(loaded_component);
+    readStateRetVal = read_component_state_from_flash(loaded_component, &flash_state, &reset_state);
     
-    gImageStore[component].ComponentInfo.state = flash_state;
+    gImageStore[loaded_component].ComponentInfo.state = flash_state;
 
     if ( (readStateRetVal == COMPONENT_READ_STATUS_EMPTY) && (magic_exists == MAGIC_EXISTS) )
     {
-        gImageStore[component].ComponentInfo.impl.GPE_state = GPE_STAGED;
+        gImageStore[loaded_component].ComponentInfo.impl.GPE_state = GPE_STAGED;
         state = (1 << PSA_FWU_CANDIDATE) | (1 << PSA_FWU_WRITING) | (1 << PSA_FWU_READY);
-        write_component_multiple_state_in_flash(component, state);
-        update_ComponentInfo(component, PSA_FWU_CANDIDATE, PSA_SUCCESS);
+        write_component_multiple_state_in_flash(loaded_component, state);
+        update_ComponentInfo(loaded_component, PSA_FWU_CANDIDATE, PSA_SUCCESS);
         return;
     }
     else if (readStateRetVal == COMPONENT_READ_STATUS_OK)
     {
         if (magic_exists == MAGIC_EXISTS) 
         {
-            update_ComponentGPEState(component, flash_state);
+            update_ComponentGPEState(loaded_component, flash_state);
             if (readReportStatus == READ_STATUS_NO_OTA)
             {
-                if (flow_check(component, PSA_FWU_REJECTED))
+                if (flow_check(loaded_component, PSA_FWU_REJECTED))
                 {
-                    update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
+                    update_ComponentInfo(loaded_component, PSA_FWU_FAILED, PSA_SUCCESS);
                 }
-                else if (flow_check(component, PSA_FWU_TRIAL))
+                else if (flow_check(loaded_component, PSA_FWU_TRIAL))
                 {
-                    write_component_state_in_flash(component, PSA_FWU_REJECTED);
-                    update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
+                    write_component_state_in_flash(loaded_component, PSA_FWU_REJECTED);
+                    update_ComponentInfo(loaded_component, PSA_FWU_FAILED, PSA_SUCCESS);
                 }
-                else if ( ( (reset_state == COMPONENT_FLOW_STATE_RESET_VALIDATE) && (!flow_check(component, PSA_FWU_TRIAL)) ) ||
-                          ( (reset_state == COMPONENT_FLOW_STATE_RESET_COMMIT) && (!flow_check(component, PSA_FWU_UPDATED)) ) )
+                else if ( ( (reset_state == COMPONENT_FLOW_STATE_RESET_VALIDATE) && (!flow_check(loaded_component, PSA_FWU_TRIAL)) ) ||
+                          ( (reset_state == COMPONENT_FLOW_STATE_RESET_COMMIT) && (!flow_check(loaded_component, PSA_FWU_UPDATED)) ) )
                 {
-                    gImageStore[component].ComponentInfo.impl.GPE_state = GPE_DIRTY;
-                    gImageStore[component].ComponentInfo.error = PSA_ERROR_CORRUPTION_DETECTED;
+                    gImageStore[loaded_component].ComponentInfo.impl.GPE_state = GPE_DIRTY;
+                    gImageStore[loaded_component].ComponentInfo.error = PSA_ERROR_CORRUPTION_DETECTED;
                     return;
                 }
             }
-            if (flow_check(component, PSA_FWU_UPDATED))
+            if (flow_check(loaded_component, PSA_FWU_UPDATED))
             {
-                gImageStore[component].ComponentInfo.error = PSA_SUCCESS;
-                gImageStore[component].ComponentInfo.impl.GPE_state = GPE_STAGED;
+                gImageStore[loaded_component].ComponentInfo.error = PSA_SUCCESS;
+                gImageStore[loaded_component].ComponentInfo.impl.GPE_state = GPE_STAGED;
                 if (readReportStatus != READ_STATUS_NO_OTA)
                 {
-                    gImageStore[component].ComponentInfo.impl.Primary = PRIMARY;
+                    gImageStore[loaded_component].ComponentInfo.impl.Primary = PRIMARY;
                 }
                 else 
                 {
-                    if (flow_check(component^0x01, PSA_FWU_UPDATED))
+                    if (flow_check(active_component, PSA_FWU_UPDATED))
                     {
-                        write_component_state_in_flash(component, PSA_FWU_REJECTED);
-                        update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
-                        gImageStore[component].ComponentInfo.error = PSA_ERROR_NOT_PERMITTED;
+                        write_component_state_in_flash(loaded_component, PSA_FWU_REJECTED);
+                        update_ComponentInfo(loaded_component, PSA_FWU_FAILED, PSA_SUCCESS);
+                        gImageStore[loaded_component].ComponentInfo.error = PSA_ERROR_NOT_PERMITTED;
                     }
                 }
             }
@@ -739,24 +800,24 @@ void update_component_loaded_state(psa_fwu_component_t component, uint32_t readR
         } 
         else 
         {
-            if (!flow_check(component, PSA_FWU_READY))
+            if (!flow_check(loaded_component, PSA_FWU_READY))
             {
-                write_component_state_in_flash(component, PSA_FWU_REJECTED);
-                update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
+                write_component_state_in_flash(loaded_component, PSA_FWU_REJECTED);
+                update_ComponentInfo(loaded_component, PSA_FWU_FAILED, PSA_SUCCESS);
             }
         }
     }
     
-    if (flow_check(component, PSA_FWU_READY))
+    if (flow_check(loaded_component, PSA_FWU_READY))
     {
-        gImageStore[component].ComponentInfo.impl.GPE_state = GPE_ERASED;
-        gImageStore[component].ComponentInfo.error = PSA_SUCCESS;
-        gImageStore[component].ComponentInfo.state = PSA_FWU_READY;
+        gImageStore[loaded_component].ComponentInfo.impl.GPE_state = GPE_ERASED;
+        gImageStore[loaded_component].ComponentInfo.error = PSA_SUCCESS;
+        gImageStore[loaded_component].ComponentInfo.state = PSA_FWU_READY;
         return;
     }
  
-    write_component_state_in_flash(component, PSA_FWU_REJECTED);
-    update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
+    write_component_state_in_flash(loaded_component, PSA_FWU_REJECTED);
+    update_ComponentInfo(loaded_component, PSA_FWU_FAILED, PSA_SUCCESS);
     return;
 }
 
@@ -872,12 +933,13 @@ psa_status_t psa_fwu_start(psa_fwu_component_t component,
         UPDATE_COMPONENT_INFO_AND_RETURN_ERROR(PSA_FWU_READY ,retVal)
     }
 
-    /* Block only if the incoming version is strictly older than the active slot (downgrade) */
+    /* Block only if the incoming version is strictly older than the active slot (downgrade).
+     * In forced-boot mode, downgrade is allowed for Vendor_Image and Vendor_BL3 components. */
     psa_fwu_image_version_t *secondaryVersion  = (psa_fwu_image_version_t*)&(Manifest->Manifest.GPE_Version);
     psa_fwu_image_version_t *primaryVersion = &(gImageStore[component ^ 0x01].ComponentInfo.version);
 
-    /* Compare versions in order of significance (major, minor, patch, build) */
-    if (isVersionNewer(primaryVersion, secondaryVersion))
+    bool skipVersionCheck = gFwuCtx.forcedBootMode && IS_VENDOR_COMPONENT(component);
+    if (!skipVersionCheck && isVersionNewer(primaryVersion, secondaryVersion))
     {
         UPDATE_COMPONENT_INFO_AND_RETURN_ERROR(PSA_FWU_READY ,PSA_ERROR_NOT_PERMITTED)
     }
@@ -1090,22 +1152,28 @@ psa_status_t psa_fwu_install(void)
     psa_fwu_component_t component;
     bool                isAtLeastOneCandidate = false;
     uint8_t             slotIndex;
+    uint8_t             requestIndex;
 
     for (component = 0; component < MAX_COMPONENT_ID; component++ )
     {
-        if ( (flow_check(component, PSA_FWU_STAGED)) || 
+        if ( (flow_check(component, PSA_FWU_STAGED)) ||
              (flow_check(component, PSA_FWU_TRIAL))  ||
              (flow_check(component, PSA_FWU_REJECTED)) )
         {
             return PSA_ERROR_BAD_STATE;
         }
-    } 
+    }
 
     for (component = 0; component < MAX_COMPONENT_ID;)
-    {        
-        Request_type[component>>1] = 0;
+    {
+        requestIndex = component >> 1;
+        if (requestIndex >= MAX_COMPONENT_TYPES)
+        {
+            break;
+        }
+        Request_type[requestIndex] = 0;
 
-        for (slotIndex = 0; slotIndex < 2; component++, slotIndex++)
+        for (slotIndex = 0; slotIndex < 2 && component < MAX_COMPONENT_ID; component++, slotIndex++)
         {
             if (IS_COMPONENT_ID_PRIMARY(component))
             {
@@ -1115,7 +1183,11 @@ psa_status_t psa_fwu_install(void)
             if (flow_check(component, PSA_FWU_CANDIDATE))
             {
                 update_ComponentInfo(component, PSA_FWU_STAGED, PSA_SUCCESS);
-                Request_type[component>>1] |= OTA_VALIDATE_BIT;
+                requestIndex = component >> 1;
+                if (requestIndex < MAX_COMPONENT_TYPES)
+                {
+                    Request_type[requestIndex] |= OTA_VALIDATE_BIT;
+                }
                 isAtLeastOneCandidate = true;
             }
         }
@@ -1135,23 +1207,30 @@ psa_status_t psa_fwu_request_reboot(void)
     psa_fwu_component_t           component;
     bool                          resetNeeded = false;
     uint8_t                       slotIndex;
+    uint8_t                       requestIndex;
     PSA_FWU_SCRATCHPAD_FOR_TYPES  scratchpad = {0};
 
     for (component = 0; component < MAX_COMPONENT_ID;)
     {
-        for (slotIndex = 0; slotIndex < 2; component++, slotIndex++)
+        for (slotIndex = 0; slotIndex < 2 && component < MAX_COMPONENT_ID; component++, slotIndex++)
         {
             if (IS_COMPONENT_ID_PRIMARY(component))
             {
                 continue;
             }
 
-            if (Request_type[component>>1] & OTA_VALIDATE_BIT)
+            requestIndex = component >> 1;
+            if (requestIndex >= MAX_COMPONENT_TYPES)
+            {
+                continue;
+            }
+
+            if (Request_type[requestIndex] & OTA_VALIDATE_BIT)
             {
                 write_component_state_in_flash(component, COMPONENT_FLOW_STATE_RESET_VALIDATE);
                 resetNeeded = true;
             }
-            else if (Request_type[component>>1] & OTA_COMMIT_AND_PROTECT_BIT)
+            else if (Request_type[requestIndex] & OTA_COMMIT_AND_PROTECT_BIT)
             {
                 write_component_state_in_flash(component, COMPONENT_FLOW_STATE_RESET_COMMIT);
                 resetNeeded = true;
@@ -1167,10 +1246,29 @@ psa_status_t psa_fwu_request_reboot(void)
     {
         return PSA_ERROR_BAD_STATE;
     }
-    scratchpad.FIELD.BL2 = Request_type[BL2];
-    scratchpad.FIELD.WSOC_OR_RFTOOL = Request_type[WSOC_OR_RFTool];
-    scratchpad.FIELD.VENDOR_IMAGE = Request_type[Vendor_Image];
-    scratchpad.FIELD.VENDOR_BL3 = Request_type[Vendor_BL3];
+    scratchpad.FIELD.BL2              = Request_type[BL2];
+    scratchpad.FIELD.WSOC_OR_RFTOOL   = Request_type[WSOC_OR_RFTool];
+    scratchpad.FIELD.VENDOR_IMAGE     = Request_type[Vendor_Image];
+    scratchpad.FIELD.VENDOR_BL3       = Request_type[Vendor_BL3];
+    if (gFwuCtx.forcePolicy[Vendor_BL3])
+    {
+        scratchpad.FIELD.SBL_FORCE_POLICY = 1U;
+    }
+    else
+    {
+        scratchpad.FIELD.SBL_FORCE_POLICY = 0U;
+    }
+    scratchpad.FIELD.SBL_FORCE_SLOT = gFwuCtx.forceSlot[Vendor_BL3];
+
+    if (gFwuCtx.forcePolicy[Vendor_Image])
+    {
+        scratchpad.FIELD.APP_FORCE_POLICY = 1U;
+    }
+    else
+    {
+        scratchpad.FIELD.APP_FORCE_POLICY = 0U;
+    }
+    scratchpad.FIELD.APP_FORCE_SLOT = gFwuCtx.forceSlot[Vendor_Image];
 
     REGISTER(PRCM_SCRATCHPAD__PRCM_SCPAD2__ADDR) = scratchpad.ALL;
 
@@ -1179,7 +1277,7 @@ psa_status_t psa_fwu_request_reboot(void)
     return PSA_SUCCESS;
 }
 
-void psa_fwu_init(void)
+static void psa_fwu_init_common(void)
 {
     PSA_FWU_Report_Structure_t *pSharedReport = (PSA_FWU_Report_Structure_t *)BOOT_REPORT_ADDR;
     psa_fwu_component_t component;
@@ -1187,39 +1285,94 @@ void psa_fwu_init(void)
     psa_fwu_component_t loaded_component;
     uint32_t readStatus;
     uint32_t readReportStatus;
-    uint8_t magic_exists = MAGIC_MISSING;
 
-    if (!isInitialized)
+    initialize_slot_addresses();
+
+    if (pSharedReport == NULL)
     {
-        isInitialized = (bool)true;
+        return;
+    }
 
-        initialize_slot_addresses();
+    os_memcpy(gOTAReport, pSharedReport, sizeof(gOTAReport));
 
-        os_memcpy(gOTAReport, pSharedReport, sizeof(gOTAReport));
+    for (component = 0; component < MAX_COMPONENT_ID; component+=2 )
+    {
+        Request_type[component>>1] = 0;
 
-        for (component = 0; component < MAX_COMPONENT_ID; component+=2 )
+        readStatus = Retrieve_active_and_loaded_components(component, &active_component, &loaded_component);
+
+        if (readStatus == READ_STATUS_ERROR)
         {
-            Request_type[component>>1] = 0;
-
-            readStatus = Retrieve_active_and_loaded_components(component, &active_component, &loaded_component);
-
-            if (readStatus == READ_STATUS_ERROR)
-            {
-                continue;
-            }
-
-            Create_component_XMEMHandle(active_component, readStatus);
-            Create_component_XMEMHandle(loaded_component, readStatus);
-
-            /* Update active component fields */
-            readReportStatus = Read_report_and_update_status(active_component);
-
-            /* Update loaded component fields */
-            update_component_loaded_state(loaded_component, readReportStatus);
+            continue;
         }
+
+        Create_component_XMEMHandle(active_component, readStatus);
+        Create_component_XMEMHandle(loaded_component, readStatus);
+
+        /* Update active component fields */
+        readReportStatus = Read_report_and_update_status(active_component, loaded_component);
+
+        /* Update loaded component fields */
+        update_component_loaded_state(loaded_component, active_component, readReportStatus);
     }
 }
 
+void psa_fwu_init(void)
+{
+    if (!isInitialized)
+    {
+        isInitialized = (bool)true;
+        psa_fwu_init_common();
+    }
+}
+
+/*
+ * Forced-boot variant of psa_fwu_init().
+ * Call this OR psa_fwu_init() at startup — never both.
+ * Enables firmware version downgrade for Vendor_Image and Vendor_BL3 components.
+ */
+void psa_fwu_init_forced_boot(void)
+{
+    if (!isInitialized)
+    {
+        isInitialized = (bool)true;
+        gFwuCtx.forcedBootMode = true;
+        psa_fwu_init_common();
+    }
+}
+
+/*
+ * Request BL2 to boot a specific vendor slot after reboot (forced-boot only).
+ * target must be Vendor_Image_Slot_1/2 or Vendor_BL3_Slot_1/2.
+ * Must be called before psa_fwu_request_reboot().
+ */
+psa_status_t psa_fwu_set_forced_slot(psa_fwu_component_t target)
+{
+    if (!IS_VENDOR_COMPONENT(target))
+    {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    PSA_FWU_Component_TYPES_e compType = (PSA_FWU_Component_TYPES_e)(target >> 1);
+    uint8_t                   slot     = (uint8_t)(target & 0x1U);
+
+    gFwuCtx.forcePolicy[compType] = true;
+    gFwuCtx.forceSlot[compType]   = slot;
+
+    return PSA_SUCCESS;
+}
+
+psa_fwu_force_result_t psa_fwu_get_force_result(void)
+{
+    ForcedBootReport_t     *pReport = (ForcedBootReport_t *)(BOOT_REPORT_ADDR + BL3_REPORT_OFFSET);
+    psa_fwu_force_result_t  result;
+
+    result.sblForceRequested = (bool)pReport->sblForceRequested;
+    result.sblForcedSlotUsed = (bool)pReport->sblForcedSlotUsed;
+    result.appForceRequested = (bool)pReport->appForceRequested;
+
+    return result;
+}
 
 
 psa_status_t psa_fwu_reject(psa_status_t error)
@@ -1231,12 +1384,13 @@ psa_status_t psa_fwu_reject(psa_status_t error)
 
     for (component = 0; component < MAX_COMPONENT_ID;)
     {
-        for (slotIndex = 0; slotIndex < 2; component++, slotIndex++)
+        for (slotIndex = 0; slotIndex < 2 && component < MAX_COMPONENT_ID; component++, slotIndex++)
         {
             if (IS_COMPONENT_ID_PRIMARY(component))
             {
                 continue;
             }
+
             if (flow_check(component, PSA_FWU_STAGED))
             {
                 update_ComponentInfo(component, PSA_FWU_FAILED, PSA_SUCCESS);
@@ -1276,10 +1430,11 @@ psa_status_t psa_fwu_accept(void)
     bool                          resetNeeded = false;
     bool                          trailFound = false;
     uint8_t                       slotIndex;
+    uint8_t                       requestIndex;
 
     for (component = 0; component < MAX_COMPONENT_ID;)
     {
-        for (slotIndex = 0; slotIndex < 2; component++, slotIndex++)
+        for (slotIndex = 0; slotIndex < 2 && component < MAX_COMPONENT_ID; component++, slotIndex++)
         {
             if (IS_COMPONENT_ID_PRIMARY(component))
             {
@@ -1288,7 +1443,11 @@ psa_status_t psa_fwu_accept(void)
 
             if (flow_check(component, PSA_FWU_TRIAL))
             {
-                Request_type[component>>1] = OTA_COMMIT_AND_PROTECT_BIT;
+                requestIndex = component >> 1;
+                if (requestIndex < MAX_COMPONENT_TYPES)
+                {
+                    Request_type[requestIndex] = OTA_COMMIT_AND_PROTECT_BIT;
+                }
                 trailFound = true;
                 resetNeeded = true;
 

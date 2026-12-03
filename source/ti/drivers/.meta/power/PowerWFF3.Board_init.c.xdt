@@ -1,6 +1,6 @@
 %%{
 /*
- * Copyright (c) 2022-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -35,13 +35,30 @@
 /*
  *  ======== PowerWFF3.Board_init.c.xdt ========
  */
+    let isFPGA = false;
+    let board = system.deviceData.board;
     let POWER = system.modules["/ti/drivers/Power"];
+
+    if (board !== undefined) {
+        isFPGA = board.name.match(/FPGA/);
+    }
 %%}
     Power_init();
+
+% if (isFPGA) {
+    Power_setConstraint(PowerWFF3_DISALLOW_SLEEP);
+    Power_setConstraint(PowerWFF3_DISALLOW_IDLE);
+% }
 
 % if (POWER.$static.MxSlowClkSource === "LFOSC") {
     /* LFOSC is used by default and setup by HW during boot */
 % }
 % else if (POWER.$static.MxSlowClkSource === "LFXT") {
-    PowerWFF3_selectLFXT();
+    PowerWFF3_selectLFXT(`POWER.$static.lfxtCapLoad`, `POWER.$static.lfxtSettlingTime.val`);
+% }
+% else if (POWER.$static.MxSlowClkSource === "External LF Clock") {
+    PowerWFF3_selectEXTLF();
+% }
+% else if (POWER.$static.MxSlowClkSource === "PLL32") {
+    PowerWFF3_selectPLL32();
 % }

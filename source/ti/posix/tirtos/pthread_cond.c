@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2022 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -133,6 +133,7 @@ int pthread_cond_broadcast(pthread_cond_t *cond)
     while (!Queue_empty(Queue_handle(&(obj->waitList))))
     {
         condElem = (CondElem *)Queue_dequeue(Queue_handle(&(obj->waitList)));
+        Queue_elemClear(&condElem->qElem);
         Semaphore_post(Semaphore_handle(&condElem->sem));
     }
 
@@ -264,10 +265,18 @@ static int condWait(pthread_cond_obj *cond, pthread_mutex_t *mutex, UInt32 timeo
     if (!Semaphore_pend(Semaphore_handle(&condElem.sem), timeout))
     {
         key = Task_disable();
-        Queue_remove((Queue_Elem *)&condElem);
-        Task_restore(key);
 
-        ret = ETIMEDOUT;
+        /*  A signal/broadcast may have dequeued us between the timeout and
+         *  Task_disable(). It clears the element and posts the semaphore
+         *  under the same Task_disable(), so treat that as a wakeup.
+         */
+        if (condElem.qElem.next != &(condElem.qElem))
+        {
+            Queue_remove((Queue_Elem *)&condElem);
+            ret = ETIMEDOUT;
+        }
+
+        Task_restore(key);
     }
 
     pthread_mutex_lock(mutex);

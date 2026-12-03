@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2026, Texas Instruments Incorporated
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -348,14 +348,15 @@
 extern "C" {
 #endif
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
     /*!
-     *  @brief   DCAN enable macro.
+     *  @brief   MCAN enable macro.
      *
-     *  Used by CAN driver module to select whether DCAN or MCAN
-     *  IP should be used.
+     *  Used by CAN driver module to select whether the SoC supports
+     *  the MCAN IP. Devices which support other CAN IPs such as DCAN
+     *  will not require this definition.
      */
-    #define CAN_SUPPORTS_DCAN
+    #define CAN_SUPPORTS_MCAN
 #endif /* DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX */
 
 /*! @addtogroup CAN_STATUS CAN status codes
@@ -571,71 +572,71 @@ extern "C" {
  *  @brief  A CAN Rx buffer element struct for #CAN_read().
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_RxBufElement CAN_RxBufElement;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_RxBufElement CAN_RxBufElement;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_RxBufElement CAN_RxBufElement;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *  @brief  A CAN Tx buffer element struct for #CAN_write() and #CAN_writeBuffer().
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_TxBufElement CAN_TxBufElement;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_TxBufElement CAN_TxBufElement;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_TxBufElement CAN_TxBufElement;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *  @brief  A CAN Tx Event element struct for #CAN_readTxEvent().
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_TxEventFifoElement CAN_TxEventElement;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_TxEventFifoElement CAN_TxEventElement;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_TxEventFifoElement CAN_TxEventElement;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *  @brief  A CAN bit timing struct for #CAN_getBitTiming().
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_BitTimingParams CAN_BitTimingParams;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_BitTimingParams CAN_BitTimingParams;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_BitTimingParams CAN_BitTimingParams;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *   @brief Standard CAN message filter list element.
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_StdMsgIDFilterElement CAN_StdMsgIDFilterElement;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_StdMsgIDFilterElement CAN_StdMsgIDFilterElement;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_StdMsgIDFilterElement CAN_StdMsgIDFilterElement;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *   @brief Extended CAN message filter list element.
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_ExtMsgIDFilterElement CAN_ExtMsgIDFilterElement;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_ExtMsgIDFilterElement CAN_ExtMsgIDFilterElement;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_ExtMsgIDFilterElement CAN_ExtMsgIDFilterElement;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *   @brief  CAN Tx FIFO / Queue Status.
  */
 
-#ifdef CAN_SUPPORTS_DCAN
-typedef DCAN_TxFifoQStatus CAN_TxFifoQStatus;
-#else
+#ifdef CAN_SUPPORTS_MCAN
 typedef MCAN_TxFifoQStatus CAN_TxFifoQStatus;
-#endif /* CAN_SUPPORTS_DCAN */
+#else
+typedef DCAN_TxFifoQStatus CAN_TxFifoQStatus;
+#endif /* CAN_SUPPORTS_MCAN */
 
 /*!
  *  @brief  A handle that is returned from a #CAN_open() call.
@@ -792,12 +793,12 @@ typedef struct
      * tSeg2.
      */
 
-#ifndef CAN_SUPPORTS_DCAN
+#ifdef CAN_SUPPORTS_MCAN
     const CAN_DataBitRateTimingRaw *dataTiming;
         /*!< CAN FD data phase bit rate configuration. May be set to NULL if CAN FD
          * bit rate switching is not enabled.
          */
-#endif /* CAN_SUPPORTS_DCAN */
+#endif /* CAN_SUPPORTS_MCAN */
 } CAN_BitRateTimingRaw;
 
 /*!
@@ -851,17 +852,17 @@ typedef struct
  */
 typedef struct
 {
-#ifndef CAN_SUPPORTS_DCAN
+#ifdef CAN_SUPPORTS_MCAN
     bool enableCANFD; /*!< Set to true to enable CAN FD */
     bool enableBRS;   /*!< Set to true to enable CAN FD bit rate switching */
-#endif                /* CAN_SUPPORTS_DCAN */
+#endif                /* CAN_SUPPORTS_MCAN */
 
     bool rejectNonMatchingMsgs; /*!< Set to true to reject incoming messages that do not match a filter */
     uint32_t nominalBitRate;    /*!< Bit rate for arbitration */
 
-#ifndef CAN_SUPPORTS_DCAN
+#ifdef CAN_SUPPORTS_MCAN
     uint32_t dataBitRate; /*!< Bit rate for CAN-FD data phase */
-#endif                    /* CAN_SUPPORTS_DCAN */
+#endif                    /* CAN_SUPPORTS_MCAN */
 
     void *rxRingBufPtr;   /*!< Pointer to Rx ring buffer */
     void *txRingBufPtr;   /*!< Pointer to Tx ring buffer */
@@ -955,7 +956,7 @@ void CAN_Params_init(CAN_Params *params);
  *
  *  @sa     #CAN_close()
  */
-CAN_Handle CAN_open(uint_least8_t index, CAN_Params *params);
+CAN_Handle CAN_open(uint_least8_t index, const CAN_Params *params);
 
 /*!
  *  @brief  Closes a CAN peripheral specified by \a handle.

@@ -367,7 +367,7 @@ typedef struct
 }vendorIEInfo_t;
 #define DENY_LIST_MAX_ENTRIES 10 // Maximum number of entries in the deny list. If compiled as 0 then the deny list feature is disabled.
 #define DENY_LIST_EN    (DENY_LIST_MAX_ENTRIES > 0)
-#define DENY_LIST_DEFAULT_EXPIRY_TIME 10*1000 // 10 seconds in milliseconds
+#define DENY_LIST_DEFAULT_EXPIRY_TIME 30*1000 // 30 seconds in milliseconds
 #define DENY_LIST_TIMER_TIMEOUT_SECONDS 5*60 // Timer timeout for clearing the deny list, in seconds. Currently 5 minutes.
 
 // Node structure
@@ -1445,18 +1445,6 @@ int cc33_driver_commit(void *apPriv);
  Return code:   0 on success, -1 on failure (illegal parameters)
 ---------------------------------------------------------------------------- */
 int ti_driver_set_channel(void *apPriv, struct hostapd_freq_params *apFreq);
-
-/* ----------------------------------------------------------------------------
- ti_driver_update_channel_max_tx_power
-      Updates mode->channels[].max_tx_power for the specified channel.
-      Used to ensure Country IE reflects the configured TX power.
-
- Parameters:    pDrv - pointer to driver instance
-                channel - channel number to update
-                max_tx_power - TX power in dBm
- Return code:   none
----------------------------------------------------------------------------- */
-void ti_driver_update_channel_max_tx_power(ti_driver_ifData_t *pDrv, uint8_t channel, int8_t max_tx_power);
 
 /* ----------------------------------------------------------------------------
  ti_driver_set_tx_queue_params

@@ -40,6 +40,15 @@
 /* get Common /ti/drivers utility functions */
 let Common = system.getScript("/ti/drivers/Common.js");
 
+/* The CC355xE pin 52/53 restrictions refer to the QFN package pins next to the
+ * 5GHz RF pin. These do not apply to the CC355xEMOD modules, where package
+ * pins 52/53 are routed to other GPIOs.
+ */
+let isCC355xE = system.deviceData.device.match(/CC355.E(?!MOD)/);
+
+/* True when not targeting a TI LaunchPad (standalone device or custom board) */
+let isCustomBoard = (system.deviceData.board === undefined) || !(system.deviceData.board.name.match(/LP_EM_CC3(5|7)/));
+
 /*
  *  ======== devSpecific ========
  *  Device-specific extensions to be added to base GPIO configuration
@@ -104,8 +113,19 @@ function _getDefaultName(dioNumber)
 /* istanbul ignore next */
 function _getDefaultAttrs(dioNumber)
 {
-    if (dioNumber === _packagePinToDio("52")) {
-        return "GPIO_CFG_PULL_DOWN_INTERNAL";
+    /* On the CC35X1 LaunchPads, DIO30 (green), DIO34 (red) and DIO35 (blue)
+     * drive the LEDs, which turn on when the pin is high. Drive them low by
+     * default so the LEDs are off, as on other LaunchPads.
+     */
+    if (!isCustomBoard && (system.deviceData.board.name.match(/LP_EM_CC35X1/)) && (dioNumber == 30 || dioNumber == 34 || dioNumber == 35)) {
+        return "GPIO_CFG_OUTPUT_INTERNAL | GPIO_CFG_OUT_STR_LOW | GPIO_CFG_OUT_LOW";
+    }
+
+    /* Certain CC355XE pins need a special default. */
+    if (isCC355xE) {
+        if (dioNumber === _packagePinToDio("52")) {
+            return "GPIO_CFG_PULL_DOWN_INTERNAL";
+        }
     }
     return "GPIOWFF3_DO_NOT_CONFIG";
 }
@@ -237,21 +257,25 @@ function validatePinmux(inst, validation)
 {
     let pinSolution = system.modules["/ti/drivers/GPIO"].getPinSolutionForInst(inst);
 
-    /* Only issue the warning for boards other than the TI Launchpad */
-    let isCustomBoard = (system.deviceData.board === undefined) || !(system.deviceData.board.name.match(/LP_EM_CC35/));
-
-    let isCC355xE = system.deviceData.device.match(/CC355.E/);
-
     /* If custom board and CC355xE, give a warning for Pin 52 and 53. The pins should
      * be left as DNC, and pin 52 should always be configured with an internal pull-down.
      */
     if (isCustomBoard && isCC355xE &&
         ((pinSolution.packagePinName == "52") || (pinSolution.packagePinName == "53")))
     {
+        let warnInst = inst;
         let pinField = (inst.alternativeMux === "None") ? "gpioPin" : "pinPeripheral";
 
-        Common.logWarning(validation, inst, pinField,
-            "Refer to design guidelines and restrictions for pin \"" + pinSolution.packagePinName + 
+        /* Owned GPIOs have no pinmux requirements of their own, so attach the
+         * warning to the owner's pin resource instead.
+         */
+        if (inst.$ownedBy) {
+            warnInst = inst.$ownedBy;
+            pinField = (inst.parentInterfaceName == "GPIO") ? inst.parentSignalName : inst.parentInterfaceName;
+        }
+
+        Common.logWarning(validation, warnInst, pinField,
+            "Refer to design guidelines and restrictions for pin \"" + pinSolution.packagePinName +
             "\" in the CC355xE datasheet"
         );
     }

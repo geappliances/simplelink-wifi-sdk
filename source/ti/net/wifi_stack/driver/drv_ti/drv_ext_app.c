@@ -1634,6 +1634,13 @@ int32_t extWpsScan(uint8_t is_pin)
     // This is because it gets the WPS method from the profiles and adds the proper IE to the probe reqs
     extWpsRemoveWpsNetworks(wpa_s);
     struct wpa_ssid *network = wpa_config_add_network(wpa_s->conf);
+
+    if (NULL == network)
+    {
+        CME_PRINT_REPORT_ERROR("\n\rERROR ! extWpsScan: no network entry, WPS scan not started\n\r");
+        return -1;
+    }
+
     extWpsConfigureNetwork(wpa_s, network, NULL, 0, is_pin);
 
     wpa_supplicant_cancel_sched_scan(wpa_s);
@@ -1648,6 +1655,35 @@ int32_t extWpsScan(uint8_t is_pin)
     wpa_supplicant_req_scan(wpa_s, 0, 0);
 
     return 0;
+}
+
+/******************************************************************************
+  Function          : extWpsBssidFlush
+
+  Description       : Flush the BSS list, removing all entries except the
+                      specified BSSID. This ensures WPS connection attempts
+                      target the desired AP only.
+
+  Parameters        : wpa_s  - Pointer to wpa_supplicant structure
+                      bssid  - BSSID to keep in the list (all others removed)
+
+  Return Value      : None
+******************************************************************************/
+void extWpsBssidFlush(struct wpa_supplicant *wpa_s, uint8_t *bssid)
+{
+    struct wpa_bss *bss, *n;
+
+    wpa_s->clear_driver_scan_cache = 1;
+
+    if (wpa_s->bss.next == NULL)
+        return; /* BSS table not yet initialized */
+
+    /* Clean the BSS list except the desired BSSID to ensure we connect to this AP */
+    dl_list_for_each_safe(bss, n, &wpa_s->bss, struct wpa_bss, list) {
+        if (bssid && os_memcmp(bss->bssid, bssid, ETH_ALEN) == 0)
+            continue;
+        wpa_bss_remove(wpa_s, bss, __func__);
+    }
 }
 
 /******************************************************************************
@@ -1699,7 +1735,16 @@ int32_t extWpsConnect(char *ssid, uint32_t ssidLen, uint8_t *bssid, uint8_t is_p
 		return -1;
 	}
 
+    extWpsBssidFlush(wpa_s, bssid);
+
     struct wpa_ssid *network = wpa_config_add_network(wpa_s->conf);
+
+    if (NULL == network)
+    {
+        CME_PRINT_REPORT_ERROR("\n\rERROR ! extWpsConnect: no network entry, WPS connect not started\n\r");
+        return -1;
+    }
+
     extWpsConfigureNetwork(wpa_s, network, (uint8_t*)ssid, ssidLen, is_pin);
 
     struct wpa_ssid *selected_network = network;
@@ -1770,7 +1815,13 @@ int32_t extWpsConnectAfter(uint8_t *ssid, uint32_t ssidLen, uint16_t secType, ui
     }
 
     struct wpa_ssid *network = wpa_config_add_network(wpa_s->conf);
-    
+
+    if (NULL == network)
+    {
+        CME_PRINT_REPORT_ERROR("\n\rERROR ! extWpsConnectAfter: no network entry, WPS connect not started\n\r");
+        return -1;
+    }
+
     memset(&apCmd, 0, sizeof(CMEWlanAddGetProfile_t));
     memset(&apSsid, 0, sizeof(_cme_minimized_wpa_ssid_t));
 

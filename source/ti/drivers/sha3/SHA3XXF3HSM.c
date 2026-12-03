@@ -103,19 +103,14 @@ static const uint8_t blockSizeTable[] = {SHA3_BLOCK_SIZE_BYTES_224,
                                          SHA3_BLOCK_SIZE_BYTES_384,
                                          SHA3_BLOCK_SIZE_BYTES_512};
 
-static uint8_t *SHA3_data;
-
-/* Tracks dataBytes that are used in intermediate state computations requiring
- * two HSM operations.
+/* Intermediate buffer and data bytes trackers used in SHA3XXF3HSM_addData() and
+ * its post processing calls where multiple HSM operations are required.
  */
-static uint32_t SHA3_dataBytesRemaining;
+static uint8_t *addDataIntermediateBuffer;
+static uint32_t addDataIntermediateBytesRemaining;
+static uint32_t addDataTransactionLength;
 
 static bool isInitialized = false;
-
-/* Allows post-processing function to know transactionLength used in
- * SHA3XXF3HSM_addData().
- */
-static uint32_t addDataTransactionLength;
 
 /*
  *  ======== SHA3XXF3HSM_largestBlockSizeMultiple ========
@@ -188,21 +183,21 @@ static int_fast16_t SHA3XXF3HSM_processIntermediateBlocks(SHA3_Handle handle)
 {
     SHA3XXF3HSM_Object *object = handle->object;
     uint32_t blockSize         = blockSizeTable[object->hashType];
-    uint32_t transactionLength = SHA3XXF3HSM_largestBlockSizeMultiple(SHA3_dataBytesRemaining, blockSize);
+    uint32_t transactionLength = SHA3XXF3HSM_largestBlockSizeMultiple(addDataIntermediateBytesRemaining, blockSize);
     int_fast16_t status        = SHA3_STATUS_ERROR;
     int_fast16_t hsmRetval     = HSMXXF3_STATUS_ERROR;
 
     /* Make sure to always leave some in buffer, so there's no empty-finalize
      * case.
      */
-    if ((SHA3_dataBytesRemaining % blockSize) == 0)
+    if ((addDataIntermediateBytesRemaining % blockSize) == 0)
     {
         transactionLength -= blockSize;
     }
 
     SHA3XXF3HSM_setAlgorithmParams(object);
 
-    object->input       = SHA3_data;
+    object->input       = addDataIntermediateBuffer;
     object->inputLength = transactionLength;
     object->mode        = VEXTOKEN_MODE_HASH_MAC_CONT2CONT;
 
@@ -245,10 +240,8 @@ static int_fast16_t SHA3XXF3HSM_processIntermediateBlocks(SHA3_Handle handle)
     }
     else
     {
-        object->bytesInBuffer   = 0;
-        object->bytesProcessed  = 0;
-        SHA3_data               = NULL;
-        SHA3_dataBytesRemaining = 0;
+        object->bytesInBuffer  = 0;
+        object->bytesProcessed = 0;
 
         /* Release the CommonResource semaphore. */
         CommonResourceXXF3_releaseLock();
@@ -457,6 +450,13 @@ static int_fast16_t SHA3XXF3HSM_addData(SHA3_Handle handle, const void *data, si
         return SHA3_STATUS_RESOURCE_UNAVAILABLE;
     }
 
+    /* The intermediate buffer is only used within this HSM-locked section,
+     * and it should not keep data between addData calls. The values are reset
+     * here at the start of the call.
+     */
+    addDataIntermediateBuffer         = NULL;
+    addDataIntermediateBytesRemaining = 0;
+
     if (length == 0)
     {
         /* No operation, as no new data has been provided. Any cleanup or
@@ -474,8 +474,8 @@ static int_fast16_t SHA3XXF3HSM_addData(SHA3_Handle handle, const void *data, si
         bufferTail = &object->buffer[object->bytesInBuffer];
         memcpy(bufferTail, data, length);
         object->bytesInBuffer += length;
-        SHA3_dataBytesRemaining = 0;
-        tokenSubmitted          = false;
+        addDataIntermediateBytesRemaining = 0;
+        tokenSubmitted                    = false;
     }
     else if ((object->bytesInBuffer + length) > blockSize)
     {
@@ -517,8 +517,8 @@ static int_fast16_t SHA3XXF3HSM_addData(SHA3_Handle handle, const void *data, si
              * being consumed by the first upcoming hash token. It may be used
              * in an intermediate hash, and the remainder data will be buffered.
              */
-            SHA3_data               = (uint8_t *)data + bytesToCopyToBuffer;
-            SHA3_dataBytesRemaining = length - bytesToCopyToBuffer;
+            addDataIntermediateBuffer         = (uint8_t *)data + bytesToCopyToBuffer;
+            addDataIntermediateBytesRemaining = length - bytesToCopyToBuffer;
         }
         else
         {
@@ -654,9 +654,9 @@ static int_fast16_t SHA3XXF3HSM_addData(SHA3_Handle handle, const void *data, si
         bufferTail = &object->buffer[object->bytesInBuffer];
         memcpy(bufferTail, data, length);
         object->bytesInBuffer += length;
-        SHA3_dataBytesRemaining = 0;
-        status                  = SHA3_STATUS_SUCCESS;
-        tokenSubmitted          = false;
+        addDataIntermediateBytesRemaining = 0;
+        status                            = SHA3_STATUS_SUCCESS;
+        tokenSubmitted                    = false;
     }
 
     if (!tokenSubmitted)
@@ -866,8 +866,6 @@ static int_fast16_t SHA3XXF3HSM_hashData(SHA3_Handle handle, const void *data, s
      */
     object->bytesInBuffer   = 0;
     object->bytesProcessed  = 0;
-    SHA3_data               = NULL;
-    SHA3_dataBytesRemaining = 0;
     object->input           = (uint8_t *)data;
     object->output          = digest;
     object->inputLength     = dataLength;
@@ -954,10 +952,8 @@ void SHA3_reset(SHA3_Handle handle)
     /* Clear internal buffers relevant to a segmented hash from prior
      * SHA3_addData() calls. SHA3_hashData() also clears intermediate data.
      */
-    object->bytesInBuffer   = 0;
-    object->bytesProcessed  = 0;
-    SHA3_data               = NULL;
-    SHA3_dataBytesRemaining = 0;
+    object->bytesInBuffer  = 0;
+    object->bytesProcessed = 0;
 }
 
 /*
@@ -967,10 +963,8 @@ int_fast16_t SHA3_cancelOperation(SHA3_Handle handle)
 {
     SHA3XXF3HSM_Object *object = (SHA3XXF3HSM_Object *)handle->object;
 
-    object->bytesInBuffer   = 0;
-    object->bytesProcessed  = 0;
-    SHA3_data               = NULL;
-    SHA3_dataBytesRemaining = 0;
+    object->bytesInBuffer  = 0;
+    object->bytesProcessed = 0;
 
     if (!object->operationInProgress)
     {
@@ -1109,8 +1103,6 @@ int_fast16_t SHA3_hmac(SHA3_Handle handle, const CryptoKey *key, const void *dat
 
     object->bytesInBuffer   = 0;
     object->bytesProcessed  = 0;
-    SHA3_data               = NULL;
-    SHA3_dataBytesRemaining = 0;
     object->input           = (uint8_t *)data;
     object->output          = hmac;
     object->inputLength     = size;
@@ -1305,10 +1297,8 @@ static void SHA3XXF3HSM_finalizePostProcess(uintptr_t driverHandle)
     /* The multi-step operation is now complete, so reset any values tracking
      * data from the operation.
      */
-    object->bytesProcessed  = 0;
-    object->bytesInBuffer   = 0;
-    SHA3_data               = NULL;
-    SHA3_dataBytesRemaining = 0;
+    object->bytesProcessed = 0;
+    object->bytesInBuffer  = 0;
 
     if (object->key)
     {
@@ -1370,7 +1360,7 @@ static void SHA3XXF3HSM_addDataPostProcess(uintptr_t driverHandle)
 
         object->bytesProcessed += addDataTransactionLength;
 
-        if (SHA3_dataBytesRemaining > blockSize)
+        if (addDataIntermediateBytesRemaining > blockSize)
         {
             /* The post-processing function for
              * SHA3XXF3HSM_processIntermediateBlocks will be responsible for
@@ -1385,10 +1375,10 @@ static void SHA3XXF3HSM_addDataPostProcess(uintptr_t driverHandle)
             /* Release the CommonResource semaphore. */
             CommonResourceXXF3_releaseLock();
 
-            if (SHA3_dataBytesRemaining > 0)
+            if (addDataIntermediateBytesRemaining > 0)
             {
-                memcpy(object->buffer, SHA3_data, SHA3_dataBytesRemaining);
-                object->bytesInBuffer = SHA3_dataBytesRemaining;
+                memcpy(object->buffer, addDataIntermediateBuffer, addDataIntermediateBytesRemaining);
+                object->bytesInBuffer = addDataIntermediateBytesRemaining;
             }
 
             object->returnStatus = SHA3_STATUS_SUCCESS;
@@ -1413,7 +1403,7 @@ static void SHA3XXF3HSM_intermediateHashPostProcess(uintptr_t driverHandle)
     SHA3_Handle handle         = (SHA3_Handle)driverHandle;
     SHA3XXF3HSM_Object *object = (SHA3XXF3HSM_Object *)handle->object;
     uint32_t blockSize         = blockSizeTable[object->hashType];
-    uint32_t transactionLength = SHA3XXF3HSM_largestBlockSizeMultiple(SHA3_dataBytesRemaining, blockSize);
+    uint32_t transactionLength = SHA3XXF3HSM_largestBlockSizeMultiple(addDataIntermediateBytesRemaining, blockSize);
     int32_t physicalResult     = HSMXXF3_getResultCode();
     int_fast16_t status        = SHA3_STATUS_ERROR;
 
@@ -1424,7 +1414,7 @@ static void SHA3XXF3HSM_intermediateHashPostProcess(uintptr_t driverHandle)
      */
     if ((physicalResult & HSMXXF3_RETVAL_MASK) == EIP130TOKEN_RESULT_SUCCESS)
     {
-        if ((SHA3_dataBytesRemaining % blockSize) == 0)
+        if ((addDataIntermediateBytesRemaining % blockSize) == 0)
         {
             transactionLength -= blockSize;
         }
@@ -1435,14 +1425,16 @@ static void SHA3XXF3HSM_intermediateHashPostProcess(uintptr_t driverHandle)
         object->bytesProcessed += transactionLength;
 
         /* Buffer any remaining data. */
-        if (SHA3_dataBytesRemaining - transactionLength > 0)
+        if (addDataIntermediateBytesRemaining - transactionLength > 0)
         {
-            memcpy(object->buffer, SHA3_data + transactionLength, (SHA3_dataBytesRemaining - transactionLength));
-            object->bytesInBuffer += (SHA3_dataBytesRemaining - transactionLength);
+            memcpy(object->buffer,
+                   addDataIntermediateBuffer + transactionLength,
+                   (addDataIntermediateBytesRemaining - transactionLength));
+            object->bytesInBuffer += (addDataIntermediateBytesRemaining - transactionLength);
         }
 
         /* No more intermediate hash needed. */
-        SHA3_dataBytesRemaining = 0;
+        addDataIntermediateBytesRemaining = 0;
 
         status = SHA3_STATUS_SUCCESS;
     }

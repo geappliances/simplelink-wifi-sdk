@@ -8,7 +8,7 @@
 
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/tfm_hal_its.h>
 
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(cmsis/core/cmsis_compiler.h)
 
 #include <third_party/hsmddk/include/Integration/Adapter_ITS/incl/build_dependencies/flash_layout.h>

@@ -1,0 +1,13 @@
+[
+    {
+        "files": [
+            "+../../pdmsamples.c -> pdmsamples.c",
+            "+../../README.md -> README.md",
+            "+../../README.html -> README.html",
+            "+../main_freertos.c -> main_freertos.c",
+            "+../pdmsamples.syscfg -> pdmsamples.syscfg",
+            "+../../../../../../../source/ti/boards/LP_EM_CC35X1MOD/Board.html -> Board.html",
+            "+cc35xx_freertos.lds -> cc35xx_freertos.lds"
+        ]
+    }
+]

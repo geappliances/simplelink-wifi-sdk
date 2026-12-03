@@ -168,6 +168,7 @@ set(${TARGET_NAME}_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/lwip-stack/src/netif/ppp/polarssl/sha1.c
 
     ${CMAKE_CURRENT_LIST_DIR}/ti_config/lwip-port/osi/sys_arch.c
+    ${CMAKE_CURRENT_LIST_DIR}/ti_config/network_lwip_adapt.c
 
 )
 
@@ -176,6 +177,7 @@ set (${TARGET_NAME}_INCLUDES
     ${CMAKE_CURRENT_LIST_DIR}/lwip-stack/src/include
     ${CMAKE_CURRENT_LIST_DIR}/lwip-contrib
     ${CMAKE_CURRENT_LIST_DIR}/ti_config/lwip-port/osi/include
+    ${CMAKE_CURRENT_LIST_DIR}/ti_config/include
     ${CORESDK_WFF3}/source/ti/posix/${TI_TOOLCHAIN_NAME}
 
     $<TARGET_PROPERTY:wifi_host_driver,INCLUDE_DIRECTORIES>

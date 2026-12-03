@@ -76,7 +76,8 @@ function device2Family(device, mod)
         {prefix: "CC23.0",   family: "CC23X0"},
         {prefix: "CC23.1",   family: "CC23X1"},
         {prefix: "CC27",     family: "CC27XX"},
-        {prefix: "CC35",     family: "CC35XX"}
+        {prefix: "CC35",     family: "CC35XX"},
+        {prefix: "CC37",     family: "CC35XX"} /* TODO: Update this when adding real CC37 support */
     ];
 
     /* CC26X4 specific module delegates */
@@ -120,6 +121,7 @@ function device2Family(device, mod)
         "CAN" :          "CC23X0",
         "ECDH" :         "LPF3SW",
         "ECDSA" :        "LPF3SW",
+        "ECIES":         "XX",
         "RNG"  :         "LPF3RF",
         "SHA2" :         "LPF3SW"
     };
@@ -139,8 +141,10 @@ function device2Family(device, mod)
         "CAN" :            "CC27XX",
         "ECDH" :           "XXF3HSM",
         "ECDSA" :          "XXF3HSM",
+        "ECIES":           "XXF3HSM",
         "EDDSA":           "XXF3HSM",
         "RNG"  :           "XXF3HSM",
+        "RSA"  :           "XXF3HSM",
         "SHA2" :           "XXF3HSM",
         "TRNG":            "XXF3HSM",
         "CryptoKeyKeyStore_PSA" : "CC27XX"
@@ -160,6 +164,7 @@ function device2Family(device, mod)
         "Board" :          "CC23X1",
         "ECDH" :           "XXF3HSM",
         "ECDSA" :          "XXF3HSM",
+        "ECIES":           "XXF3HSM",
         "EDDSA":           "XXF3HSM",
         "RNG"  :           "XXF3HSM",
         "SHA2" :           "XXF3HSM",
@@ -181,6 +186,7 @@ function device2Family(device, mod)
         "CryptoKeyKeyStore_PSA": "CC35XX",
         "ECDH":            "XXF3HSM",
         "ECDSA" :          "XXF3HSM",
+        "ECIES":           "XXF3HSM",
         "EDDSA":           "XXF3HSM",
         "RNG"  :           "XXF3HSM",
         "SHA2":            "XXF3HSM",
@@ -244,7 +250,7 @@ function device2Family(device, mod)
                     return ("LPF3");
                 }
             }
-            else if (d2f.prefix == "CC35") {
+            else if (d2f.prefix == "CC35" || d2f.prefix == "CC37") { /* TODO: Update when adding real CC37 support */
                 if (mod in cc35xxMods) {
                     return (cc35xxMods[mod]);
                 }

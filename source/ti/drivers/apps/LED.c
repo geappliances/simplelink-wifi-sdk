@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2024, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -161,7 +161,7 @@ void LED_init(void)
  *  ======== LED_open ========
  * Sets up LED and returns LED_Handle
  */
-LED_Handle LED_open(uint_least8_t ledIndex, LED_Params *params)
+LED_Handle LED_open(uint_least8_t ledIndex, const LED_Params *params)
 {
     LED_Handle ledHandle;
     LED_Object *obj;
@@ -182,7 +182,7 @@ LED_Handle LED_open(uint_least8_t ledIndex, LED_Params *params)
     /* If params are NULL use defaults. */
     if (params == NULL)
     {
-        params = (LED_Params *)&LED_defaultParams;
+        params = &LED_defaultParams;
     }
 
     /* If we already have a ledType then the instance is already open */

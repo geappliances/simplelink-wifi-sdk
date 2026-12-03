@@ -50,7 +50,7 @@ uint32_t       txResult_Destroy (void);
 uint32_t       txResult_Init (void);
 void           txResult_setHwInfo (void);
 void           txResult_RegisterCb(void *CBFunc, void *hCbObj);
-ETxnStatus     txResult_TxCmpltIntr (FwStatus_t *pFwStatus ,uint32_t* outNumOfTxCmpltPckts);
+ETxnStatus     txResult_TxCmpltIntr (FwStatus_t *pFwStatus, uint32_t *outNumOfTxCmpltPckts);
 
 #ifdef TI_DBG
 void        txResult_PrintInfo (void);

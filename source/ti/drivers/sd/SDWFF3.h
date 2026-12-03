@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -29,7 +29,7 @@
  * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-/*
+/*!
  * @file       SDWFF3.h
  * @brief      SDWFF3 driver implementation for a Wi-Fi F3 device.
  *             SDWFF3 controller using the DMA controller or Core.
@@ -123,6 +123,8 @@
  * for the driver usage.
  * A sample #SDWFF3_HwAttrs structure is shown below:
  *
+ * @code
+ *
  * SDWFF3_HwAttrs SDWFF3_hwAttrs[CONFIG_SD_COUNT] = {
  *  {
  *    .baseAddr           = SDMMC_BASE,
@@ -157,7 +159,9 @@
  *    .powEnable          = false,
  *    .powerOffInSleep    = false
  *  },
- *  };
+ * };
+ * @endcode
+ *
  *---------------------------------------------------------------------*
  * An example for using SDWFF3 driver correctly on Wi-Fi F3 devices
  *---------------------------------------------------------------------*
@@ -190,6 +194,8 @@
  *
  *  //The last initialization is for the card - IF CONNECTED!!
  *  SD_initialize(SD_handle);
+ *
+ *  @endcode
  *
  *  if the return from #SD_initialize() is SD_STATUS_SUCCESS, read and write to the card is allowed
  *
@@ -229,7 +235,7 @@ extern "C" {
 typedef void (*SDWFF3_EventCB)(uint8_t event);
 
 /*!
- * @brief Command used by #SD_control()
+ * @brief Command used by #SD_control() to check if a card is connected.
  *
  * Review #SDWFF3_control() for more details
  */
@@ -492,7 +498,7 @@ uint_fast32_t SDWFF3_getSectorSize(SD_Handle handle);
 /*!
  *  @brief This function initializes the SD driver.
  *
- *  @pre The #SD_config[] array must exist and be persistent before this
+ *  @pre The @c SD_config[] array must exist and be persistent before this
  *       function can be called. This function must also be called before
  *       any other SD driver APIs. This function call does not modify any
  *       peripheral registers.
@@ -519,7 +525,7 @@ int_fast16_t SDWFF3_initialize(SD_Handle handle);
  *
  *  @pre SD controller has been initialized using #SD_init().
  *
- *  @param index  There is one SDWFF3 so index = 0.
+ *  @param handle  A #SD_Handle allocated by #SD_init().
  *
  *  @param params Pointer to a #SDWFF3_Param block.
  *                SDWFF3CallbackFxn   - call-back function for the application.
@@ -534,7 +540,7 @@ int_fast16_t SDWFF3_initialize(SD_Handle handle);
  *  @sa #SD_init()
  *  @sa #SD_close()
  */
-SD_Handle SDWFF3_open(SD_Handle handle, SD_Params *params);
+SD_Handle SDWFF3_open(SD_Handle handle, const SD_Params *params);
 
 /*!
  *  @brief Function that reads the specified sectors from the SD card.

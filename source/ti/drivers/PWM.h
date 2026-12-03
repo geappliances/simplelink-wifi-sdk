@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2019, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -369,7 +369,7 @@ typedef void (*PWM_InitFxn)(PWM_Handle handle);
  *  @brief      A function pointer to a driver specific implementation of
  *              PWM_open().
  */
-typedef PWM_Handle (*PWM_OpenFxn)(PWM_Handle handle, PWM_Params *params);
+typedef PWM_Handle (*PWM_OpenFxn)(PWM_Handle handle, const PWM_Params *params);
 
 /*!
  *  @brief      A function pointer to a driver specific implementation of
@@ -506,7 +506,7 @@ extern void PWM_init(void);
  *
  *  @sa     PWM_close()
  */
-extern PWM_Handle PWM_open(uint_least8_t index, PWM_Params *params);
+extern PWM_Handle PWM_open(uint_least8_t index, const PWM_Params *params);
 
 /*!
  *  @brief  Function to initialize the PWM_Params structure to default values.

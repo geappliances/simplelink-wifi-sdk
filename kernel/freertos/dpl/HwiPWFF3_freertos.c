@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025, Texas Instruments Incorporated
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -43,13 +43,15 @@
 
 /* Driverlib includes */
 #include <ti/devices/DeviceFamily.h>
-#include DeviceFamily_constructPath(cmsis/cc35xx.h)
-#include DeviceFamily_constructPath(cmsis/core/core_cm33.h)
+#include DeviceFamily_constructPath(cmsis/device.h)
 #include DeviceFamily_constructPath(driverlib/interrupt.h)
 #include DeviceFamily_constructPath(inc/hw_ints.h)
 
 /* interrupt reserved for SwiP */
 int HwiP_swiPIntNum = INT_SW_INTERRUPT_0;
+
+#define LOWEST_INT_PRI_LEVEL        INT_PRIORITY_MASK
+#define SECOND_LOWEST_INT_PRI_LEVEL (LOWEST_INT_PRI_LEVEL - ((1 << (8 - NUM_PRIORITY_BITS))))
 
 /* The name of this struct and the names of its members are used by ROV */
 typedef struct _HwiP_Obj
@@ -90,14 +92,14 @@ HwiP_Handle HwiP_construct(HwiP_Struct *handle, int interruptNum, HwiP_Fxn hwiFx
 
         if ((params->priority & 0xFF) == 0xFF)
         {
-            /* SwiP_freertos.c uses INT_PRI_LEVEL15 as its scheduler. No one else
-             * may use that priority level. WiFi F3 devices have four
-             * priority bits. Hwip should have higher priority than SwiP and therefore we use 14.
+            /* SwiP_freertos.c uses LOWEST_INT_PRI_LEVEL as its scheduler. No
+             * one else may use that priority level. Hwip should have higher
+             * priority than SwiP and therefore we SECOND_LOWEST_INT_PRI_LEVEL
              */
-            params->priority = INT_PRI_LEVEL14;
+            params->priority = SECOND_LOWEST_INT_PRI_LEVEL;
         }
 
-        if (interruptNum != HwiP_swiPIntNum && params->priority == INT_PRI_LEVEL15)
+        if (interruptNum != HwiP_swiPIntNum && params->priority == LOWEST_INT_PRI_LEVEL)
         {
             handle = NULL;
         }

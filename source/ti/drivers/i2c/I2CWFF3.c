@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025, Texas Instruments Incorporated
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -41,6 +41,7 @@
 #include <ti/drivers/i2c/I2CWFF3.h>
 #include <ti/drivers/i2c/I2CSupport.h>
 
+#include <ti/drivers/dma/DMAWFF3.h>
 #include <ti/drivers/GPIO.h>
 #include <ti/drivers/Power.h>
 
@@ -53,6 +54,13 @@
 #include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_types.h)
 #include DeviceFamily_constructPath(driverlib/i2c.h)
+#include DeviceFamily_constructPath(driverlib/dma.h)
+
+/* DMA configuration constants */
+#define I2C_TX_DMA_BLOCK_SIZE   (1)
+#define I2C_RX_DMA_BLOCK_SIZE   (1)
+#define I2C_TX_DMA_CONTROL_OPTS (DMAWFF3_CONFIG_DST_PTR_FIFO | DMAWFF3_CONFIG_CLEAR_AT_JOB_START | DMAWFF3_CONFIG_TX)
+#define I2C_RX_DMA_CONTROL_OPTS (DMAWFF3_CONFIG_SRC_PTR_FIFO | DMAWFF3_CONFIG_CLEAR_AT_JOB_START | DMAWFF3_CONFIG_RX)
 
 /* Prototypes */
 static void I2CWFF3_blockingCallback(I2C_Handle handle, I2C_Transaction *msg, bool transferStatus);
@@ -63,6 +71,8 @@ static void I2CWFF3_hwiFxn(uintptr_t arg);
 static void I2CWFF3_initHw(I2C_Handle handle);
 static void I2CWFF3_initIO(I2C_Handle handle);
 static int I2CWFF3_postNotify(unsigned int eventType, uintptr_t eventArg, uintptr_t clientArg);
+static void I2CWFF3_startRxDmaTransaction(I2C_Handle handle);
+static void I2CWFF3_startTxDmaTransaction(I2C_Handle handle);
 static void I2CWFF3_swiFxn(uintptr_t arg0, uintptr_t arg1);
 
 /* Default I2C parameters structure */
@@ -92,6 +102,11 @@ void I2C_close(I2C_Handle handle)
     /* Deallocate pins */
     GPIO_resetConfig(hwAttrs->sclPin);
     GPIO_resetConfig(hwAttrs->sdaPin);
+
+    /* Disable DMA channels and interrupts */
+    DMAWFF3_disableChannel(hwAttrs->txDmaChannel);
+    DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+    DMAWFF3_clearInterrupt((1u << hwAttrs->txDmaChannel) | (1u << hwAttrs->rxDmaChannel));
 
     /* Power off the I2C module */
     Power_releaseDependency(hwAttrs->powerMngrId);
@@ -127,7 +142,7 @@ int_fast16_t I2C_control(I2C_Handle handle, uint_fast16_t cmd, void *arg)
 /*
  *  ======== I2C_open ========
  */
-I2C_Handle I2C_open(uint_least8_t index, I2C_Params *params)
+I2C_Handle I2C_open(uint_least8_t index, const I2C_Params *params)
 {
     I2C_Handle handle = NULL;
     union
@@ -143,7 +158,7 @@ I2C_Handle I2C_open(uint_least8_t index, I2C_Params *params)
     {
         if (params == NULL)
         {
-            params = (I2C_Params *)&I2C_defaultParams;
+            params = &I2C_defaultParams;
         }
 
         handle  = (I2C_Handle)&I2C_config[index];
@@ -227,7 +242,9 @@ I2C_Handle I2C_open(uint_least8_t index, I2C_Params *params)
     object->headPtr = NULL;
     object->tailPtr = NULL;
 
-    /* Initialize the I2C hardware module */
+    /* Initialize the I2C hardware module and DMA peripheral.
+     * Also configures and connects the DMA channels.
+     */
     I2CWFF3_initHw(handle);
 
     /* Register notification functions */
@@ -272,6 +289,9 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
         /* Wait until stop condition, by disabling all interrupts but the
          * STOP condition interrupt */
         I2CDisableInt(hwAttrs->baseAddr, ~I2C_CONTROLLER_INT_STOP);
+        DMAWFF3_disableChannel(hwAttrs->txDmaChannel);
+        DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+        DMAWFF3_clearInterrupt((1u << hwAttrs->txDmaChannel) | (1u << hwAttrs->rxDmaChannel));
         I2CFlushTxFifo(hwAttrs->baseAddr);
         object->currentTransaction->status = I2C_STATUS_ARB_LOST;
     }
@@ -281,6 +301,9 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
          * Get errors to determine NACK type
          */
         uint32_t error = I2CControllerGetError(hwAttrs->baseAddr);
+        DMAWFF3_disableChannel(hwAttrs->txDmaChannel);
+        DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+        DMAWFF3_clearInterrupt((1u << hwAttrs->txDmaChannel) | (1u << hwAttrs->rxDmaChannel));
         if (error & I2C_CONTROLLER_ERR_ADDR_ACK)
         {
             /* Address NACK */
@@ -308,6 +331,11 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
     else if ((object->currentTransaction->status == I2C_STATUS_CANCEL) &&
              (intStatus & (I2C_CONTROLLER_INT_TX_DONE | I2C_CONTROLLER_INT_RX_DONE)))
     {
+        /* Abort any outstanding DMA jobs before terminating the burst */
+        DMAWFF3_disableChannel(hwAttrs->txDmaChannel);
+        DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+        DMAWFF3_clearInterrupt((1u << hwAttrs->txDmaChannel) | (1u << hwAttrs->rxDmaChannel));
+
         /* Generate a STOP condition.
          * This will cause the I2C_CONTROLLER_INT_STOP interrupt to trigger.
          */
@@ -323,8 +351,10 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
         /* If any data (in FIFO or in I2C object) needs to be written */
         if (object->writeCount || !I2CIsTxFifoEmpty(hwAttrs->baseAddr))
         {
-            /* Write data to TX FIFO, if there is any data to write */
-            if (object->writeCount)
+            /* Write data to TX FIFO, if there is any data to write for CPU
+             * TX path
+             */
+            if (!object->txUseDma && object->writeCount)
             {
                 /* Fill TX FIFO */
                 uint32_t fifoWriteCount = I2CWFF3_fillTxFifo(hwAttrs->baseAddr, object->writeBuf, object->writeCount);
@@ -355,12 +385,30 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
                  * split up into multiple burst transactions. It will still only
                  * result in one I2C transaction. I.e. one start condition and
                  * one stop condition (or repeated start condition if read count
-                 * is non-zero)
+                 * is non-zero). If DMA is being used then FIFO is empty
+                 * after TXDONE is triggered as DMA transfer for a single job is
+                 * being capped at I2C_CONTROLLER_TRANSACTION_LENGTH_MAX.
                  */
-                uint32_t transactionLength = object->writeCount + I2CGetTxFifoCount(hwAttrs->baseAddr);
+                uint32_t transactionLength = object->writeCount;
+                if (!object->txUseDma)
+                {
+                    transactionLength += I2CGetTxFifoCount(hwAttrs->baseAddr);
+                }
                 if (transactionLength > I2C_CONTROLLER_TRANSACTION_LENGTH_MAX)
                 {
                     transactionLength = I2C_CONTROLLER_TRANSACTION_LENGTH_MAX;
+                }
+
+                /* DMA path: start the next DMA job. jobSize is capped at
+                 * I2C_CONTROLLER_TRANSACTION_LENGTH_MAX inside the helper.
+                 * Also update the writeBuf as previous DMA transaction is
+                 * done.
+                 */
+                if (object->txUseDma && object->writeCount)
+                {
+                    object->writeBuf += object->txDmaJobSize;
+                    object->txDmaJobSize = 0;
+                    I2CWFF3_startTxDmaTransaction(handle);
                 }
 
                 /* Continue burst transaction */
@@ -372,9 +420,9 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
         {
             /* Only read the RX FIFO if a TX transaction has NOT just finished.
              * If a TX transaction has just finished, then there is not yet any
-             * data to read from the RX FIFO.
+             * data to read from the RX FIFO. This is only for CPU RX path.
              */
-            if (!(intStatus & I2C_CONTROLLER_INT_TX_DONE))
+            if (!(intStatus & I2C_CONTROLLER_INT_TX_DONE) && !object->rxUseDma)
             {
                 /* Drain RX FIFO */
                 uint32_t fifoReadCount = I2CWFF3_drainRxFifo(hwAttrs->baseAddr, object->readBuf, object->readCount);
@@ -384,11 +432,7 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
                  */
                 object->readBuf += fifoReadCount;
                 object->readCount -= fifoReadCount;
-            }
 
-            /* If still more data needs to be read */
-            if (object->readCount)
-            {
                 if (object->readCount < (I2C_RX_FIFO_SIZE - I2CGetRxFifoCount(hwAttrs->baseAddr)))
                 {
                     /* Disable the FIFO trigger threshold interrupt, since the
@@ -396,7 +440,11 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
                      */
                     I2CDisableInt(hwAttrs->baseAddr, I2C_CONTROLLER_INT_RX_FIFO_TRIGGER);
                 }
+            }
 
+            /* If still more data needs to be read */
+            if (object->readCount)
+            {
                 /* If a transaction has just finished, start a new transaction */
                 if (intStatus & (I2C_CONTROLLER_INT_TX_DONE | I2C_CONTROLLER_INT_RX_DONE))
                 {
@@ -418,14 +466,13 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
                     }
 
                     /* If a TX transaction has just finished,
-                     * start an RX transaction */
+                     * start RX transaction */
                     if (intStatus & I2C_CONTROLLER_INT_TX_DONE)
                     {
                         I2CDisableInt(hwAttrs->baseAddr, I2C_INT_ALL);
                         I2CEnableInt(hwAttrs->baseAddr,
-                                     I2C_CONTROLLER_INT_RX_DONE | I2C_CONTROLLER_INT_RX_FIFO_TRIGGER |
-                                         I2C_CONTROLLER_INT_NACK | I2C_CONTROLLER_INT_ARB_LOST |
-                                         I2C_CONTROLLER_INT_STOP);
+                                     I2C_CONTROLLER_INT_RX_DONE | I2C_CONTROLLER_INT_NACK |
+                                         I2C_CONTROLLER_INT_ARB_LOST | I2C_CONTROLLER_INT_STOP);
 
                         /* Specify target address, target address mode,
                          * and receive mode */
@@ -434,15 +481,61 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
                                                    object->currentTransaction->targetAddress,
                                                    I2C_CONTROLLER_DIR_RECEIVE);
 
+                        if (object->rxUseDma)
+                        {
+                            /* Start RX DMA job before BURST_RECEIVE_START so
+                             * the first received byte is drained by DMA.
+                             */
+                            I2CWFF3_startRxDmaTransaction(handle);
+                        }
+                        else if (object->readCount > I2C_RX_FIFO_SIZE)
+                        {
+                            /* CPU path: enable RX FIFO trigger so the HWI
+                             * drains the FIFO as data arrives.
+                             */
+                            I2CEnableInt(hwAttrs->baseAddr, I2C_CONTROLLER_INT_RX_FIFO_TRIGGER);
+                        }
+
                         /* Start burst operation */
                         I2CControllerSetCommand(hwAttrs->baseAddr,
                                                 I2C_CONTROLLER_CMD_BURST_RECEIVE_START,
                                                 transactionLength);
                     }
                     /* If an RX transaction has just finished, continue I2C
-                     * transaction */
+                     * transaction. Start the next DMA job if DMA is being
+                     * used. Also update the readBuf as the previous DMA
+                     * transaction is done.
+                     */
                     else if (intStatus & I2C_CONTROLLER_INT_RX_DONE)
                     {
+                        if (object->rxUseDma)
+                        {
+                            /* Disabling the dma channel first completes the
+                             * transfer going on if any.
+                             */
+                            DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+                            uint32_t dmaRemaining = DMAWFF3_getRemainingBytes(hwAttrs->rxDmaChannel);
+                            DMAWFF3_clearInterrupt(1u << hwAttrs->rxDmaChannel);
+                            object->readBuf += object->rxDmaJobSize;
+                            object->rxDmaJobSize = 0;
+                            /* The RX FIFO can have residual bytes below
+                             * the DMAREQ trigger level after the previous
+                             * DMA job. So we drain the FIFO using CPU.
+                             */
+                            if (dmaRemaining)
+                            {
+                                object->readBuf -= dmaRemaining;
+                                object->readCount += dmaRemaining;
+
+                                uint32_t fifoReadCount = I2CWFF3_drainRxFifo(hwAttrs->baseAddr,
+                                                                             object->readBuf,
+                                                                             object->readCount);
+                                object->readBuf += fifoReadCount;
+                                object->readCount -= fifoReadCount;
+                            }
+                            I2CWFF3_startRxDmaTransaction(handle);
+                        }
+
                         /* Continue burst transaction */
                         I2CControllerSetCommand(hwAttrs->baseAddr,
                                                 I2C_CONTROLLER_CMD_BURST_RECEIVE_CONT,
@@ -465,6 +558,35 @@ static void I2CWFF3_hwiFxn(uintptr_t arg)
         }
         else
         {
+            /* readCount == 0 and TX FIFO empty: nothing more owed on the
+             * wire. For RX DMA, the RX FIFO may still hold a residual below
+             * the DMAREQ trigger level. Rewind readBuf/readCount by the
+             * DMA job's remaining bytes and CPU-drain the FIFO before STOP.
+             *
+             * Add rxDmaJobSize to readBuf if the DMA RX transaction is done.
+             */
+            if (object->rxUseDma)
+            {
+                DMAWFF3_disableChannel(hwAttrs->rxDmaChannel);
+                uint32_t dmaRemaining = DMAWFF3_getRemainingBytes(hwAttrs->rxDmaChannel);
+                DMAWFF3_clearInterrupt(1u << hwAttrs->rxDmaChannel);
+
+                object->readBuf += object->rxDmaJobSize - dmaRemaining;
+                object->rxDmaJobSize = 0;
+                object->readCount += dmaRemaining;
+
+                uint32_t fifoReadCount = I2CWFF3_drainRxFifo(hwAttrs->baseAddr, object->readBuf, object->readCount);
+                object->readBuf += fifoReadCount;
+                object->readCount -= fifoReadCount;
+            }
+
+            /* Update the writeBuf as previous DMA TX transaction is done. */
+            if (object->txUseDma)
+            {
+                object->writeBuf += object->txDmaJobSize;
+                object->txDmaJobSize = 0;
+            }
+
             /* Generate a STOP condition.
              * This will cause the I2C_CONTROLLER_INT_STOP interrupt to trigger.
              */
@@ -649,6 +771,37 @@ int_fast16_t I2CSupport_primeTransfer(I2C_Handle handle, I2C_Transaction *transa
     object->readBuf    = transaction->readBuf;
     object->readCount  = transaction->readCount;
 
+    /* Decide, per direction, whether to use DMA or the CPU FIFO path.
+     * A direction with count below minDmaTransferSize uses CPU; otherwise
+     * DMA. minDmaTransferSize == 0 forces always-DMA.
+     */
+    object->txUseDma = ((object->writeCount != 0) && (object->writeCount >= hwAttrs->minDmaTransferSize));
+    object->rxUseDma = ((object->readCount != 0) && (object->readCount >= hwAttrs->minDmaTransferSize));
+
+    /* No DMA job is in flight yet */
+    object->txDmaJobSize = 0;
+    object->rxDmaJobSize = 0;
+
+    /* Set FIFO trigger levels per direction based on mode.
+     *
+     * CPU path:
+     *  - TX trigger = 1: HWI refills TX FIFO when nearly empty.
+     *  - RX trigger = FIFO_SIZE - 1: HWI drains RX FIFO when nearly full.
+     *    Both chosen to minimize interrupt rate on long transfers.
+     *
+     * DMA path:
+     *  - TX trigger = FIFO_SIZE / 2: DMAREQ batches refills instead of
+     *    firing per-byte.
+     *  - RX trigger = FIFO_SIZE / 2: DMAREQ batches drains. Any residual
+     *    below trigger (<= FIFO_SIZE/2 - 1 bytes) is CPU-drained at the
+     *    last RX_DONE in I2CWFF3_hwiFxn.
+     *
+     * The TX/RX FIFOs are symmetric on WFF3; I2C_RX_FIFO_SIZE is reused
+     * for TX sizing since no I2C_TX_FIFO_SIZE macro is exposed.
+     */
+    I2CSetTxFifoTrigger(hwAttrs->baseAddr, object->txUseDma ? (I2C_RX_FIFO_SIZE / 2) : 1);
+    I2CSetRxFifoTrigger(hwAttrs->baseAddr, object->rxUseDma ? (I2C_RX_FIFO_SIZE / 2) : (I2C_RX_FIFO_SIZE - 1));
+
     /* Transaction is incomplete unless the stop condition occurs AND
      * all bytes have been sent and received. This condition is checked
      * in the hardware interrupt.
@@ -685,9 +838,6 @@ int_fast16_t I2CSupport_primeTransfer(I2C_Handle handle, I2C_Transaction *transa
                                    object->currentTransaction->targetAddress,
                                    I2C_CONTROLLER_DIR_TRANSMIT);
 
-        /* Fill TX FIFO */
-        uint32_t fifoWriteCount = I2CWFF3_fillTxFifo(hwAttrs->baseAddr, object->writeBuf, object->writeCount);
-
         /* Determine the transaction length to write to the I2C module.
          * The maximum transaction length supported by the I2C module is
          * I2C_CONTROLLER_TRANSACTION_LENGTH_MAX, so if the write count is more
@@ -700,19 +850,33 @@ int_fast16_t I2CSupport_primeTransfer(I2C_Handle handle, I2C_Transaction *transa
         uint32_t transactionLength = object->writeCount > I2C_CONTROLLER_TRANSACTION_LENGTH_MAX
                                          ? I2C_CONTROLLER_TRANSACTION_LENGTH_MAX
                                          : object->writeCount;
-
-        /* Update buffer pointer on write count based on number of bytes written
-         * to FIFO
-         */
-        object->writeBuf += fifoWriteCount;
-        object->writeCount -= fifoWriteCount;
-
-        /* Enable TX FIFO trigger threshold interrupt, if there is additional
-         * additional data to write to the fifo.
-         */
-        if (object->writeCount != 0)
+        if (object->txUseDma)
         {
-            I2CEnableInt(hwAttrs->baseAddr, I2C_CONTROLLER_INT_TX_FIFO_TRIGGER);
+            /* Start the first TX DMA job. jobSize is capped at
+             * I2C_CONTROLLER_TRANSACTION_LENGTH_MAX inside the helper.
+             * writeBuf is advanced by the HWI on TX_DONE.
+             * DMAREQ drives FIFO refill - no TX_FIFO_TRIGGER interrupt is
+             * enabled.
+             */
+            I2CWFF3_startTxDmaTransaction(handle);
+        }
+        else
+        {
+            /* Fill TX FIFO */
+            uint32_t fifoWriteCount = I2CWFF3_fillTxFifo(hwAttrs->baseAddr, object->writeBuf, object->writeCount);
+            /* Update buffer pointer on write count based on number of bytes written
+             * to FIFO
+             */
+            object->writeBuf += fifoWriteCount;
+            object->writeCount -= fifoWriteCount;
+
+            /* Enable TX FIFO trigger threshold interrupt, if there is additional
+             * additional data to write to the fifo.
+             */
+            if (object->writeCount != 0)
+            {
+                I2CEnableInt(hwAttrs->baseAddr, I2C_CONTROLLER_INT_TX_FIFO_TRIGGER);
+            }
         }
 
         /* Start burst operation */
@@ -737,11 +901,21 @@ int_fast16_t I2CSupport_primeTransfer(I2C_Handle handle, I2C_Transaction *transa
                      I2C_CONTROLLER_INT_RX_DONE | I2C_CONTROLLER_INT_NACK | I2C_CONTROLLER_INT_ARB_LOST |
                          I2C_CONTROLLER_INT_STOP);
 
-        /* Also enable RX FIFO trigger threshold interrupt, if all the data to
-         * be read can't fit in the RX FIFO.
-         */
-        if (object->readCount > I2C_RX_FIFO_SIZE)
+        if (object->rxUseDma)
         {
+            /* Start the first RX DMA job. jobSize is capped at
+             * I2C_CONTROLLER_TRANSACTION_LENGTH_MAX inside the helper.
+             * readBuf is advanced by the HWI on RX_DONE.
+             * DMAREQ drives FIFO drain - no RX_FIFO_TRIGGER interrupt is
+             * enabled.
+             */
+            I2CWFF3_startRxDmaTransaction(handle);
+        }
+        else if (object->readCount > I2C_RX_FIFO_SIZE)
+        {
+            /* Also enable RX FIFO trigger threshold interrupt, if all the data to
+             * be read can't fit in the RX FIFO.
+             */
             I2CEnableInt(hwAttrs->baseAddr, I2C_CONTROLLER_INT_RX_FIFO_TRIGGER);
         }
 
@@ -770,6 +944,11 @@ static inline void I2CWFF3_completeTransfer(I2C_Handle handle)
     /* Disable and clear any interrupts */
     I2CDisableInt(hwAttrs->baseAddr, I2C_INT_ALL);
     I2CClearInt(hwAttrs->baseAddr, I2C_INT_ALL);
+
+    /* Clear any pending DMA channel interrupts so stale flags from the
+     * just-completed transaction don't surface on the next one.
+     */
+    DMAWFF3_clearInterrupt((1u << hwAttrs->txDmaChannel) | (1u << hwAttrs->rxDmaChannel));
 
     SwiP_post(&(object->swi));
 }
@@ -810,6 +989,9 @@ static void I2CWFF3_initHw(I2C_Handle handle)
      * For this reason a low TX threshold (one byte from empty) and a high RX
      * threshold (one byte from full) is used to reduce interrupt processing
      * time.
+     * I2CSupport_primeTransfer() overrides these per transfer depending on
+     * whether that direction uses DMA (half-full/half-empty) or CPU
+     * (nearly-full / nearly-empty - fewest interrupts).
      */
     I2CSetTxFifoTrigger(hwAttrs->baseAddr, 1);
     I2CSetRxFifoTrigger(hwAttrs->baseAddr, I2C_RX_FIFO_SIZE - 1);
@@ -835,6 +1017,23 @@ static void I2CWFF3_initHw(I2C_Handle handle)
 
     /* Enable the I2C Controller for operation */
     I2CControllerEnable(hwAttrs->baseAddr);
+
+    /* Initialize the DMA peripheral. */
+    DMAWFF3_init();
+
+    /* Configure the DMA channels. */
+    DMAWFF3_configureChannel(hwAttrs->txDmaChannel,
+                             I2C_TX_DMA_BLOCK_SIZE,
+                             DMAWFF3_WORD_SIZE_1B,
+                             I2C_TX_DMA_CONTROL_OPTS);
+    DMAWFF3_configureChannel(hwAttrs->rxDmaChannel,
+                             I2C_RX_DMA_BLOCK_SIZE,
+                             DMAWFF3_WORD_SIZE_1B,
+                             I2C_RX_DMA_CONTROL_OPTS);
+
+    /* Mux RX/TX DMA channel to I2C peripheral */
+    DMAWFF3_connectChannel(hwAttrs->rxDmaChannel, (DMAWFF3_Peripheral)hwAttrs->rxChannelEvtMux);
+    DMAWFF3_connectChannel(hwAttrs->txDmaChannel, (DMAWFF3_Peripheral)hwAttrs->txChannelEvtMux);
 }
 
 /*
@@ -873,6 +1072,59 @@ static int I2CWFF3_postNotify(unsigned int eventType, uintptr_t eventArg, uintpt
     }
 
     return Power_NOTIFYDONE;
+}
+
+/*
+ *  ======== I2CWFF3_startTxDmaTransaction ========
+ *  Start a DMA transaction from writeBuf to TXDATA with jobSize =
+ *  min(writeCount, I2C_CONTROLLER_TRANSACTION_LENGTH_MAX). Capping jobSize
+ *  to the HW burst limit ensures one DMA job maps to one HW burst, so
+ *  TX_DONE unambiguously means the job is complete.
+ *  Records jobSize in txDmaJobSize; writeBuf is advanced by
+ *  I2CWFF3_hwiFxn on TX_DONE.
+ */
+static void I2CWFF3_startTxDmaTransaction(I2C_Handle handle)
+{
+    I2CWFF3_Object *object         = handle->object;
+    I2CWFF3_HWAttrs const *hwAttrs = handle->hwAttrs;
+
+    object->txDmaJobSize = (object->writeCount > I2C_CONTROLLER_TRANSACTION_LENGTH_MAX)
+                               ? I2C_CONTROLLER_TRANSACTION_LENGTH_MAX
+                               : object->writeCount;
+
+    DMAWFF3_clearInterrupt(1u << hwAttrs->txDmaChannel);
+    DMAWFF3_initChannel(hwAttrs->txDmaChannel);
+    DMAWFF3_startTransaction(hwAttrs->txDmaChannel,
+                             (const uint32_t *)object->writeBuf,
+                             (uint32_t *)(hwAttrs->baseAddr + I2C_O_TXDATA),
+                             (uint16_t)object->txDmaJobSize,
+                             true);
+    object->writeCount -= object->txDmaJobSize;
+}
+
+/*
+ *  ======== I2CWFF3_startRxDmaTransaction ========
+ *  Start a DMA transaction from RXDATA to readBuf.
+ *  Records jobSize in rxDmaJobSize; readBuf is advanced by
+ *  I2CWFF3_hwiFxn on RX_DONE.
+ */
+static void I2CWFF3_startRxDmaTransaction(I2C_Handle handle)
+{
+    I2CWFF3_Object *object         = handle->object;
+    I2CWFF3_HWAttrs const *hwAttrs = handle->hwAttrs;
+
+    object->rxDmaJobSize = object->readCount > I2C_CONTROLLER_TRANSACTION_LENGTH_MAX
+                               ? I2C_CONTROLLER_TRANSACTION_LENGTH_MAX
+                               : object->readCount;
+
+    DMAWFF3_clearInterrupt(1u << hwAttrs->rxDmaChannel);
+    DMAWFF3_initChannel(hwAttrs->rxDmaChannel);
+    DMAWFF3_startTransaction(hwAttrs->rxDmaChannel,
+                             (const uint32_t *)(hwAttrs->baseAddr + I2C_O_RXDATA),
+                             (uint32_t *)object->readBuf,
+                             (uint16_t)object->rxDmaJobSize,
+                             true);
+    object->readCount -= object->rxDmaJobSize;
 }
 
 /*

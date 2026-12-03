@@ -174,7 +174,7 @@ err_t sys_mutex_new(sys_mutex_t *mutex)
     OsiReturnVal_e ret;
     LWIP_ASSERT("mutex != NULL", mutex != NULL);
   
-    osi_LockObjCreate(&(mutex->mut));
+    osi_LockObjRecursiveCreate(&(mutex->mut));
     if(mutex->mut == NULL) {
         SYS_STATS_INC(mutex.err);
         return ERR_MEM;
@@ -190,7 +190,7 @@ void sys_mutex_free(sys_mutex_t *mutex)
     LWIP_ASSERT("mutex->mut != NULL", mutex->mut != NULL);
 
     SYS_STATS_DEC(mutex.used);
-    osi_LockObjDelete(&(mutex->mut));
+    osi_LockObjRecursiveDelete(&(mutex->mut));
     mutex->mut = NULL;
 }
 
@@ -202,8 +202,7 @@ void sys_mutex_lock(sys_mutex_t *mutex)
     LWIP_ASSERT("mutex->mut != NULL", mutex->mut != NULL);
 
     // sys_arch_sem_wait(mutex, 0);
-    // ret = xSemaphoreTakeRecursive((QueueHandle_t )mutex->mut, portMAX_DELAY);
-    ret = osi_LockObjLock(&(mutex->mut), OSI_WAIT_FOREVER); // TODO - Check if blocking 
+    ret = osi_LockObjRecursiveLock(&(mutex->mut), OSI_WAIT_FOREVER); // TODO - Check if blocking 
     LWIP_ASSERT("failed to take the mutex", ret == OSI_OK);
 }
 
@@ -214,7 +213,7 @@ void sys_mutex_unlock(sys_mutex_t *mutex)
     LWIP_ASSERT("mutex != NULL", mutex != NULL);
     LWIP_ASSERT("mutex->mut != NULL", mutex->mut != NULL);
 
-    ret = osi_LockObjUnlock(&(mutex->mut));
+    ret = osi_LockObjRecursiveUnlock(&(mutex->mut));
     LWIP_ASSERT("failed to give the mutex", ret == OSI_OK);
 }
 

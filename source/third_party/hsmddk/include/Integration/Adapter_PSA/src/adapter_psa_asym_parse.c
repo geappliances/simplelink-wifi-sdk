@@ -920,6 +920,54 @@ PSAInt_AsymParse_RSA_PKCS1(const uint8_t * pData,
     return local_ParseConvertError(rc);
 }
 
+/*----------------------------------------------------------------------------
+ * PSAInt_AsymParse_RSA_Pubkey_PKCS1
+ *
+ * Parse a bare PKCS#1 RSA public key (no AlgorithmIdentifier/BIT STRING wrapper).
+ *
+ *  RSAPublicKey ::= SEQUENCE {
+ *      modulus           INTEGER,  -- n
+ *      publicExponent    INTEGER,  -- e
+ *  }
+ */
+psa_status_t
+PSAInt_AsymParse_RSA_Pubkey_PKCS1(const uint8_t * pData,
+                                  size_t DataLen,
+                                  Asn1Der_BigNumber * pModulus,
+                                  Asn1Der_BigNumber * pPublicExponent)
+{
+    uint8_t * begin = psaInt_discard_const(pData);
+    const uint8_t * end = &begin[DataLen];
+    size_t len;
+    int32_t rc;
+
+    /* Parse provide data */
+    rc = Asn1Der_GetTag(&begin, end, &len,
+                        (ASN1DER_TAG_CONSTRUCTED|ASN1DER_TAG_SEQUENCE));
+    if (ASN1DER_SUCCESS == rc)
+    {
+        end = &begin[len];
+
+        /* Read modulus */
+        rc = Asn1Der_GetBigNumberInteger(&begin, end, pModulus);
+    }
+    else
+    {
+        /* MISRA - Intentially empty */
+    }
+    if (ASN1DER_SUCCESS == rc)
+    {
+        /* Read public exponent */
+        rc = Asn1Der_GetBigNumberInteger(&begin, end, pPublicExponent);
+    }
+    else
+    {
+        /* MISRA - Intentially empty */
+    }
+
+    return local_ParseConvertError(rc);
+}
+
 
 /*----------------------------------------------------------------------------
  * PSAInt_AsymParse_RSA_PSS

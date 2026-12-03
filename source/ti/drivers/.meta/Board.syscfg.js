@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2019-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -144,7 +144,7 @@ function getLibs(mod)
             libs.push(libPath("ti/drivers","drivers_" + family + log_suffix +".a"));
         }
 
-        if (!family.match(/cc(13|26).[34]|cc23|cc27|cc35|cc283/)) {
+        if (!family.match(/cc(13|26).[34]|cc23|cc27|cc35|cc37|cc283/)) {
             libs.push(libPath("ti/grlib", "grlib.a"));
         }
 

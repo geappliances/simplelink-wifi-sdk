@@ -50,27 +50,31 @@
 #include DeviceFamily_constructPath(inc/hw_types.h)
 #include DeviceFamily_constructPath(inc/hw_ints.h)
 #include DeviceFamily_constructPath(cmsis/core/cmsis_compiler.h)
-#include DeviceFamily_constructPath(cmsis/cc35xx.h)
-#include DeviceFamily_constructPath(cmsis/core/core_cm33.h)
+#include DeviceFamily_constructPath(cmsis/device.h)
 
 /* Includes for resource dependencies */
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 #include DeviceFamily_constructPath(inc/hw_rtc.h)
 #include DeviceFamily_constructPath(inc/hw_hostmcu_aon.h)
-#include DeviceFamily_constructPath(inc/hw_dcan.h)
 #include DeviceFamily_constructPath(inc/hw_gptimer.h)
 #include DeviceFamily_constructPath(inc/hw_i2c.h)
-#include DeviceFamily_constructPath(inc/hw_i2s.h)
-#include DeviceFamily_constructPath(inc/hw_pdm.h)
+#include DeviceFamily_constructPath(inc/hw_iomux.h)
 #include DeviceFamily_constructPath(inc/hw_prcm_aon.h)
-#include DeviceFamily_constructPath(inc/hw_sdmmc.h)
 #include DeviceFamily_constructPath(inc/hw_spi.h)
 #include DeviceFamily_constructPath(inc/hw_systim.h)
 #include DeviceFamily_constructPath(inc/hw_uartlin.h)
-#include DeviceFamily_constructPath(inc/hw_sdio_card_fn1.h)
 #include DeviceFamily_constructPath(inc/hw_adc.h)
 #include DeviceFamily_constructPath(driverlib/cpu.h)
-#include DeviceFamily_constructPath(driverlib/prcm.h)
+#include DeviceFamily_constructPath(driverlib/watchdog.h)
+
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    #include DeviceFamily_constructPath(inc/hw_dcan.h)
+    #include DeviceFamily_constructPath(inc/hw_i2s.h)
+    #include DeviceFamily_constructPath(inc/hw_pdm.h)
+    #include DeviceFamily_constructPath(inc/hw_sdmmc.h)
+    #include DeviceFamily_constructPath(inc/hw_sdio_card_fn1.h)
+    #include DeviceFamily_constructPath(driverlib/prcm.h)
+#endif
 
 /* Missing defines from hw_hostmcu_aon.h */
 #define HOSTMCU_AON_CFGWICSNS_RTC_EN                       (1U << 13)
@@ -105,14 +109,37 @@
     } while (0)
 #define ELP_TIMER_START() HWREG(HOSTMCU_AON_BASE + HOSTMCU_AON_O_ELPTMREN) |= HOSTMCU_AON_ELPTMREN_ELPTMRSET
 
+/* Defines used by PowerWFF3_selectLFXT(), PowerWFF3_selectEXTLF() and
+ * PowerWFF3_selectPLL32()
+ */
+/* Number of microseconds per millisecond */
+#define US_PER_MS            1000U
+/* Time to detect 5 edges of an already running EXTLF clock, with margin */
+#define EXTLF_DETECT_TIME_US 250U
+
 /* Forward declarations */
 int_fast16_t PowerWFF3_notify(uint_fast16_t eventType);
 static void PowerWFF3_enterSleep(void);
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+static void PowerWFF3_lfxtSettledCallback(uintptr_t arg);
+#endif
 
 /* Externs */
 extern const PowerWFF3_Config PowerWFF3_config;
 extern const uint_least8_t GPIO_pinLowerBound;
 extern const uint_least8_t GPIO_pinUpperBound;
+
+/* Slow-clock pins selected in SysConfig. Only the pins required by the
+ * selected slow-clock source are generated.
+ */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+extern const uint_least8_t PowerWFF3_lfxtNPin;
+extern const uint32_t PowerWFF3_lfxtNMux;
+extern const uint_least8_t PowerWFF3_lfxtPPin;
+extern const uint32_t PowerWFF3_lfxtPMux;
+extern const uint_least8_t PowerWFF3_extlfPin;
+extern const uint32_t PowerWFF3_extlfPinMux;
+#endif
 
 /* Function Macros */
 
@@ -130,30 +157,49 @@ static volatile uint8_t constraintCounts[PowerWFF3_NUMCONSTRAINTS];
  */
 static volatile uint32_t constraintMask = 0;
 
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+/* One-shot clock that expires when the LFXT settling time has elapsed. It
+ * must be statically allocated as it is used after
+ * PowerWFF3_selectLFXT() has returned.
+ */
+static ClockP_Struct lfxtSettlingClock;
+#endif
+
 /* Array to maintain resource dependency reference counts.
  * Declare volatile variable to ensure the toolchain does not use
  * stack for the variable and does not optimize this memory allocation away.
+ * NUMRESOURCES is 16 for CC35XX and 11 for CC37XX.
  */
 static volatile uint8_t resourceCounts[PowerWFF3_NUMRESOURCES];
 
-/* Array of addresses to the clock enable register for each resource */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* ADC clock-enable register for CC37XX currently doesn't match CC35XX */
+    #define ADC_O_CLKCFG ADC_O_CLK_EN
+#endif
+
+/* Array of addresses to the clock enable register for each resource.
+ * Entries 0-10 are common to all WFF3 devices. Entries 11-15 are CC35XX-only.
+ * The index of each entry must match the PowerWFF3_PERIPH_* defines in PowerWFF3.h
+ */
 static const uint32_t resourceClkEnRegs[PowerWFF3_NUMRESOURCES] = {
+    GPTIMER0_BASE + GPTIMER_O_CLKCFG, /* PowerWFF3_PERIPH_GPTIMER0 */
+    GPTIMER1_BASE + GPTIMER_O_CLKCFG, /* PowerWFF3_PERIPH_GPTIMER1 */
+    I2C0_BASE + I2C_O_CLKCFG,         /* PowerWFF3_PERIPH_I2C0 */
+    I2C1_BASE + I2C_O_CLKCFG,         /* PowerWFF3_PERIPH_I2C1 */
+    SPI0_BASE + SPI_O_CLKCFG,         /* PowerWFF3_PERIPH_SPI0 */
+    SPI1_BASE + SPI_O_CLKCFG,         /* PowerWFF3_PERIPH_SPI1 */
+    SYSTIM_BASE + SYSTIM_O_CLKCFG,    /* PowerWFF3_PERIPH_SYSTIMER */
+    UARTLIN0_BASE + UARTLIN_O_CLKCFG, /* PowerWFF3_PERIPH_UARTLIN0 */
+    UARTLIN1_BASE + UARTLIN_O_CLKCFG, /* PowerWFF3_PERIPH_UARTLIN1 */
+    UARTLIN2_BASE + UARTLIN_O_CLKCFG, /* PowerWFF3_PERIPH_UARTLIN2 */
+    ADC_BASE + ADC_O_CLKCFG,          /* PowerWFF3_PERIPH_ADC0 */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     DCAN_BASE + DCAN_O_CLKCFG,                  /* PowerWFF3_PERIPH_DCAN */
-    GPTIMER0_BASE + GPTIMER_O_CLKCFG,           /* PowerWFF3_PERIPH_GPTIMER0 */
-    GPTIMER1_BASE + GPTIMER_O_CLKCFG,           /* PowerWFF3_PERIPH_GPTIMER1 */
-    I2C0_BASE + I2C_O_CLKCFG,                   /* PowerWFF3_PERIPH_I2C0 */
-    I2C1_BASE + I2C_O_CLKCFG,                   /* PowerWFF3_PERIPH_I2C1 */
     I2S_BASE + I2S_O_CLKCFG,                    /* PowerWFF3_PERIPH_I2S */
     SDMMC_BASE + SDMMC_O_CLKCFG,                /* PowerWFF3_PERIPH_SDMMC */
-    SPI0_BASE + SPI_O_CLKCFG,                   /* PowerWFF3_PERIPH_SPI0 */
-    SPI1_BASE + SPI_O_CLKCFG,                   /* PowerWFF3_PERIPH_SPI1 */
-    SYSTIM_BASE + SYSTIM_O_CLKCFG,              /* PowerWFF3_PERIPH_SYSTIMER */
-    UARTLIN0_BASE + UARTLIN_O_CLKCFG,           /* PowerWFF3_PERIPH_UARTLIN0 */
-    UARTLIN1_BASE + UARTLIN_O_CLKCFG,           /* PowerWFF3_PERIPH_UARTLIN1 */
     SDIO_CARD_FN1_BASE + SDIO_CARD_FN1_O_CLKEN, /* PowerWFF3_PERIPH_SDIO */
-    ADC_BASE + ADC_O_CLKCFG,                    /* PowerWFF3_PERIPH_ADC0 */
-    UARTLIN2_BASE + UARTLIN_O_CLKCFG,           /* PowerWFF3_PERIPH_UARTLIN2 */
     PDM_BASE + PDM_O_CLKCFG,                    /* PowerWFF3_PERIPH_PDM */
+#endif
 };
 
 /* Keeps track of the configured Power policy. Power_idleFunc() will not run
@@ -622,6 +668,7 @@ void PowerWFF3_doWFI(void)
  */
 PowerWFF3_ResetReason PowerWFF3_getResetReason(void)
 {
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     PowerWFF3_ResetReason resetReason;
     uint16_t resetCause = HWREGH(RESET_CAUSE_ADDR);
 
@@ -660,6 +707,10 @@ PowerWFF3_ResetReason PowerWFF3_getResetReason(void)
         }
     }
     return resetReason;
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+    /* Reset reason not yet available on CC37XX */
+    return PowerWFF3_RESET_UNKNOWN;
+#endif
 }
 
 /*
@@ -857,40 +908,168 @@ int_fast16_t PowerWFF3_notify(uint_fast16_t eventType)
     return Power_SOK;
 }
 
+/* This feature is not yet available on CC37XX */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+
 /*
- *  ======== PowerWFF3_SelectLFXT ========
+ *  ======== PowerWFF3_selectLFXT ========
  *  Configure the LFXT using external crystal oscillator
  *  as the slow-clock source.
  */
-void PowerWFF3_selectLFXT(void)
+void PowerWFF3_selectLFXT(uint32_t capLoad, uint32_t settlingTimeMs)
 {
+    /* Configure pull-up for the LFXT and SLOW_CLOCK_IN pins. The analog flag
+     * on LFXT_N makes the GPIO driver leave its analog switch alone.
+     */
+    GPIO_setConfigAndMux(PowerWFF3_lfxtNPin, GPIO_CFG_NO_DIR_PU, PowerWFF3_lfxtNMux);
+    GPIO_setConfigAndMux(PowerWFF3_lfxtPPin, GPIO_CFG_IN_PU, PowerWFF3_lfxtPMux);
 
     /* Set trim values before turning on the oscillator */
-    PRCMSetLFXTTrims();
+    PRCMSetLFXTTrims(capLoad);
 
-    /* Enable LFXT oscillator core */
+    /* Enable LFXT module */
     PRCMEnableLFXT();
 
-    /* Set GPIO pull configuration */
-    HWREG(IOMUX_BASE + IOMUX_O_LFXTNPCTL) |= IOMUX_LFXTNPCTL_CTL_UP;
-    HWREG(IOMUX_BASE + IOMUX_O_SCLKIPCTL) |= IOMUX_SCLKIPCTL_CTL_UP;
+    /* Sleep must not be entered while the LFCLK source is being switched,
+     * since the sleep wake-up is scheduled against the slow clock. The
+     * constraint is released by the settling callback.
+     */
+    Power_setConstraint(PowerWFF3_DISALLOW_SLEEP);
 
-    /* Wait 500 ms for LFXT to settle, this is the worst case settling time for the LFXT */
-    CPUDelay(30000000);
+    /* Wait for LFXT to settle without blocking. The clock callback is
+     * invoked when the settling time has elapsed and completes the switch.
+     * The timeout is at least one tick, as a timeout of zero is not valid.
+     */
+    uint32_t settlingTimeTicks = (settlingTimeMs * US_PER_MS) / ClockP_getSystemTickPeriod();
 
-    /* Verify that 5 clock cycles of LFXT has been detected */
-    while (!PRCMLFXTStatusGood()) {}
+    if (settlingTimeTicks == 0U)
+    {
+        settlingTimeTicks = 1U;
+    }
 
-    /* Tell HW that LFXT is operational */
-    PRCMSetLFXTGood();
+    ClockP_construct(&lfxtSettlingClock, PowerWFF3_lfxtSettledCallback, settlingTimeTicks, NULL);
+    ClockP_start(&lfxtSettlingClock);
+}
 
-    /* Select LFXT as LF Clock source */
-    PRCMSelectLFXT();
+/*
+ *  ======== PowerWFF3_lfxtSettledCallback ========
+ *  Called by the ClockP module when the LFXT settling time has elapsed.
+ *  Checks that the LFXT clock was detected and, if so, switches the LFCLK
+ *  source to it. This may run in interrupt context, so it must not block.
+ */
+static void PowerWFF3_lfxtSettledCallback(uintptr_t arg)
+{
+    (void)arg;
+    /* Stay on LFOSC if no LFXT clock was detected after settling */
+    if (!PRCMSlowClockStatusGood())
+    {
+        Log_printf(LogModule_Power, Log_ERROR, "PowerWFF3_selectLFXT: LFXT clock not detected");
 
-    Log_printf(LogModule_Power,
-                  Log_INFO,
-                  "PowerWFF3_selectLFXT: LFXT selected as LFCLK source");
+        /* The LFCLK source is final, so sleep can be allowed again */
+        Power_releaseConstraint(PowerWFF3_DISALLOW_SLEEP);
+
+        return;
+    }
+
+    /* The clock must be marked valid before the glitch-less mux can switch to it*/
+    PRCMSetSlowClockGood();
+    /* Wait one slow-clock period for the setting to take effect. Delay 50 us
+     * at 160 MHz, where each loop is about 3 cycles: 50 us * 160 MHz / 3
+     * cycles = 2667 loops, rounded up to 3000 to give some margin.
+     */
+    CPUDelay(3000);
+
+    /* Select glitch-less mux selection to External Clock */
+    PRCMUseExternalLfClock();
+    /* Wait one slow-clock period for the setting to take effect. Delay 50 us
+     * at 160 MHz, where each loop is about 3 cycles: 50 us * 160 MHz / 3
+     * cycles = 2667 loops, rounded up to 3000 to give some margin.
+     */
+    CPUDelay(3000);
 
     /* Turn off LFOSC to save power, as it is no longer needed */
     PRCMDisableLFOSC();
+
+    /* The LFCLK source is final, so sleep can be allowed again */
+    Power_releaseConstraint(PowerWFF3_DISALLOW_SLEEP);
+
+    Log_printf(LogModule_Power, Log_INFO, "PowerWFF3_selectLFXT: LFXT selected as LFCLK source");
 }
+
+/*
+ *  ======== PowerWFF3_selectEXTLF ========
+ *  Configure an external square wave on the SLOW_CLOCK_IN pin as the
+ *  slow-clock source.
+ */
+void PowerWFF3_selectEXTLF(void)
+{
+    /* Configure SLOW_CLOCK_IN as a digital input with pull-up */
+    GPIO_setConfigAndMux(PowerWFF3_extlfPin, GPIO_CFG_IN_PU, PowerWFF3_extlfPinMux);
+
+    /* Bypass the LFXT oscillator with the external clock */
+    PRCMBypassLFXT();
+
+    /* The external clock is assumed to already be running, so only wait
+     * long enough for 5 clock edges to be detected. The RTC counter has a
+     * resolution of 1 us, so the wait does not depend on the CPU clock speed.
+     * The unsigned subtraction handles counter wrap-around.
+     */
+    uint32_t detectStartTimeUs = HWREG(RTC_BASE + RTC_O_TIME1U);
+
+    while ((HWREG(RTC_BASE + RTC_O_TIME1U) - detectStartTimeUs) < EXTLF_DETECT_TIME_US)
+    {
+        /* Wait for the detection time to elapse */
+    }
+
+    /* Stay on LFOSC if no external clock was detected */
+    if (!PRCMSlowClockStatusGood())
+    {
+        Log_printf(LogModule_Power, Log_ERROR, "PowerWFF3_selectEXTLF: external clock not detected");
+
+        return;
+    }
+
+    /* The clock must be marked valid before the glitch-less mux can switch to it*/
+    PRCMSetSlowClockGood();
+    /* Wait one slow-clock period for the setting to take effect. Delay 50 us
+     * at 160 MHz, where each loop is about 3 cycles: 50 us * 160 MHz / 3
+     * cycles = 2667 loops, rounded up to 3000 to give some margin.
+     */
+    CPUDelay(3000);
+
+    /* Select glitch-less mux selection to External Clock */
+    PRCMUseExternalLfClock();
+    /* Wait one slow-clock period for the setting to take effect. Delay 50 us
+     * at 160 MHz, where each loop is about 3 cycles: 50 us * 160 MHz / 3
+     * cycles = 2667 loops, rounded up to 3000 to give some margin.
+     */
+    CPUDelay(3000);
+
+    /* Turn off LFOSC to save power, as it is no longer needed */
+    PRCMDisableLFOSC();
+
+    Log_printf(LogModule_Power, Log_INFO, "PowerWFF3_selectEXTLF: EXTLF selected as LFCLK source");
+}
+
+/*
+ *  ======== PowerWFF3_selectPLL32 ========
+ *  Configure the 32 kHz clock derived from the SOC PLL as the slow-clock
+ *  source.
+ */
+void PowerWFF3_selectPLL32(void)
+{
+    /* PLL32 is only available while the device is active, so sleep must
+     * never be entered once it is selected.
+     */
+    Power_setConstraint(PowerWFF3_DISALLOW_SLEEP);
+
+    /* Select PLL32 as LFCLK source and wait one slow-clock period for the
+     * glitch-less mux to switch. LFOSC is kept running. Delay 50 us at
+     * 160 MHz, where each loop is about 3 cycles: 50 us * 160 MHz / 3
+     * cycles = 2667 loops, rounded up to 3000 to give some margin.
+     */
+    PRCMSelectPLL32();
+
+    Log_printf(LogModule_Power, Log_INFO, "PowerWFF3_selectPLL32: PLL32 selected as LFCLK source");
+}
+#endif

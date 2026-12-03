@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026, Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -46,7 +46,7 @@ let topModules;
 let logSinks = ["/ti/log/LogSinkBuf"];
 
 /* Include LogSinkITM conditionally on the board */
-if(!(deviceId.match(/CC23.0/) || deviceId.match(/CC23.1/) || deviceId.match(/CC283./) || deviceId.match(/CC35/))) {
+if(!(deviceId.match(/CC23.0/) || deviceId.match(/CC23.1/) || deviceId.match(/CC283./) || deviceId.match(/CC3(5|7)/))) {
 
     logSinks.push("/ti/log/LogSinkITM");
 }

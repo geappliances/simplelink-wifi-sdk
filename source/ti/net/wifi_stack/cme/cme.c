@@ -228,6 +228,7 @@ typedef enum
     CME_MESSAGE_ID_P2P_DEV_FOUND,           // P2P Device found notification
     CME_MESSAGE_ID_P2P_NEG_RECIEVED,        // P2P Negotiation request recieved from remote peer
     CME_MESSAGE_ID_P2P_NEG_CONFIRMATION,    // P2P Negotiation Confirmation notification - now we can tell which side is the GO and which side is the CLIENT
+    CME_MESSAGE_ID_P2P_GROUP_REMOVED,       // P2P group removal teardown completed - notify host (generalData = RoleType_e)
     CME_MESSAGE_ID_AUTH_SENT,               // STA/P2P_CL authentication request sent notification
     CME_MESSAGE_ID_WPS_HANDSHAKE_SUCCESS,   // STA WPS credentials handshake completed successfully
     CME_MESSAGE_ID_AUTH_TIMEOUT,            // STA/P2P_CL authentication/association timeout notification
@@ -569,10 +570,9 @@ static void freePrivateIeWorkingCopy(cmePrivateIeCB_t* pWorkingCopy);
 void CME_supplicantPeriodicTimerKick(void);
 void CME_supplicantPeriodicActivities(void);
 void CME_MsgFree(cmeMsg_t *apMsg);
-static void cme_debug_print_cME_queue_content();
+static void cme_debug_print_cME_queue_content(void);
 static void debug_print_msg_type_subtype(cmeMsg_t* msg);
-int32_t cme_update_ap_beacon_tx_power(ti_driver_ifData_t *pDrv, uint32_t roleId, int8_t tx_power);
-int32_t cme_get_role_channel(WlanRole_e role, uint16_t *channelNum, uint32_t *roleId);
+int32_t cme_get_role_channel(RoleType_e role, uint16_t *channelNum, uint32_t *roleId);
 
 // ============================================================================
 //      External Functions
@@ -604,16 +604,17 @@ int32_t CME_SetTxPower(WlanTxPowerSet_t *params)
 {
     int32_t ret = 0;
     WlanTxPowerSet_t *txPowerParams = params;
+    RoleType_e cmeRoleType = Role_getTypeFromWlanRole(txPowerParams->role);
     uint16_t channelNum;
     uint32_t roleId;
-    int8_t regulatory_max;
-    int8_t actual_tx_power;
+    int8_t maxTxPower;
+    int8_t effectiveTxPower;
     ti_driver_ifData_t *pDrv;
     uint32_t role_bitmap = CME_GetStartedRoleBitmap();
 
     /* Check if role is up */
-    if((ROLE_IS_TYPE_STA(txPowerParams->role) && (0 == (role_bitmap & BIT_x(ROLE_STA)))) ||
-       (ROLE_IS_TYPE_AP(txPowerParams->role) && (0 == (role_bitmap & BIT_x(ROLE_AP)))))
+    if((ROLE_IS_TYPE_STA(cmeRoleType) && (0 == (role_bitmap & BIT_x(ROLE_STA)))) ||
+       (ROLE_IS_TYPE_AP(cmeRoleType) && (0 == (role_bitmap & BIT_x(ROLE_AP)))))
     {
         CME_PRINT_REPORT_ERROR("\n\rThe specified role is not active.\n\r");
         ret = WlanError(WLAN_ERROR_SEVERITY__LOW,
@@ -623,7 +624,7 @@ int32_t CME_SetTxPower(WlanTxPowerSet_t *params)
     }
 
     /* Get current channel for the role */
-    ret = cme_get_role_channel(txPowerParams->role, &channelNum, &roleId);
+    ret = cme_get_role_channel(cmeRoleType, &channelNum, &roleId);
     if (ret != 0)
     {
         return ret;
@@ -633,7 +634,7 @@ int32_t CME_SetTxPower(WlanTxPowerSet_t *params)
     pDrv = getDriverForRoleId(roleId, gpSupplicantGlobals);
 
     /* Get regulatory max power for this channel */
-    if (!regulatoryDomain_getChMaxPower(channelNum, &regulatory_max))
+    if (!regulatoryDomain_getChMaxPower(channelNum, &maxTxPower, NULL))
     {
         CME_PRINT_REPORT_ERROR("\n\rFailed to get regulatory maximum TX power.\n\r");
         if (ret != 0)
@@ -642,31 +643,30 @@ int32_t CME_SetTxPower(WlanTxPowerSet_t *params)
         }
     }
 
-    /* Determine actual TX power to apply - cap to min(WLAN_MAX_TX_POWER_DBM, regulatory_max) */
-    if (txPowerParams->tx_power_dbm > MIN(WLAN_MAX_TX_POWER_DBM, regulatory_max) || txPowerParams->tx_power_dbm < WLAN_MIN_TX_POWER_DBM)
+    /* Determine actual TX power to apply */
+    if (txPowerParams->tx_power_dbm > maxTxPower || txPowerParams->tx_power_dbm < WLAN_MIN_TX_POWER_DBM)
     {
-        actual_tx_power = MIN(WLAN_MAX_TX_POWER_DBM, regulatory_max);
+        effectiveTxPower = MIN(WLAN_MAX_TX_POWER_DBM, maxTxPower);
         GTRACE(GRP_SL_DISPATCH, "CME_SetTxPower: invalid tx_power=%d dBm (valid range [%d, %d] dBm), using %d dBm",
-               txPowerParams->tx_power_dbm, WLAN_MIN_TX_POWER_DBM, actual_tx_power, actual_tx_power);
+               txPowerParams->tx_power_dbm, WLAN_MIN_TX_POWER_DBM, effectiveTxPower, effectiveTxPower);
     }
     else /* Use requested value*/
     {
-        actual_tx_power = txPowerParams->tx_power_dbm;
+        effectiveTxPower = txPowerParams->tx_power_dbm;
     }
 
-    /* Apply TX power to firmware*/
+    /* Apply TX power to firmware */
     if (pDrv)
     {
-        regulatoryDomain_setRoleMaxTxPower(pDrv, actual_tx_power);
-        if (pDrv->fwMaxTxPower == actual_tx_power)
+        regulatoryDomain_setRoleMaxTxPower(pDrv, effectiveTxPower);
+        if (pDrv->fwMaxTxPower == effectiveTxPower)
         {
             CME_PRINT_REPORT_ERROR("\n\rTX power set to %d dBm for role %d (channel %d).\n\r",
-                   actual_tx_power, roleId, channelNum);
-            /* Update beacon for AP role to advertise new TX power */
+                                   effectiveTxPower, roleId, channelNum);
 #ifndef TI_STA_ONLY_BUILD
-            if (ROLE_IS_TYPE_AP(txPowerParams->role))
+            if (ROLE_IS_TYPE_AP(cmeRoleType))
             {
-                ret = cme_update_ap_beacon_tx_power(pDrv, roleId, actual_tx_power);
+                pDrv->configuredApTxPower = effectiveTxPower;
             }
 #endif
         }
@@ -684,48 +684,7 @@ int32_t CME_SetTxPower(WlanTxPowerSet_t *params)
     return ret;
 }
 // ----------------------------------------------------------------------------
-#ifndef TI_STA_ONLY_BUILD
-int32_t cme_update_ap_beacon_tx_power(ti_driver_ifData_t *pDrv, uint32_t roleId, int8_t tx_power)
-{
-    struct hostapd_hw_modes *mode;
-    struct hostapd_data *hapd;
-    struct wpa_supplicant *wpa_s = drv_getIfaceFromRoleID(gpSupplicantGlobals, roleId);
-    int current_channel;
-
-    if (!wpa_s || !wpa_s->ap_iface || !wpa_s->ap_iface->bss[0])
-    {
-        CME_PRINT_REPORT_ERROR("\n\rWarning: AP iface not available for beacon update.\n\r");
-        return -1;
-    }
-
-    hapd = wpa_s->ap_iface->bss[0];
-
-    pDrv->configuredApTxPower = tx_power;
-
-    if (hapd->iface && hapd->iface->current_mode && hapd->iconf)
-    {
-        mode = hapd->iface->current_mode;
-        current_channel = hapd->iconf->channel;
-        for (int i = 0; i < mode->num_channels; i++)
-        {
-            if (mode->channels[i].chan == current_channel)
-            {
-                mode->channels[i].max_tx_power = tx_power;
-                break;
-            }
-        }
-    }
-
-    if (wpa_supplicant_ap_update_beacon(wpa_s) < 0)
-    {
-        CME_PRINT_REPORT_ERROR("\n\rWarning: Failed to update beacon with new TX power.\n\r");
-        return -1;
-    }
-    return 0;
-}
-#endif
-// ----------------------------------------------------------------------------
-int32_t cme_get_role_channel(WlanRole_e role, uint16_t *channelNum, uint32_t *roleId)
+int32_t cme_get_role_channel(RoleType_e role, uint16_t *channelNum, uint32_t *roleId)
 {
     int32_t freq;
     uint8_t band;
@@ -750,6 +709,12 @@ int32_t cme_get_role_channel(WlanRole_e role, uint16_t *channelNum, uint32_t *ro
         return -1;
     }
     pDrv = getDriverForRoleId(*roleId, gpSupplicantGlobals);
+    if (NULL == pDrv)
+    {
+        CME_PRINT_REPORT_ERROR("\n\rDriver not found for role.\n\r");
+        return -1;
+    }
+
     freq = pDrv->freq;
     if (freq_to_chan(freq, &channel, &band) < 0)
     {
@@ -765,6 +730,7 @@ int32_t CME_GetTxPower(WlanTxPowerGet_t *params)
 {
     struct wpa_supplicant *wpa_s;
     WlanTxPowerGet_t *txPowerGet = params;
+    RoleType_e cmeRoleType = Role_getTypeFromWlanRole(txPowerGet->role);
     ti_driver_ifData_t *pDrv;
     uint32_t roleId;
     int32_t ret;
@@ -772,8 +738,8 @@ int32_t CME_GetTxPower(WlanTxPowerGet_t *params)
     uint32_t role_bitmap = CME_GetStartedRoleBitmap();
 
     /* Check if role is up */
-    if((ROLE_IS_TYPE_STA(txPowerGet->role) && (0 == (role_bitmap & BIT_x(ROLE_STA)))) ||
-       (ROLE_IS_TYPE_AP(txPowerGet->role) && (0 == (role_bitmap & BIT_x(ROLE_AP)))))
+    if((ROLE_IS_TYPE_STA(cmeRoleType) && (0 == (role_bitmap & BIT_x(ROLE_STA)))) ||
+       (ROLE_IS_TYPE_AP(cmeRoleType) && (0 == (role_bitmap & BIT_x(ROLE_AP)))))
     {
         CME_PRINT_REPORT_ERROR("\n\rThe specified role is not active.\n\r");
         ret = WlanError(WLAN_ERROR_SEVERITY__LOW,
@@ -783,7 +749,7 @@ int32_t CME_GetTxPower(WlanTxPowerGet_t *params)
     }
 
     /* Determine role type */
-    if (ROLE_IS_TYPE_STA(txPowerGet->role))
+    if (ROLE_IS_TYPE_STA(cmeRoleType))
     {
         if (!CmeStationFlowIsConnected())
         {
@@ -795,7 +761,7 @@ int32_t CME_GetTxPower(WlanTxPowerGet_t *params)
         }
         roleId = drv_getRoleIdFromType(gpSupplicantGlobals, ROLE_STA);
     }
-    else if (ROLE_IS_TYPE_AP(txPowerGet->role))
+    else if (ROLE_IS_TYPE_AP(cmeRoleType))
     {
         roleId = drv_getRoleIdFromType(gpSupplicantGlobals, ROLE_AP);
     }
@@ -991,6 +957,23 @@ void CME_SuppDeinit(uint32_t timeout)
     }
 }
 
+static Bool_e cme_is_requested_scan_role_active(CMEWlanScanCommon_t *pScanCommon)
+{
+    WlanRole_e role = (pScanCommon != NULL) ? pScanCommon->roleType : WLAN_ROLE_STA;
+
+    switch (role)
+    {
+        case WLAN_ROLE_STA:    
+            return cme_is_sta_role_like_activated();
+        case WLAN_ROLE_AP:     
+            return cme_is_ap_role_like_activated();
+        case WLAN_ROLE_DEVICE: 
+            return cme_is_device_role_like_activated();
+        default:            
+            return FALSE;
+    }
+}
+
 // ----------------------------------------------------------------------------
 int32_t CME_GetScanResults(uint32_t aIndex, uint32_t aCount, uint8_t aGetInternalEvent, CMEWlanScanCommon_t* pScanCommon)
 {
@@ -1029,6 +1012,12 @@ int32_t CME_GetScanResults(uint32_t aIndex, uint32_t aCount, uint8_t aGetInterna
         }
 
     }
+    // Make sure the role requested in the scan params is active, otherwise the CME handler asserts.
+    // pScanCommon == NULL: the handler sees a zeroed struct, i.e. WLAN_ROLE_STA
+    else if (!cme_is_requested_scan_role_active(pScanCommon))
+    {
+        status = WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__HOST_RESPONSE_NO_ROLE_ACTIVE);
+    }
     // We can only indicate up to 31 results because in the driver side, we only have bits 0-4
     // of the AdditionalData field which is used to return the number of results.
     else if((aCount - aIndex) > (32 - 1))
@@ -1059,7 +1048,7 @@ int32_t CME_GetScanResults(uint32_t aIndex, uint32_t aCount, uint8_t aGetInterna
 int32_t CME_WlanExtP2pProcessProvDiscActionMsg(WlanActionParam_t* actionBuff, uint8_t requestByHost)
 {
     cmeMsg_t msg;
-    int32_t    status;
+    int32_t    status = WLAN_RET_CODE_OK;
     BOOLEAN  isProfileConnection = FALSE;
 
     if(!isextP2P())
@@ -1620,10 +1609,7 @@ static const uint32_t SecTypeToWPAkey_lut[] = {
 /* (17) CME_SEC_TYPE_WPA_ENT */           WPA_KEY_MGMT_UNEXPECTED,
 /* (18) CME_SEC_TYPE_WPA */               WPA_KEY_MGMT_UNEXPECTED,
 /* (19) CME_SEC_TYPE_WEP_SHARED */        WPA_KEY_MGMT_UNEXPECTED,
-/* (20) WLAN_SEC_TYPE_WPA2_FT */          WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_FT_PSK,
-/* (21) WLAN_SEC_TYPE_WPA2_PLUS_FT */     WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_FT_PSK,
-/* (22) WLAN_SEC_TYPE_WPA3_FT */          WPA_KEY_MGMT_SAE | WPA_KEY_MGMT_FT_SAE,
-/* (23) WLAN_SEC_TYPE_WPA2_WPA3_FT */     WPA_KEY_MGMT_PSK | WPA_KEY_MGMT_PSK_SHA256 | WPA_KEY_MGMT_SAE | WPA_KEY_MGMT_FT_PSK | WPA_KEY_MGMT_FT_SAE,
+
 };
 
 
@@ -1751,10 +1737,22 @@ int32_t CME_WlanConnectValidateReq (CMEWlanConnectCommon_t *apCmd, BOOLEAN  *pIs
         break;
 
         case CME_SEC_TYPE_WPA_WPA2:
+        case CME_SEC_TYPE_WPA3:
+        case CME_SEC_TYPE_WPA2_PLUS:
 
             if (WPA_MAX_PASSPHRASE_LEN < apCmd->PasswordLen)
             {
                 GTRACE(GRP_CME, "Invalid WPA password length %d", apCmd->PasswordLen);
+                status = WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__HOST_RESPONSE_PASSPHRASE_TOO_LONG);
+            }
+            break;
+
+        case CME_SEC_TYPE_WPA2_WPA3:
+
+            /* WPA2/WPA3 transition: max 63 chars (no hex PMK) */
+            if ((WPA_MAX_PASSPHRASE_LEN - 1) < apCmd->PasswordLen)
+            {
+                GTRACE(GRP_CME, "Invalid WPA2/WPA3 transition password length %d (max 63)", apCmd->PasswordLen);
                 status = WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__HOST_RESPONSE_PASSPHRASE_TOO_LONG);
             }
             break;
@@ -1791,17 +1789,6 @@ static int32_t cmeWlanConnectValidateCommon(CMEWlanConnectCommon_t *pCommon,
                                             BOOLEAN  *pIsProfileConnection)
 {
     int32_t status;
-
-    if (((pCommon->SecType == CME_SEC_TYPE_WPA2_WPA3) ||
-         (pCommon->SecType == CME_SEC_TYPE_WPA2_WPA3_FT)) &&
-        (l2_cfg_isMixedModeSupported() == FALSE))
-    {
-        CME_PRINT_REPORT("\n\rCan't connect to AP since WPA2/WPA3 "
-                         "mixed mode isn't supported");
-        return WlanError(WLAN_ERROR_SEVERITY__LOW,
-                         WLAN_ERROR_MODULE__CME,
-                         WLAN_ERROR_TYPE__INVALID_PARAM_SEC_TYPE);
-    }
 
     status  = CME_WlanGetKeyMngtBySecType(pCommon->SecType, pKeyMgmtType);
     if (status != 0)
@@ -2140,20 +2127,12 @@ static int32_t cmeValidateProfileSecType(uint8_t secType, uint8_t passwordLen)
         case CME_SEC_TYPE_WPA_WPA2:
         case CME_SEC_TYPE_WPA3:
         case CME_SEC_TYPE_WPA2_PLUS:
-        case CME_SEC_TYPE_WPA2_FT:
-        case CME_SEC_TYPE_WPA2_PLUS_FT:
-        case CME_SEC_TYPE_WPA3_FT:
             if (passwordLen > WPA_MAX_PASSPHRASE_LEN)
             {
                 return WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__HOST_RESPONSE_PASSPHRASE_TOO_LONG);
             }
             break;
         case CME_SEC_TYPE_WPA2_WPA3:
-        case CME_SEC_TYPE_WPA2_WPA3_FT:
-            if (l2_cfg_isMixedModeSupported() == FALSE)
-            {
-                return WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__INVALID_PARAM_SEC_TYPE);
-            }
             if (passwordLen > WPA_MAX_PASSPHRASE_LEN)
             {
                 return WlanError(WLAN_ERROR_SEVERITY__LOW, WLAN_ERROR_MODULE__CME, WLAN_ERROR_TYPE__HOST_RESPONSE_PASSPHRASE_TOO_LONG);
@@ -2356,7 +2335,7 @@ void CME_ChannelSwitchSetTxPower(uint8_t channel)
     if(NULL != pDrv)
     {
         int8_t maxTxPower;
-        if(TRUE == regulatoryDomain_getChMaxPower(channel, &maxTxPower))
+        if(TRUE == regulatoryDomain_getChMaxPower(channel, &maxTxPower, NULL))
         {
             regulatoryDomain_setRoleMaxTxPower(pDrv, maxTxPower);
         }
@@ -2605,12 +2584,18 @@ int32_t CME_EapolTxResult(void *desc)
 int32_t CME_TxResult(void *desc)
 {
     cmeMsg_t msg;
-    volatile CmeTxDesc_t *pDesc;
+    volatile CmeTxDesc_t *pDesc = NULL;
     struct MgmtPktDesc* pRecDesc;
     TMgmtPktReport* pMgmDesc =  (TMgmtPktReport*)desc;
     struct ieee80211_mgmt *pMngPack;
     tiwdrv_if_mode_e netifMode;
     uint8_t netif;
+
+    if(NULL == pMgmDesc->desc)
+    {
+        CME_PRINT_REPORT_ERROR("\r\n CME_TxResult: descriptor is NULL");
+        return -1;
+    }
 
     pRecDesc = pMgmDesc->desc;
 
@@ -3235,57 +3220,55 @@ void cme_Thread(void* apParam)
                         gSiteSurveyInfo.responseStartIndex      = msg.un.getNetworks.index;
                         gSiteSurveyInfo.responseCount           = msg.un.getNetworks.count;
                         gSiteSurveyInfo.responseInternalEvent   = msg.un.getNetworks.getInternalEvent;      
-
+                        
                         if (msg.un.getNetworks.ScanCommon.roleType == WLAN_ROLE_DEVICE)
                         {
-                            ti_driver_ifData_t *pDrv = drv_getDriverData(NETIF_NAME(TIWLAN_DEV_NAME_P2PDEV));
-
+                            ti_driver_ifData_t *pDrv;
                             role_id = (uint8_t) drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_DEVICE);
-                            
-                            GTRACE(GRP_CME, "CME: CME_MESSAGE_ID_GET_SCAN_RESULTS: roleid=%d, roletype=%d",
-                                             pDrv->roleId, pDrv->roleType);
+                            pDrv = getDriverForRoleId(role_id, gpSupplicantGlobals);
 
 #ifndef TI_STA_ONLY_BUILD
-                            cmeStartP2pFind(pDrv->wpa_s, NULL, CME_P2P_DISCOVERY_FIND_TIMEOUT, TRUE);
+                            if (pDrv != NULL)
+                            {
+                                GTRACE(GRP_CME, "CME: CME_MESSAGE_ID_GET_SCAN_RESULTS: roleid=%d, roletype=%d", 
+                                        pDrv->roleId, pDrv->roleType);
+                                cmeStartP2pFind(pDrv->wpa_s, NULL, CME_P2P_DISCOVERY_FIND_TIMEOUT, TRUE);
+                                break;
+                            }
 #endif
-                            
+                        }
+                        // STA or AP
+                        else if ((msg.un.getNetworks.ScanCommon.roleType == WLAN_ROLE_STA) && cme_is_sta_role_like_activated())
+                        {
+                            // Get STA/P2P CL role id from iface
+                            role_id = (uint8_t) drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_STA);
+                        }
+                        else if ((msg.un.getNetworks.ScanCommon.roleType == WLAN_ROLE_AP) && cme_is_ap_role_like_activated())
+                        {
+                            // Get AP role id from iface
+                            role_id = (uint8_t) drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_AP);
                         }
                         else
-                        {//AP or STA
+                        {
+                            //there shouldnt be a case that no role is active (and not during role switch)
+                            ASSERT_GENERAL(0);
+                        }
 
-                            if (cme_is_sta_role_like_activated())
-                            {
-                                // Get STA/P2P CL role id from iface
-                                role_id = (uint8_t) drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_STA);
-                            }
-                            else if (cme_is_ap_role_like_activated())
-                            {
-                                // Get STA/P2P CL role id from iface
-                                role_id = (uint8_t) drv_getRoleIdFromType(gpSupplicantGlobals,(RoleType_e)ROLE_AP);
+                        ASSERT_GENERAL(role_id != ROLE_ID_NONE);
 
-                            }
-                            else
-                            {
-                                //there shouldnt be a case that no role is active (and not during role switch)
-                                ASSERT_GENERAL(0);
-                            }
-
-                            ASSERT_GENERAL(role_id != ROLE_ID_NONE);
-
-                            // Start external WPS scan
-                            if (isextWPS() && 
+                        // Start external WPS scan
+                        if (isextWPS() && 
                                 ((msg.un.getNetworks.ScanCommon.extWpsMode == WLAN_SEC_TYPE_WPS_PBC) || 
                                 (msg.un.getNetworks.ScanCommon.extWpsMode == WLAN_SEC_TYPE_WPS_PIN)))
                                 
-                            {
-                                extWpsScan(msg.un.getNetworks.ScanCommon.extWpsMode == CME_SEC_TYPE_WPS_PIN);
-                            }
-                            else
-                            {
-                                cmeStartSiteSurvey(role_id, &msg.un.getNetworks.ScanCommon);
-                            }
-
+                        {
+                            extWpsScan(msg.un.getNetworks.ScanCommon.extWpsMode == CME_SEC_TYPE_WPS_PIN);
                         }
+                        else
+                        {
+                            cmeStartSiteSurvey(role_id, &msg.un.getNetworks.ScanCommon);
+                        }
+
                     }
                     else
                     {
@@ -4686,6 +4669,13 @@ void cme_Thread(void* apParam)
                     }
 
                 }break;
+                case CME_MESSAGE_ID_P2P_GROUP_REMOVED:
+                {
+                    CME_PRINT_REPORT("\n\rCME: CME_MESSAGE_ID_P2P_GROUP_REMOVED (roleid=%d) roleType:%d, notify host",
+                                     msg.roleId, msg.generalData);
+                    cmeP2pClearAll();
+                    CmeP2pGroupRemovedNotify((RoleType_e)msg.generalData);
+                }break;
 #endif
                 case CME_MESSAGE_EXT_APP_PROCESS_PROV_DISC_REQ :
                 {
@@ -4918,7 +4908,8 @@ void cme_Thread(void* apParam)
 
                         if (!((wpa_s == NULL) || (wpa_s->conf == NULL)))
                         {
-                            wpa_s->conf->sched_scan_plans = msg.un.sched_scan_plans;
+                            os_free(wpa_s->conf->sched_scan_plans);
+                            wpa_s->conf->sched_scan_plans = os_strdup(msg.un.sched_scan_plans);
                             wpa_s->conf->changed_parameters |= CFG_CHANGED_SCHED_SCAN_PLANS;
                             wpa_supplicant_update_config(wpa_s);
                         }
@@ -5480,7 +5471,7 @@ static int32_t pushMsg2Queue(cmeMsg_t *apMsg)
         GTRACE(GRP_CME,"CME: current msgID=%d", apMsg->msgId);
         CME_PRINT_REPORT_ERROR("\r\nCME: current msgID=%d roleId:%d", apMsg->msgId, apMsg->roleId);
         debug_print_msg_type_subtype(apMsg);
-        cme_debug_print_cME_queue_content(apMsg);
+        cme_debug_print_cME_queue_content();
         ASSERT_GENERAL(0);
 #endif //CME_MSG_QUEUE_DEBUG
         CME_MsgFree(apMsg);
@@ -5523,7 +5514,7 @@ static int32_t pushMsg2Queue_fromIntr(cmeMsg_t *apMsg)
         //before
         GTRACE(GRP_CME,"CME: current msgID=%d", apMsg->msgId);
         CME_PRINT_REPORT_ERROR("\r\nCME: current msgID=%d", apMsg->msgId);
-        cme_debug_print_cME_queue_content(apMsg);
+        cme_debug_print_cME_queue_content();
         ASSERT_GENERAL(0);
 #endif //CME_MSG_QUEUE_DEBUG
         CME_MsgFree(apMsg);
@@ -5540,18 +5531,31 @@ static int32_t pushMsg2Queue_fromIntr(cmeMsg_t *apMsg)
 //      apMsg
 // return
 // ----------------------------------------------------------------------------
+// Free a message when it fails to enqueue or after dequeue.
+// Only messages carrying a descriptor pointer in un.txRxPacket.pDesc need cleanup.
+// Other messages have no payload and should not free memory.
+// Attempting to free garbage pointers for messages without descriptors causes leaks
+// and potential crashes. This allowlist ensures only valid descriptors are freed.
 void CME_MsgFree(cmeMsg_t *apMsg)
 {
-    if(apMsg->msgId == CME_MESSAGE_ID_TX_DONE)
+    switch (apMsg->msgId)
     {
-        CME_FreeTxDesc(apMsg->un.txRxPacket.pDesc);
+        case CME_MESSAGE_ID_TX_DONE:
+            CME_FreeTxDesc(apMsg->un.txRxPacket.pDesc);
+            break;
+        case CME_MESSAGE_ID_RX_MNG_PACK:
+        case CME_MESSAGE_ID_RX_EAPOL_PACK:
+        case CME_MESSAGE_ID_RX_FROM_UNKNOWN:
+        case CME_MESSAGE_ID_UNPROTECTED_DEAUTH_DEASSOC:
+            RxBufFree(apMsg->un.txRxPacket.pDesc);
+            break;
+        default:
+            // Messages without descriptors (e.g. NEW_ELOOP_TIMEOUT, policy commands, timers)
+            // have no cleanup needed.
+            break;
     }
-    else
-    {
-        RxBufFree(apMsg->un.txRxPacket.pDesc);
-    }
-
 }
+
 #if 0
 // ----------------------------------------------------------------------------
 // cmeMsgQueueCleanup
@@ -5790,8 +5794,8 @@ static Bool32 isRxMgmtFrameSafeToFilter (void *descriptor)
 
     if (type == WLAN_FC_TYPE_MGMT)
     {   
-        if ((stype == WLAN_FC_STYPE_PROBE_REQ)  || (stype == WLAN_FC_STYPE_ACTION) ||(stype == WLAN_FC_STYPE_DEAUTH)
-         || (stype == WLAN_FC_STYPE_BEACON) || (stype == WLAN_FC_STYPE_PROBE_RESP))
+        if ((stype == WLAN_FC_STYPE_PROBE_REQ) || (stype == WLAN_FC_STYPE_ACTION) || (stype == WLAN_FC_STYPE_DEAUTH)
+         || (stype == WLAN_FC_STYPE_BEACON) || (stype == WLAN_FC_STYPE_PROBE_RESP) || (stype == WLAN_FC_STYPE_AUTH))
         {
             retVal = TRUE;
         }
@@ -6101,7 +6105,28 @@ void CME_P2pNegConfirmation(uint32_t aRoleId, Bool_e isGO)
     msg.generalData = isGO;
 
     HOOK(HOOK_IN_CME);
-    
+
+    pushMsg2Queue(&msg);
+}
+
+/******************************************************************************
+  Function          : CME_P2pGroupRemoved
+
+  Description       : Queue the group removed notification, so the host is
+                      notified only after the teardown still running in this
+                      context (deauth, role stop/disable) completes.
+
+  Input parameters  : aRoleId - role index of the removed group
+                      roleType - type of the removed group role
+******************************************************************************/
+void CME_P2pGroupRemoved(uint32_t aRoleId, RoleType_e roleType)
+{
+    cmeMsg_t msg;
+
+    msg.msgId = CME_MESSAGE_ID_P2P_GROUP_REMOVED;
+    msg.roleId = aRoleId;
+    msg.generalData = roleType;
+
     pushMsg2Queue(&msg);
 }
 //================================================================
@@ -6270,7 +6295,7 @@ static void debug_print_msg_type_subtype(cmeMsg_t* msg)
     }
 }
 
-static void cme_debug_print_cME_queue_content()
+static void cme_debug_print_cME_queue_content(void)
 {
     //for debug purpose, this is left open, will be undef later on
     //the code shouldn't come into this place, we need to drop packet that are not relevant

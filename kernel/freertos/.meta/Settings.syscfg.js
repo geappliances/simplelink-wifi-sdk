@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2022-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -28,7 +28,6 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
  * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
  */
 
 /*
@@ -296,6 +295,50 @@ let deviceSettingsTable = {
             "../portable/IAR/ARM_CM33_NTZ/non_secure/port.c"
         ],
         iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
+    },
+    "cc274x_cc276x": {
+        defaultHeapSize: 0x8000,
+        defaultCpuFrequency: 96000000,
+        defaultIdleSleepTicks: 2,
+        /* The CM33 port does not have optimised task selection */
+        defaultPortTaskSelection: 0,
+        defaultMaxInterruptPriority: 1,
+        defaultNvicPriBits: 4,
+        defaultFpuEnabled: true,
+        defaultInterruptCount: 53,
+        defaultSvCallHandler: "SVC_Handler",
+        defaultPendSvHandler: "PendSV_Handler",
+        defaultSysTickHandler: "SysTick_Handler",
+        gccPortableFiles: [
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/port.c",
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/portasm.c"
+        ],
+        iarPortableFiles: [
+            "../portable/IAR/ARM_CM33_NTZ/non_secure/port.c"
+        ],
+        iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
+    },
+    "cc274x_cc276x_tfm": {
+        defaultHeapSize: 0x8000,
+        defaultCpuFrequency: 96000000,
+        defaultIdleSleepTicks: 2,
+        /* The CM33 port does not have optimised task selection */
+        defaultPortTaskSelection: 0,
+        defaultMaxInterruptPriority: 2,
+        defaultNvicPriBits: 4,
+        defaultFpuEnabled: true,
+        defaultInterruptCount: 53,
+        defaultSvCallHandler: "SVC_Handler",
+        defaultPendSvHandler: "PendSV_Handler",
+        defaultSysTickHandler: "SysTick_Handler",
+        gccPortableFiles: [
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/port.c",
+            "../portable/GCC/ARM_CM33_NTZ/non_secure/portasm.c"
+        ],
+        iarPortableFiles: [
+            "../portable/IAR/ARM_CM33_NTZ/non_secure/port.c"
+        ],
+        iarPortableASMFile: "../portable/IAR/ARM_CM33_NTZ/non_secure/portasm.s"
     }
 };
 
@@ -388,6 +431,21 @@ function getDeviceSettings(tfmEnabled)
         if (isFPGA)
         {
             deviceSettings.defaultCpuFrequency = 80000000;
+        }
+    }
+    else if (deviceId.match(/CC276.*/) || deviceId.match(/CC2746.*/)) {
+        if (tfmEnabled) {
+            deviceSettings = deviceSettingsTable.cc274x_cc276x_tfm;
+        }
+        else {
+            deviceSettings = deviceSettingsTable.cc274x_cc276x;
+
+        }
+
+        /* Adjust CPU frequency if FPGA is used */
+        if (isFPGA)
+        {
+            deviceSettings.defaultCpuFrequency = 24000000;
         }
     }
     else if (deviceId.match(/CC27.*/)) {

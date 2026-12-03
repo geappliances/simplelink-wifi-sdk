@@ -52,9 +52,9 @@
  *
  *  # CC35XX: Callback Mode Restrictions with External Memory
  *  On CC35XX devices, #RNG_RETURN_BEHAVIOR_CALLBACK is not supported when the
- *  output buffer is in PSRAM. Returns #RNG_STATUS_UNSUPPORTED in that case.
+ *  output buffer is in PSRAM. Returns @c RNG_STATUS_UNSUPPORTED in that case.
  *  Use #RNG_RETURN_BEHAVIOR_BLOCKING or #RNG_RETURN_BEHAVIOR_POLLING instead.
- *  See #HSMXXF3_BounceBuffers.
+ *  See @ref HSMXXF3_BounceBuffers.
  */
 
 #ifndef ti_drivers_rng_RNGXXF3HSM__include

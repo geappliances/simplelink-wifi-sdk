@@ -52,7 +52,7 @@
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/psa/crypto.h>
 #include <third_party/hsmddk/include/Config/cs_mbedtls.h>
 
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 
 static bool KeyMgmt_isInitialized = false;
 
@@ -111,8 +111,8 @@ psa_crypto_init(void)
         {
             funcres = KeyMgmt_initPreProvisionedKeys();
         }
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-        /* Do nothing specific for CC35XX. */
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+        /* Do nothing specific for WFF3. */
 #else
     #error "Device family not currently supported"
 #endif

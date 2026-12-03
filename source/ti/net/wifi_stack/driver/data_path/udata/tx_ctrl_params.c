@@ -393,6 +393,11 @@ void txCtrlParams_GetLinkCounters(uint32_t link, dbg_cntr_trnspt_t *counters)
 {
     txCtrl_t *pTxCtrl = gTxCtrlCB;
 
+    if (link >= WLANLINKS_MAX_LINKS)
+    {
+        return;
+    }
+
     counters->link_tx_dbgNumPktsSent       = pTxCtrl->dbgLinkCounters.dbgNumPktsSent      [link] ;
     counters->link_tx_dbgNumBytesSent      = pTxCtrl->dbgLinkCounters.dbgNumBytesSent     [link] ;
     counters->link_tx_dbgNumPktsBusy       = pTxCtrl->dbgLinkCounters.dbgNumPktsBusy      [link] ;

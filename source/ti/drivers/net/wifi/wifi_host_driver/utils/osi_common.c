@@ -185,6 +185,39 @@ size_t os_strlcpy(char *dest, const char *src, size_t siz)
     return s - src - 1;
 }
 
+void volatile_memcpy(void *dst, const volatile void *src, size_t n)
+{
+    uint8_t *d                = (uint8_t *)dst;
+    const volatile uint8_t *s = (const volatile uint8_t *)src;
+
+    /* Align destination to 4-byte boundary. */
+    while (n > 0U && ((uintptr_t)d & 3U))
+    {
+        *d++ = *s++;
+        n--;
+    }
+
+    /* Assemble four volatile byte reads into a word and write in one store. */
+    uint32_t *d32 = (uint32_t *)d;
+    while (n >= 4U)
+    {
+        uint32_t w;
+        w  = (uint32_t)*s++;
+        w |= (uint32_t)*s++ << 8U;
+        w |= (uint32_t)*s++ << 16U;
+        w |= (uint32_t)*s++ << 24U;
+        *d32++ = w;
+        n -= 4U;
+    }
+
+    /* Remaining bytes. */
+    d = (uint8_t *)d32;
+    while (n--)
+    {
+        *d++ = *s++;
+    }
+}
+
 int os_memcmp_const(const void *a, const void *b, size_t len)
 {
     const UINT8 *aa = a;

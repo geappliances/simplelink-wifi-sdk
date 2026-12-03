@@ -76,6 +76,10 @@ void		txCtrl_FreePacket (TTxCtrlBlk *pPktCtrlBlk, uint32_t eStatus);
 uint32_t	txCtrl_NotifyFwReset(void);
 uint32_t	txCtrl_CheckForTxStuck(void);
 void		txCtrl_RegisterSecuritySeqHandler(TSecuritySeqHandler cb, void *ctx);
+#ifdef TI_ZERO_COPY_TX
+typedef void (*TxZeroCopyFreeHook_t)(void *pbuf);
+void		txCtrl_RegisterZeroCopyFreeHook(TxZeroCopyFreeHook_t hook);
+#endif /* TI_ZERO_COPY_TX */
 
 
 /* TSM (802.11k measurements) */

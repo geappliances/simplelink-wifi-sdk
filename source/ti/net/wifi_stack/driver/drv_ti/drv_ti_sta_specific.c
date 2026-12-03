@@ -136,7 +136,8 @@ int ti_driver_authenticate(void *apPriv, struct wpa_driver_auth_params *apParams
     RadioBand_e          band;
     Channel_e            channel;
     cmeScanCandidateDesc_t *pCandidateDesc = NULL;
-    int8_t max_tx_power;
+    int8_t maxTxPower;
+    Bool_e was_associated;
 
     GTRACE(GRP_DRIVER_CC33, "Authenticate: role ID %d, auth alg 0x%x", pDrv->roleId, apParams->auth_alg);
     MLME_REPORT_PRINT("\n\rAuthenticate: role ID %d, auth alg 0x%x", pDrv->roleId, apParams->auth_alg);
@@ -171,7 +172,10 @@ int ti_driver_authenticate(void *apPriv, struct wpa_driver_auth_params *apParams
             gBssTransitionState = TRANSITION_IN_PROGRESS;
         }
     }
-    
+
+    // Save association state before clearing it
+    was_associated = pDrv->associated;
+
     // Reset DB for the new connection (as in driver_80211.c, nl80211_mark_disconnected)
     markDisconnected(pDrv, __LINE__);
 
@@ -249,6 +253,12 @@ int ti_driver_authenticate(void *apPriv, struct wpa_driver_auth_params *apParams
     // For the mean time we follow NLCP behavior.
 
     // In WPS, several scan results may exists. So, anyway, search the appropriate candidate in the scan results table.
+
+    if (NULL == apParams->bssid)
+    {
+        os_free(pAuthInfo);
+        return -1;
+    }
 
     //Find the target network in the candidates table
     pCandidateDesc = CME_FindBssidInCandidatesScanTable (apParams->bssid);
@@ -332,16 +342,19 @@ int ti_driver_authenticate(void *apPriv, struct wpa_driver_auth_params *apParams
         finalizeStaDisconnect(pDrv, __LINE__);
     }
 
-	//Send max_tx_power to firmware
-    regulatoryDomain_getChMaxPower(channel, &max_tx_power);
-    regulatoryDomain_setRoleMaxTxPower(pDrv, max_tx_power);
+	//Send maxTxPower to firmware
+    regulatoryDomain_getChMaxPower(channel, &maxTxPower, NULL);
+    regulatoryDomain_setRoleMaxTxPower(pDrv, maxTxPower);
 
     // in case of roaming, we need to stop the current role before starting a new one
     if (TRANSITION_IN_PROGRESS == gBssTransitionState)
     {
         // to resolve an IOP issue we had, we disassociate from the first ap before transitioning to the new one.
         // although not required by the spec, this action is allowed.
-        ti_drv_txDeauthDisassocPacket(pDrv, (uint8_t *)pDrv->wpa_s->sme.prev_bssid, FRAME_TYPE_DISASSOCIATION, WLAN_REASON_BSS_TRANSITION_DISASSOC);
+        if (TRUE == was_associated)
+        {
+            ti_drv_txDeauthDisassocPacket(pDrv, (uint8_t *)pDrv->wpa_s->sme.prev_bssid, FRAME_TYPE_DISASSOCIATION, WLAN_REASON_BSS_TRANSITION_DISASSOC);
+        }
 
         stopStaRole(pDrv);
     }
@@ -645,10 +658,10 @@ int ti_driver_add_pmkid(void *apPriv, struct wpa_pmkid_params *pmkid)
 
     if ((wpa_s != NULL) && (pmkid != NULL))
     {
-        CME_PRINT_REPORT("\n\rti_driver_add_pmkid: role id=%d, PMK len=%d reauth_threshhold=%d p_fils_cache_id:%p selected keymgmt=%d peer BSSID: " MACSTR, 
-            pDrv->roleId, pmkid->pmk_len, pmkid->pmk_reauth_threshold, pmkid->fils_cache_id, wpa_s->key_mgmt, MAC2STR(pmkid->bssid));
+        CME_PRINT_REPORT("\n\rti_driver_add_pmkid: role id=%d, PMK len=%d reauth_threshhold=%d p_fils_cache_id:%p peer BSSID: " MACSTR,
+            pDrv->roleId, pmkid->pmk_len, pmkid->pmk_reauth_threshold, pmkid->fils_cache_id, MAC2STR(pmkid->bssid));
 
-        cmeAddWpaPmkCache(wpa_s, (uint8_t*)pmkid->pmkid, (uint8_t*)pmkid->pmk, pmkid->pmk_len, (uint8_t*)pmkid->bssid, wpa_s->key_mgmt);
+        cmeAddWpaPmkCache(wpa_s, (uint8_t*)pmkid->pmkid, (uint8_t*)pmkid->pmk, pmkid->pmk_len, (uint8_t*)pmkid->bssid);
     }
 
     return 0;
@@ -1123,15 +1136,15 @@ void destroyAuthData(ti_driver_ifData_t *apDrv, Bool32 aClearBssid)
     // Clear any timeout (if exists)
     eloop_cancel_timeout(ti_drv_AuthTimeout, apDrv, NULL);
 
-#ifdef CONFIG_SAE
-    if(apDrv->pAuthInfo->auth_data != NULL)
-    {
-        os_free(apDrv->pAuthInfo->auth_data);
-        apDrv->pAuthInfo->auth_data = NULL;
-    }
-#endif
     if(apDrv->pAuthInfo != NULL)
     {
+#ifdef CONFIG_SAE
+        if(apDrv->pAuthInfo->auth_data != NULL)
+        {
+            os_free(apDrv->pAuthInfo->auth_data);
+            apDrv->pAuthInfo->auth_data = NULL;
+        }
+#endif
         os_free(apDrv->pAuthInfo);
         apDrv->pAuthInfo = NULL;
     }
@@ -1183,15 +1196,15 @@ int32_t try2authenticate(ti_driver_ifData_t *apDrv)
     // Peer info should exit at this point, double check
     ASSERT_GENERAL((NULL != apDrv->pAuthInfo));
 
-    // Increment number of retries; it is tested in ti_drv_AuthTimeout and if
-    // maximal allowed number is reached we give up this connection.
-    ++apDrv->pAuthInfo->tries;
-
-    GET_MAC_STR(apDrv->pAuthInfo->peerInfo.bssid, macStr);
-
     // Build authentication packet and push it forward to data path
     if (NULL != apDrv->pAuthInfo)
     {
+        // Increment number of retries; it is tested in ti_drv_AuthTimeout and if
+        // maximal allowed number is reached we give up this connection.
+        ++apDrv->pAuthInfo->tries;
+
+        GET_MAC_STR(apDrv->pAuthInfo->peerInfo.bssid, macStr);
+
         // Activate ROC only if not already activated.
         // If auth was timed out we may get here while ROC is already active
         if (FALSE == apDrv->rocActive)
@@ -1393,6 +1406,7 @@ void setPeerHtCapabilities(uint8_t            *apHtCapabilitiesPos,
         apPeerCapParams->htCapabilites = 0;
     }
 }
+
 
 #ifndef DISABLE_WIFI6
 /******************************************************************************
@@ -1640,6 +1654,7 @@ void ti_drv_setApInfo(ti_driver_ifData_t    *apDrv,
                           &apDrv->bssCap.htCfgInBss, &apDrv->peerCap.htPeerCap);
 
     os_memcpy(&heBssCap, &apDrv->bssCap.heCfgInBss, sizeof(heBssCap_t));
+
 #ifndef DISABLE_WIFI6
     setPeerHeCapabilities((uint8_t *)apParsedElems->he_capabilities,
                           (uint8_t *)apParsedElems->he_operation, muEcdaPos,
@@ -1888,7 +1903,7 @@ void DenyList_findAndRemoveSoonestExpiry(DenyList_LinkedList_t* list)
     // Traverse the list to find the soonest expiry node
     while (current) 
     {
-        if ((nowTime - current->expiryTime) < (nowTime - soonestNode->expiryTime)) 
+        if ((current->expiryTime - nowTime) < (soonestNode->expiryTime - nowTime)) 
         {
             soonestNode = current; // Update the node with the soonest expiry time
             prevSoonest = prev; // Track the previous node of the soonest node

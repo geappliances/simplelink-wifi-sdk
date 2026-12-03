@@ -159,7 +159,9 @@ Bool32 IEParser_FindIe(uint8_t* payloadStart, uint16_t payloadLength,uint8_t ieI
         }
 
         //advance to next IE
-        IEParser_AdvanceToNextIe((uint8_t**) &pCurrentIe);
+        uint8_t* pNextIe = (uint8_t*)pCurrentIe;
+        IEParser_AdvanceToNextIe(&pNextIe);
+        pCurrentIe = (dot11_eleHdr_t*)pNextIe;
 
     } while ((uint8_t*)pCurrentIe < ptrPayloadEnd);
 
@@ -245,7 +247,9 @@ Bool_e  IEParser_FindVendorSpecificIe(uint8_t* payloadStart, uint16_t  payloadLe
         }
 
         //advance to next IE
-        IEParser_AdvanceToNextIe((uint8_t**) &pCurrentIe);
+        uint8_t* pNextIe = (uint8_t*)pCurrentIe;
+        IEParser_AdvanceToNextIe(&pNextIe);
+        pCurrentIe = (dot11_eleHdr_t*)pNextIe;
 
     } while ((uint8_t*)pCurrentIe < ptrPayloadEnd);
 

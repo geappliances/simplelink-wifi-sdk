@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2026, Texas Instruments Incorporated
+ * Copyright (c) 2024-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -32,13 +32,13 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/psa/crypto.h>
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/adapter_psa_key_management.h>
 #include <third_party/hsmddk/include/Integration/Adapter_PSA/incl/adapter_psa_preprovisioned_keys.h>
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-/* File not implemented for CC35XX. */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+/* File not implemented for WFF3. */
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
 /**
  * @brief Counter to keep track of the number of pre-provisioned keys available during psa_crypto_init()

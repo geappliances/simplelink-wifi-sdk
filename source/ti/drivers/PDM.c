@@ -35,10 +35,19 @@
 
 #include <ti/drivers/PDM.h>
 
+#include <ti/devices/DeviceFamily.h>
+
+/* LPF3 supports only 8 and 16-bit PCM, so the default must be a valid width */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX)
+    #define PDM_DEFAULT_PCM_WIDTH (16U)
+#else
+    #define PDM_DEFAULT_PCM_WIDTH (24U)
+#endif
+
 /* Default PDM parameters structure */
 const PDM_Params PDM_defaultParams = {
     .samplingRate  = PDM_SAMPLING_RATE_16K, /* Sampling frequency */
-    .pcmWidth      = 24,                    /* PCM sample width */
+    .pcmWidth      = PDM_DEFAULT_PCM_WIDTH, /* PCM sample width */
     .readCallback  = NULL,                  /* No read callback by default */
     .errorCallback = NULL,                  /* No error callback by default */
 };

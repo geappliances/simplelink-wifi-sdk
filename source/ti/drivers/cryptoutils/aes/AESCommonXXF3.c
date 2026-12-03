@@ -78,8 +78,8 @@ extern uint32_t AESCommonXXF3_dmaChannelMaskChB;
 #endif
 
 /* Forward declarations */
-void AESCommonXXF3_setPowerConstraint(AESCommonXXF3_Object *object);
-void AESCommonXXF3_releasePowerConstraint(AESCommonXXF3_Object *object);
+static void AESCommonXXF3_releasePowerConstraint(AESCommonXXF3_Object *object);
+static void AESCommonXXF3_setPowerConstraint(AESCommonXXF3_Object *object);
 
 /*
  *  ======== AESCommonXXF3_init ========
@@ -236,7 +236,7 @@ void AESCommonXXF3_loadKey(const CryptoKey *key)
 /*
  *  ======== AESCommonXXF3_isHsmKeyStateValid ========
  */
-bool AESCommonXXF3_isHsmKeyStateValid(void)
+static bool AESCommonXXF3_isHsmKeyStateValid(void)
 {
     uint32_t mask = AES_STA_KEYINTID_M | AES_STA_KEYSTATE_M;
 
@@ -248,20 +248,18 @@ bool AESCommonXXF3_isHsmKeyStateValid(void)
  *  ======== AESCommonXXF3_loadKeyFromKeyStore ========
  */
 int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
-                                               uint32_t *keyAssetID,
                                                KeyStore_PSA_Algorithm targetAlg,
                                                KeyStore_PSA_KeyUsage targetUsage)
 {
-    int_fast16_t status = AES_STATUS_KEYSTORE_GENERIC_ERROR;
-    int_fast16_t keyStoreStatus;
     int_fast16_t hsmStatus;
-    uint8_t keyMaterial[AESCommonXXF3_256_KEY_LENGTH_BYTES];
+    int_fast16_t keyStoreStatus;
+    int_fast16_t status                   = AES_STATUS_KEYSTORE_GENERIC_ERROR;
     KeyStore_PSA_KeyAttributes attributes = KEYSTORE_PSA_KEY_ATTRIBUTES_INIT;
+    KeyStore_PSA_KeyFileId keyID;
     KeyStore_PSA_KeyLifetime lifetime;
     KeyStore_PSA_KeyLocation location;
-    KeyStore_PSA_KeyFileId keyID;
-
-    *keyAssetID = PSA_ASSETID_INVALID;
+    uint32_t keyAssetID = PSA_ASSETID_INVALID;
+    uint8_t keyMaterial[AESCommonXXF3_256_KEY_LENGTH_BYTES];
 
     GET_KEY_ID(keyID, key->u.keyStore.keyID);
 
@@ -285,7 +283,7 @@ int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
         keyStoreStatus = KeyStore_PSA_retrieveFromKeyStore(key,
                                                            &keyMaterial[0],
                                                            sizeof(keyMaterial),
-                                                           keyAssetID,
+                                                           &keyAssetID,
                                                            targetAlg,
                                                            targetUsage);
 
@@ -294,8 +292,9 @@ int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
          */
         if (keyStoreStatus == KEYSTORE_PSA_STATUS_SUCCESS)
         {
-            if (PSA_ASSETID_INVALID == *keyAssetID)
+            if (keyAssetID == PSA_ASSETID_INVALID)
             {
+                /* Key is not stored as an asset, write it directly to the AES key registers */
                 AESWriteKEY(keyMaterial);
                 status = AES_STATUS_SUCCESS;
             }
@@ -305,7 +304,7 @@ int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
                  * coprocessor interface can only access the LAES key registers so the coprocessor
                  * offset is 0.
                  */
-                hsmStatus = HSMXXF3_constructExportAssetCopToken(*keyAssetID, HSMXXF3_LAES_COPROCESSOR_ID, 0);
+                hsmStatus = HSMXXF3_constructExportAssetCopToken(keyAssetID, HSMXXF3_LAES_COPROCESSOR_ID, 0);
 
                 if (hsmStatus == HSMXXF3_STATUS_SUCCESS)
                 {
@@ -324,6 +323,13 @@ int_fast16_t AESCommonXXF3_loadKeyFromKeyStore(const CryptoKey *key,
                     {
                         status = AES_STATUS_SUCCESS;
                     }
+                }
+
+                keyStoreStatus = KeyStore_PSA_assetPostProcessing(keyID);
+
+                if (keyStoreStatus != KEYSTORE_PSA_STATUS_SUCCESS)
+                {
+                    status = AES_STATUS_KEYSTORE_GENERIC_ERROR;
                 }
             }
         }
@@ -621,7 +627,7 @@ void AESCommonXXF3_setupHwi(HwiP_Fxn hwiFxn, uintptr_t hwiFxnArg, uint8_t intPri
 /*
  *  ======== AESCommonXXF3_setPowerConstraint ========
  */
-void AESCommonXXF3_setPowerConstraint(AESCommonXXF3_Object *object)
+static void AESCommonXXF3_setPowerConstraint(AESCommonXXF3_Object *object)
 {
     /* Ignore return value since it always returns Power_SOK */
     (void)Power_setConstraint(PowerLPF3_DISALLOW_STANDBY);
@@ -631,7 +637,7 @@ void AESCommonXXF3_setPowerConstraint(AESCommonXXF3_Object *object)
 /*
  *  ======== AESCommonXXF3_releasePowerConstraint ========
  */
-void AESCommonXXF3_releasePowerConstraint(AESCommonXXF3_Object *object)
+static void AESCommonXXF3_releasePowerConstraint(AESCommonXXF3_Object *object)
 {
     if (object->powerConstraintSet)
     {

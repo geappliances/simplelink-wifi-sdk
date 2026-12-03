@@ -793,7 +793,13 @@ static int32_t supplicantRunSta()
 #endif
 		params.wpa_debug_show_keys = 0;
         pGlobal = wpa_supplicant_init(&params);
-#if 0 
+        if (NULL == pGlobal)
+        {
+            CME_PRINT_REPORT_ERROR("\n\rwpa_supplicant_init failed");
+            return -1;
+        }
+
+#if 0
     // TODO : no need any more use the cme periodioc timer
     CME_startSupplicantPeriodicTimer(); //Start Supplicant periodic timer (used for maintenance and cleanup)
 #endif

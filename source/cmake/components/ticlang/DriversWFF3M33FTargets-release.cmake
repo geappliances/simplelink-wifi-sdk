@@ -25,5 +25,25 @@ set_target_properties(Drivers::drivers_cc35xx_log PROPERTIES
 list(APPEND _IMPORT_CHECK_TARGETS Drivers::drivers_cc35xx_log )
 list(APPEND _IMPORT_CHECK_FILES_FOR_Drivers::drivers_cc35xx_log "${_IMPORT_PREFIX}/source/ti/drivers/lib/ticlang/m33f/drivers_cc35xx_log.a" )
 
+# Import target "Drivers::drivers_cc37xx" for configuration "Release"
+set_property(TARGET Drivers::drivers_cc37xx APPEND PROPERTY IMPORTED_CONFIGURATIONS RELEASE)
+set_target_properties(Drivers::drivers_cc37xx PROPERTIES
+  IMPORTED_LINK_INTERFACE_LANGUAGES_RELEASE "C"
+  IMPORTED_LOCATION_RELEASE "${_IMPORT_PREFIX}/source/ti/drivers/lib/ticlang/m33f/drivers_cc37xx.a"
+  )
+
+list(APPEND _IMPORT_CHECK_TARGETS Drivers::drivers_cc37xx )
+list(APPEND _IMPORT_CHECK_FILES_FOR_Drivers::drivers_cc37xx "${_IMPORT_PREFIX}/source/ti/drivers/lib/ticlang/m33f/drivers_cc37xx.a" )
+
+# Import target "Drivers::drivers_cc37xx_log" for configuration "Release"
+set_property(TARGET Drivers::drivers_cc37xx_log APPEND PROPERTY IMPORTED_CONFIGURATIONS RELEASE)
+set_target_properties(Drivers::drivers_cc37xx_log PROPERTIES
+  IMPORTED_LINK_INTERFACE_LANGUAGES_RELEASE "C"
+  IMPORTED_LOCATION_RELEASE "${_IMPORT_PREFIX}/source/ti/drivers/lib/ticlang/m33f/drivers_cc37xx_log.a"
+  )
+
+list(APPEND _IMPORT_CHECK_TARGETS Drivers::drivers_cc37xx_log )
+list(APPEND _IMPORT_CHECK_FILES_FOR_Drivers::drivers_cc37xx_log "${_IMPORT_PREFIX}/source/ti/drivers/lib/ticlang/m33f/drivers_cc37xx_log.a" )
+
 # Commands beyond this point should not need to know the version.
 set(CMAKE_IMPORT_FILE_VERSION)

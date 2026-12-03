@@ -49,10 +49,10 @@
 
 // Top-level Hardware platform configuration
 // DriverLib interface
-#include <DeviceFamily.h>
+#include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <third_party/hsmddk/include/Config/cc35xx/cs_hwpal_mb.h>
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #include <third_party/hsmddk/include/Config/cc27xx/cs_hwpal_mb.h>
@@ -101,7 +101,7 @@
 //#define HWPAL_DEVICE_COUNT      1
 
 // Address where the device list is mapped in the MMIO
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #define HWPAL_DEVICE_MEM_ADDR   HSM_BASE
 #elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
     #define HWPAL_DEVICE_MEM_ADDR   HSMCRYPTO_BASE

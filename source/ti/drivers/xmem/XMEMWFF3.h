@@ -79,7 +79,7 @@ typedef enum
 /*!
  *  @brief  Number of max available XMEM handlers.
  */
-#define XMEM_NUM_HANDLER 16
+#define XMEM_NUM_HANDLER 31
 
 /*!
  *  @brief   Successful status code returned by:
@@ -455,6 +455,10 @@ typedef enum
     BY25FQ256EL = 0x17,
     XM25LU32C   = 0x18,
     XM25LU64C   = 0x19,
+    BY25FQ32ES  = 0x1A, /* SUPPORTED */
+    BY25FQ64ES  = 0x1B, /* SUPPORTED */
+    BY25FQ128ES = 0x1C, /* SUPPORTED */
+    BY25FQ256ES = 0x1D,
 
     CUSTOM1 = 0xF0,
     CUSTOM2 = 0xF1,

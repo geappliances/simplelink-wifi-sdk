@@ -61,11 +61,13 @@ function getLibs(mod)
 
     /* Add appropriate HSMDDK library to libGroup for the current product. */
     if (!system.modules["/ti/utils/TrustZone"]) {
-        if (deviceId.match(/CC27..(R|P)(10|7)/)) {
+        if (deviceId.match(/CC276.*/) || deviceId.match(/CC2746.*/)) {
+            libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc274x_cc276x_its.a"));
+        } else if (deviceId.match(/CC27..(R|P)(10|7)/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc27xxx10_its.a"));
         } else if (deviceId.match(/CC27..(R|P)(20|15)/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc27xxx20_its.a"));
-        } else if (deviceId.match(/CC35/)) {
+        } else if (deviceId.match(/CC3(5|7)/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc35xx_its.a"));
         } else if (deviceId.match(/CC23.1/)) {
             libGroup.libs.push(GenLibs.libPath("third_party/hsmddk", "hsmddk_cc23x1r10_its.a"));

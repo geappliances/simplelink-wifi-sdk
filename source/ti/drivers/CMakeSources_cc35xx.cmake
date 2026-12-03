@@ -5,11 +5,6 @@ set(SOURCES_CC35XX
     ${SOURCES_COMMON}
     ADC.c
     adc/ADCWFF3.c
-    # adc/ADCCC32XX.c
-    # Camera.c
-    # camera/CameraCC32XXDMA.c
-    # Capture.c
-    # capture/CaptureCC32XX.c
     cryptoutils/sharedresources/CommonResourceXXF3.c
     cryptoutils/sharedresources/HSMResourceXXF3.c
     dma/DMAWFF3.c
@@ -21,14 +16,12 @@ set(SOURCES_CC35XX
     i2s/I2SWFF3.c
     ITM.c
     itm/ITMWFF3.c
-    # itm/ITMCC32XX.c
     # NVS.c
     xmem/XMEMWFF3.c
     xmem/flash/FlashWFF3.c
     # nvs/NVSRAM.c
     # nvs/NVSSPI25X.c
     power/PowerWFF3.c
-    # power/PowerCC32XX_${TI_TOOLCHAIN_NAME}.asm
     PDM.c
     pdm/PDMWFF3.c
     PWM.c
@@ -53,8 +46,4 @@ set(SOURCES_CC35XX
     ../../third_party/dcan/DCAN.c
 )
 
-set(SOURCES_SEC_ONLY_CC35XX
-    ${SOURCES_CC35XX}
-    # power/PowerCC26X2_calibrateRCOSC_helpers.c
-    # power/PowerCC26X2_helpers.c
-)
+set(SOURCES_SEC_ONLY_CC35XX ${SOURCES_CC35XX})

@@ -55,8 +55,7 @@
 /* Driverlib header files */
 #include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(driverlib/systick.h)
-#include DeviceFamily_constructPath(cmsis/cc35xx.h)
-#include DeviceFamily_constructPath(cmsis/core/core_cm33.h)
+#include DeviceFamily_constructPath(cmsis/device.h)
 #include DeviceFamily_constructPath(inc/hw_types.h)
 #include DeviceFamily_constructPath(inc/hw_memmap.h)
 #include DeviceFamily_constructPath(inc/hw_systim.h)

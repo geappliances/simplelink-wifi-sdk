@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -107,7 +107,7 @@
  *      - When a UART instance is consumed for a sink it can not be used for
  *        other operations.
  *      - When a single UART LogSink instance is used, an optimised printf is
- *        used that reduces the footprint of each #Log_printf statement.
+ *        used that reduces the footprint of each @c Log_printf statement.
  *      - Each UART LogSink will create its own Ring Buffer.
  *      - If any part of the transmission is lost/not received by the
  *        logging-tool, the rest of the data might not be interpreted correctly.
@@ -115,7 +115,7 @@
  *        system where 1 bit = 8 us. The tick period for each device can be read
  *        from the multiplier variable in TimestamP<device>.c under
  *        kernel/freertos/dpl. If the timestamp overflows it will go back to 0.
- *      - The LogSinkUART sinks are flushed in the order they are instantiated. 
+ *      - The LogSinkUART sinks are flushed in the order they are instantiated.
  *      - If performance issues are observed either increase the size of the
  *        UART2 ring buffer to increase throughput or increase the size of the
  *        intermediate ring buffer size for more log statements. Also note that
@@ -123,7 +123,7 @@
  *        software is always doing something then nothing will ever be output.
  *      - SRAM requirements scale with the number of log records to store in
  *        between flushing the buffer.
- *      - A #Log_printf call has an execution time of 20 us to 27.8 us depending
+ *      - A @c Log_printf call has an execution time of 20 us to 27.8 us depending
  *        on the number of arguments.
  *      - A Log_buf call has a minimum execution time of 32.8 us and an
  *        approximate increase of 0.183 us per byte in the buffer.
@@ -467,21 +467,21 @@ extern void LogSinkUART_finalize(uint_least8_t index);
 
 /*!
  *  @cond NODOC
- *  @brief  Marshal and store a #Log_printf statement into a ring buffer.
+ *  @brief  Marshal and store a @c Log_printf statement into a ring buffer.
  *
- *  Function to marshal a #Log_printf statement into a packet
+ *  Function to marshal a @c Log_printf statement into a packet
  *  and store it into a ring buffer. If the packet would overflow
  *  the ring buffer it stores an overflow packet instead.
  *
  *  This implementation is optimised for use with LTO when there is only a
- *  single UART LogSink instance to reduce the footprint of #Log_printf
+ *  single UART LogSink instance to reduce the footprint of @c Log_printf
  *  statements.
  *
  *  It should not be used when multiple UART LogSink instances are present
  *  within the system.
  *
  *  @note Applications must not call this function directly. This is a helper
- *  function to implement #Log_printf
+ *  function to implement @c Log_printf
  *
  *  @param[in]  handle     LogSinkUART sink handle
  *
@@ -510,19 +510,19 @@ extern void LogSinkUART_printfSingleton3(const Log_Module *handle, Log_Level lev
 
 /*!
  *  @cond NODOC
- *  @brief  Marshal and store a #Log_printf statement into a ring buffer.
+ *  @brief  Marshal and store a @c Log_printf statement into a ring buffer.
  *
- *  Function to marshal a #Log_printf statement into a packet
+ *  Function to marshal a @c Log_printf statement into a packet
  *  and store it into a ring buffer. If the packet would overflow
  *  the ring buffer it stores an overflow packet instead.
  *
  *  This is a dependency injection implementation. It is able to support an
  *  arbitrary number of LogSinkUART_Instance instances by passing in the sink
  *  state though @c handle. This requires additional flash to load @c handle in
- *  each #Log_printf though.
+ *  each @c Log_printf though.
  *
  *  @note Applications must not call this function directly. This is a helper
- *  function to implement #Log_printf
+ *  function to implement @c Log_printf
  *
  *  @param[in]  handle     LogSinkUART sink handle
  *

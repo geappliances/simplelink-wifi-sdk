@@ -46,7 +46,7 @@
  *  sign operations when the ECDSA driver object is placed in PSRAM.
  *  Returns #ECDSA_STATUS_FEATURE_NOT_SUPPORTED in this case.
  *  Use #ECDSA_RETURN_BEHAVIOR_BLOCKING or #ECDSA_RETURN_BEHAVIOR_POLLING
- *  instead. See #HSMXXF3_BounceBuffers.
+ *  instead. See @ref HSMXXF3_BounceBuffers.
  *
  *  # Supported Curves #
  *

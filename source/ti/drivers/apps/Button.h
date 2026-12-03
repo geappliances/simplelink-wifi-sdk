@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2025, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -402,7 +402,7 @@ extern void Button_init(void);
  *  @sa      Button_Params_init()
  *  @sa      Button_close()
  */
-extern Button_Handle Button_open(uint_least8_t buttonIndex, Button_Params *params);
+extern Button_Handle Button_open(uint_least8_t buttonIndex, const Button_Params *params);
 
 /*!
  *  @brief  Function to initialize a #Button_Params struct to its defaults

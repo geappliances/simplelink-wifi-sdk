@@ -15,5 +15,15 @@ set_target_properties(Drivers::log_cc35xx PROPERTIES
 list(APPEND _IMPORT_CHECK_TARGETS Drivers::log_cc35xx )
 list(APPEND _IMPORT_CHECK_FILES_FOR_Drivers::log_cc35xx "${_IMPORT_PREFIX}/source/ti/log/lib/gcc/m33f/log_cc35xx.a" )
 
+# Import target "Drivers::log_cc37xx" for configuration "Release"
+set_property(TARGET Drivers::log_cc37xx APPEND PROPERTY IMPORTED_CONFIGURATIONS RELEASE)
+set_target_properties(Drivers::log_cc37xx PROPERTIES
+  IMPORTED_LINK_INTERFACE_LANGUAGES_RELEASE "C"
+  IMPORTED_LOCATION_RELEASE "${_IMPORT_PREFIX}/source/ti/log/lib/gcc/m33f/log_cc37xx.a"
+  )
+
+list(APPEND _IMPORT_CHECK_TARGETS Drivers::log_cc37xx )
+list(APPEND _IMPORT_CHECK_FILES_FOR_Drivers::log_cc37xx "${_IMPORT_PREFIX}/source/ti/log/lib/gcc/m33f/log_cc37xx.a" )
+
 # Commands beyond this point should not need to know the version.
 set(CMAKE_IMPORT_FILE_VERSION)

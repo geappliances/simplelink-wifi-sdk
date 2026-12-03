@@ -37,6 +37,9 @@
  *
  */
 
+#ifndef ti_drivers_cryptoutils_hsm_HSMXXF3Utility__include
+#define ti_drivers_cryptoutils_hsm_HSMXXF3Utility__include
+
 /*! @cond NODOC */
 
 #include <stdint.h>
@@ -168,6 +171,23 @@ typedef enum
     HSMXXF3_BIG_ENDIAN_KEY    = 0,
     HSMXXF3_LITTLE_ENDIAN_KEY = 1,
 } HSMXXF3_KeyMaterialEndianness;
+
+/* Macro versions of the similarly named functions for use in struct/array size
+ * contexts. These macros use a _M suffix to avoid name collisions with the
+ * function names.
+ */
+
+/*! Converts a size in bits to number of 32-bit words */
+#define HSM_ASYM_DATA_SIZE_B2W_M(x) (((x) + 31U) / 32U)
+
+/*! Convert a size in bits to a size in bytes aligned on a word boundary. */
+#define HSM_ASYM_DATA_SIZE_B2WB_M(x) (HSM_WORD_LENGTH * HSM_ASYM_DATA_SIZE_B2W_M(x))
+
+/*! Convert a size in bits to a size in bytes to store those bits in a HSM
+ *  sub-vector component, which includes a 4-byte header and the data aligned on a
+ *  word boundary.
+ */
+#define HSM_ASYM_DATA_SIZE_VWB_M(x) (HSM_ASYM_DATA_VHEADER + HSM_ASYM_DATA_SIZE_B2WB_M(x))
 
 /*!
  * HSM_ASYM_DATA_SIZE_B2W
@@ -343,4 +363,51 @@ void HSMXXF3_asymDsaPriKeyToHW(const uint8_t *const pubKey,
                                const uint8_t domainId,
                                uint8_t *const blob);
 
+/*!
+ *  @brief  Extract a single big-integer sub-vector component from
+ *  HSM-formatted output.
+ *
+ *  Pull a signature, a public-key component, or any other single component out
+ *  of the Vector storage format, such as RSA's single-component 'S' signature,
+ *  one half of a DH public key, or one of ECDSA's 'r'/'s' signature components.
+ *
+ *  @param[in]  in                  Pointer to the input from HSM.
+ *  @param[in]  modulusSizeBits     Size of the component in bits.
+ *  @param[out] out                 Buffer to copy the component to.
+ */
+void HSMXXF3_asymRsaSignatureFromHW(const uint8_t *const in, const size_t modulusSizeBits, uint8_t *const out);
+
+/*!
+ *  @brief  Construct a 2-component vector consistent with HSM format to hold
+ *  either an RSA private or public key.
+ *
+ *  @param[in]  modulus             Pointer to modulus, modulusSizeBits wide.
+ *  @param[in]  exponent            Pointer to exponent (private or public),
+ *                                  big-endian, exponentLength bytes wide. A
+ *                                  private exponent may be shorter than the
+ *                                  modulus; it is zero-padded.
+ *  @param[in]  exponentLength      Length of the exponent in bytes. Must not
+ *                                  exceed the modulus size in bytes.
+ *  @param[in]  modulusSizeBits     Size of the modulus in bits.
+ *  @param[out] blob                Buffer to copy the output vector to.
+ */
+void HSMXXF3_asymRsaKeyToHW(const uint8_t *const modulus,
+                            const uint8_t *const exponent,
+                            const size_t exponentLength,
+                            const size_t modulusSizeBits,
+                            uint8_t *const blob);
+
+/*!
+ *  @brief  Construct a single-component RSA signature vector consistent with
+ *  HSM format.
+ *
+ *  @param[in]  signature           Pointer to signature (S), modulusSizeBits
+ *                                  wide.
+ *  @param[in]  modulusSizeBits     Size of the modulus in bits.
+ *  @param[out] blob                Buffer to copy the output vector to.
+ */
+void HSMXXF3_asymRsaSignatureToHW(const uint8_t *const signature, const size_t modulusSizeBits, uint8_t *const blob);
+
 /*! @endcond */
+
+#endif /* ti_drivers_cryptoutils_hsm_HSMXXF3Utility__include */

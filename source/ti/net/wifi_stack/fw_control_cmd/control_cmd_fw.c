@@ -1023,6 +1023,7 @@ Bool_e FindCalibrationData(uint8_t *mac, FILE *fileHandle, uint32_t *offset, uin
     {
         Report("\n\rCouldn't allocate memory for entry header\n\r");
         ASSERT_GENERAL(0);
+        return FALSE;
     }
 
     do {
@@ -1108,8 +1109,9 @@ int SendCalibrationCmd(FILE *calibrationFile, uint32_t offset, uint16_t payloadL
     {
         Report("\n\rCouldn't allocate memory for calibration command\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
-    
+
     osi_fread(fileHeaderBuffer, CALIBRATION_FILE_HEADER_SIZE, 0, calibrationFile);
     fileHeader = (calibration_file_header_t *)fileHeaderBuffer;
 
@@ -1199,6 +1201,7 @@ int ctrlCmdFw_DownloadIniParams()
     {
         Report("\n\rCouldn't allocate memory for configuration command\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
 
     iniFileHandle = osi_fopen("cc35xx-conf", "rb");
@@ -1268,8 +1271,15 @@ int ctrlCmdFw_FirstCommand()
 
     cmd = os_malloc(cmdSize);
 
+    if (NULL == cmd)
+    {
+        Report("\n\rCouldn't allocate memory for calibration command\n\r");
+        ASSERT_GENERAL(0);
+        return OSI_MEMORY_ALLOCATION_FAILURE;
+    }
+
     //Set Core status address
-    cmd->core_status.header.type = CMD_FIRST_TYPE_CORE_ADDR; 
+    cmd->core_status.header.type = CMD_FIRST_TYPE_CORE_ADDR;
     cmd->core_status.header.length = sizeof(cmd->core_status.addr);
     cmd->core_status.addr = 0x41C40000;
 
@@ -1281,14 +1291,6 @@ int ctrlCmdFw_FirstCommand()
     //must be last command
     cmd->end_of_cmd.type = CMD_FIRST_TYPE_END; // End of command
     cmd->end_of_cmd.length = 0x00; // Length of the value (0 bytes for end of command)
-
-
-    if (NULL == cmd)
-    {
-        Report("\n\rCouldn't allocate memory for calibration command\n\r");
-        ASSERT_GENERAL(0);
-        return OSI_MEMORY_ALLOCATION_FAILURE;
-    }
 
     ctrlCmdFw_LockHostDriver();
 
@@ -1324,6 +1326,7 @@ int ctrlCmdFw_EnableBLECmd()
     {
         Report("\n\rCouldn't allocate memory for BLE enable command\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
 
     ctrlCmdFw_LockHostDriver();

@@ -159,12 +159,11 @@ int_fast16_t KeyStore_PSA_purgeKey(KeyStore_PSA_KeyFileId key)
         }
     }
 
-    /*
-     * Only purge persistent keys, volatile keys do not have to be purged.
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X4_CC26X3_CC26X4)
+    /* Only purge persistent keys, volatile keys do not have to be purged.
      * Both type of keys will be destroyed after use by the application using
      * KeyStore_PSA_destroyKey()
      */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC13X4_CC26X3_CC26X4)
     #if defined(MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER)
     if (key.MBEDTLS_PRIVATE(key_id) > KEYSTORE_PSA_MAX_VOLATILE_KEY_ID)
     #else
@@ -175,19 +174,9 @@ int_fast16_t KeyStore_PSA_purgeKey(KeyStore_PSA_KeyFileId key)
     }
 #elif ((DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
        (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1))
-    #if defined(MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER)
-    if ((key.MBEDTLS_PRIVATE(key_id) >= KEYSTORE_PSA_KEY_ID_USER_MIN) &&
-        (key.MBEDTLS_PRIVATE(key_id) <= KEYSTORE_PSA_KEY_ID_USER_MAX))
-    #else
-    if ((key >= KEYSTORE_PSA_KEY_ID_USER_MIN) && (key <= KEYSTORE_PSA_KEY_ID_USER_MAX))
-    #endif
-    {
-        status = KeyMgmt_psa_purge_key(key);
-    }
-    else
-    {
-        status = KEYSTORE_PSA_STATUS_SUCCESS;
-    }
+
+    /* Volatile and persistent keys must be purged to free any associated HSM assets */
+    status = KeyMgmt_psa_purge_key(key);
 #endif
 
     if (!KeyStore_semaphoreObject.isAcquired && (status != KEYSTORE_PSA_STATUS_RESOURCE_UNAVAILABLE))
@@ -401,12 +390,10 @@ int_fast16_t KeyStore_PSA_getKeyAssetId(KeyStore_PSA_KeyFileId key,
     /* Fetch key slot from key storage. */
     status = psaInt_KeyMgmtGetKey(key, &slot);
 
-    if (status != KEYSTORE_PSA_STATUS_SUCCESS)
+    if (status == KEYSTORE_PSA_STATUS_SUCCESS)
     {
-        return KeyStore_cleanUp(status);
+        status = psaInt_KeyMgmtLoadKey(slot, pAssetId, targetAlg, targetUsage, NULL, 0, NULL);
     }
-
-    status = psaInt_KeyMgmtLoadKey(slot, pAssetId, targetAlg, targetUsage, NULL, 0, NULL);
 
     return KeyStore_cleanUp(status);
 }
@@ -472,6 +459,13 @@ int_fast16_t KeyStore_PSA_retrieveFromKeyStore(const CryptoKey *key,
                 {
                     /* Nothing to do. Setting key bits is not mandatory, so in this case we cannot perform
                      * extra key length validation.
+                     */
+                }
+                else if (PSA_KEY_TYPE_IS_RSA(KeyStore_PSA_getKeyType(&attributes)))
+                {
+                    /* Nothing to do. Unlike ECC, RSA's two sub-vector components (modulus and
+                     * exponent) are not the same size, so neither of the two formulas above
+                     * applies and the length cannot be validated further here.
                      */
                 }
                 else
@@ -555,7 +549,16 @@ int_fast16_t KeyStore_PSA_assetPostProcessing(KeyStore_PSA_KeyFileId key)
         return KeyStore_cleanUp(status);
     }
 
-    /* Fetch key slot from key storage. */
+    /* If usage flag is KEYSTORE_PSA_KEY_USAGE_CACHE, the asset should remain
+     * in the HSM Asset Store until purged.
+     */
+    if (KeyStore_PSA_getKeyUsageFlags(&attributes) & KEYSTORE_PSA_KEY_USAGE_CACHE)
+    {
+        status = KEYSTORE_PSA_STATUS_SUCCESS;
+        return KeyStore_cleanUp(status);
+    }
+
+    /* Fetch key slot from key storage */
     status = psaInt_KeyMgmtGetKey(key, &slot);
 
     if (status != KEYSTORE_PSA_STATUS_SUCCESS)

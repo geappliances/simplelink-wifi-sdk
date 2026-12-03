@@ -131,6 +131,7 @@ int ctrlCmdFw_ContainerDownload(char *containerName)
     {
         Report("\n\rcouldn't allocate for record download\n\r");
         ASSERT_GENERAL(0);
+        return -1;
     }
     containerFileHandle = osi_fopen(containerName, "rb");
     osi_fread(buffer, sizeof(recordHeader_t), offset, containerFileHandle);

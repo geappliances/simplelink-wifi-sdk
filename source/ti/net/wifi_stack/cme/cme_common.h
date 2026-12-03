@@ -180,10 +180,6 @@ typedef enum
     CME_SEC_TYPE_WPA_ENT = 17,
     CME_SEC_TYPE_WPA = 18,
     CME_SEC_TYPE_WEP_SHARED   = 19,
-    CME_SEC_TYPE_WPA2_FT      = 20,
-    CME_SEC_TYPE_WPA2_PLUS_FT = 21,
-    CME_SEC_TYPE_WPA3_FT      = 22,
-    CME_SEC_TYPE_WPA2_WPA3_FT = 23,
 
 } CMESecType_e;
 

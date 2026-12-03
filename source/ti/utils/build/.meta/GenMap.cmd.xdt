@@ -84,6 +84,9 @@
 %%}
 %
 %               for (let i = 0; i < mod_ldefs.length; i++) {
+%                   if(mod_ldefs[i].value == null || mod_ldefs[i].value === "") {
+%                       continue;
+%                   }
 %                   if(system.compiler == 'ticlang') {
 #define ti_utils_build_GenMap_`mod_ldefs[i].name` 0x`mod_ldefs[i].value.toString(16)`
 %                   }

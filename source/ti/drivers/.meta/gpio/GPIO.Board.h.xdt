@@ -48,7 +48,7 @@
 
 % for (let inst of GPIO.$instances) {
 % if (inst.$ownedBy) {
-/* Owned by `inst.$ownedBy.$name` as `inst.parentDescription` */
+/* Owned by `inst.$ownedBy.$name` as `inst.parentSignalDisplayName` */
 % }
 extern const uint_least8_t `inst.$name`_CONST;
 #define `inst.$name` `GPIO.getDioForInst(inst)`

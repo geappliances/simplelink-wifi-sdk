@@ -234,7 +234,7 @@ static void AESCCMXXF3_hwiFxn(uintptr_t arg0)
      */
     uint32_t intStatus = AESGetMaskedInterruptStatus();
 
-    /* Disable DMA, clear interupts, and release power constraint */
+    /* Disable DMA, clear interrupts, and release power constraint */
     AESCommonXXF3_cleanupHwi(&object->common);
 
     AESCCM_Mode direction = AESCCM_MODE_ENCRYPT;
@@ -893,9 +893,9 @@ static int_fast16_t AESCCMXXF3_oneStepOperation(AESCCM_Handle handle,
                   (operation->input && (operation->inputLength > 0U)));
     DebugP_assert(operation->mac && (operation->macLength <= 16U));
     /* Implementation only supports aadLength to 65,279 bytes */
-    DebugP_assert(operation->aadLength <= B1_AAD_LENGTH_SMALL_LIMIT)
+    DebugP_assert(operation->aadLength <= B1_AAD_LENGTH_SMALL_LIMIT);
 
-        bool dmaActive        = false;
+    bool dmaActive            = false;
     AESCCMXXF3_Object *object = AESCCMXXF3_getObject(handle);
     int_fast16_t status;
     #if (ENABLE_KEY_STORAGE == 1)
@@ -959,8 +959,7 @@ static int_fast16_t AESCCMXXF3_oneStepOperation(AESCCM_Handle handle,
         /* AES engine supports only 128-bit (16-byte) keys. */
         DebugP_assert(operation->key->u.keyStore.keyLength == AES_128_KEY_LENGTH_BYTES);
 
-        /* When loading a key blob, the asset ID will be set to non-zero value */
-        status = AESCommonXXF3_loadKeyFromKeyStore(operation->key, &object->keyAssetID, KEYSTORE_PSA_ALG_CCM, usage);
+        status = AESCommonXXF3_loadKeyFromKeyStore(operation->key, KEYSTORE_PSA_ALG_CCM, usage);
 
         if (status != AES_STATUS_SUCCESS)
         {
@@ -976,6 +975,12 @@ static int_fast16_t AESCCMXXF3_oneStepOperation(AESCCM_Handle handle,
     #endif
     else
     {
+        AESCommonXXF3_clearOperationInProgress(&object->common);
+
+        object->common.cryptoResourceLocked = false;
+
+        CryptoResourceXXF3_releaseLock();
+
         return AESCCM_STATUS_FEATURE_NOT_SUPPORTED;
     }
 
@@ -1158,6 +1163,12 @@ static int_fast16_t AESCCMXXF3_setupSegmentedOperation(AESCCMXXF3_Object *object
          * is called after AESCCM_setupXXXX and callback should be skipped.
          */
         object->operation = NULL;
+
+        /* Initialize input/output pointers to NULL so that cancelOperation
+         * does not dereference a garbage pointer if called before addData.
+         */
+        object->input  = NULL;
+        object->output = NULL;
     }
 
     return status;
@@ -1774,10 +1785,7 @@ int_fast16_t AESCCM_addAAD(AESCCM_Handle handle, AESCCM_SegmentedAADOperation *o
 
         usage = (direction == AESCCM_MODE_ENCRYPT) ? KEYSTORE_PSA_KEY_USAGE_ENCRYPT : KEYSTORE_PSA_KEY_USAGE_DECRYPT;
 
-        status = AESCommonXXF3_loadKeyFromKeyStore(&object->common.key,
-                                                   &object->keyAssetID,
-                                                   KEYSTORE_PSA_ALG_CCM,
-                                                   usage);
+        status = AESCommonXXF3_loadKeyFromKeyStore(&object->common.key, KEYSTORE_PSA_ALG_CCM, usage);
 
         if (status != AES_STATUS_SUCCESS)
         {
@@ -1793,6 +1801,12 @@ int_fast16_t AESCCM_addAAD(AESCCM_Handle handle, AESCCM_SegmentedAADOperation *o
     #endif
     else
     {
+        AESCommonXXF3_clearOperationInProgress(&object->common);
+
+        object->common.cryptoResourceLocked = false;
+
+        CryptoResourceXXF3_releaseLock();
+
         return AESCCM_STATUS_FEATURE_NOT_SUPPORTED;
     }
 
@@ -1842,9 +1856,7 @@ static int_fast16_t AESCCMXXF3_addDataDMA(AESCCM_Handle handle, AESCCM_Mode dire
 
     object->inputLength                = inputLength;
     object->inputCBCMACLengthRemaining = inputLength;
-
-    object->inputLength             = inputLength;
-    object->inputCTRLengthRemaining = inputLength;
+    object->inputCTRLengthRemaining    = inputLength;
 
     /* We need to set the HWI function and priority since the same physical
      * interrupt is shared by multiple drivers and they all need to coexist.
@@ -1914,10 +1926,7 @@ static int_fast16_t AESCCMXXF3_addData(AESCCM_Handle handle,
         /* AES engine supports only 128-bit (16-byte) keys. */
         DebugP_assert(object->common.key.u.keyStore.keyLength == AES_128_KEY_LENGTH_BYTES);
 
-        status = AESCommonXXF3_loadKeyFromKeyStore(&object->common.key,
-                                                   &object->keyAssetID,
-                                                   KEYSTORE_PSA_ALG_CCM,
-                                                   usage);
+        status = AESCommonXXF3_loadKeyFromKeyStore(&object->common.key, KEYSTORE_PSA_ALG_CCM, usage);
 
         if (status != AES_STATUS_SUCCESS)
         {
@@ -1933,6 +1942,12 @@ static int_fast16_t AESCCMXXF3_addData(AESCCM_Handle handle,
     #endif
     else
     {
+        AESCommonXXF3_clearOperationInProgress(&object->common);
+
+        object->common.cryptoResourceLocked = false;
+
+        CryptoResourceXXF3_releaseLock();
+
         return AESCCM_STATUS_FEATURE_NOT_SUPPORTED;
     }
 
@@ -2403,7 +2418,10 @@ int_fast16_t AESCCM_cancelOperation(AESCCM_Handle handle)
         }
     }
 
-    (void)memset(object->output, 0, object->totalDataLength);
+    if (object->output != NULL)
+    {
+        (void)memset(object->output, 0, object->totalDataLength);
+    }
 
     object->aad       = NULL;
     object->input     = NULL;
@@ -2434,7 +2452,7 @@ int_fast16_t AESCCM_cancelOperation(AESCCM_Handle handle)
 int_fast16_t AESCCMXXF3HSM_setMac(AESCCM_Handle handle, const uint8_t *mac, size_t macLength)
 {
     DebugP_assert(handle);
-    DebugP_assert(nonce);
+    DebugP_assert(mac);
 
     AESCCMXXF3_Object *object = AESCCMXXF3_getObject(handle);
 
@@ -2790,7 +2808,7 @@ static int_fast16_t AESCCMXXF3HSM_getKeyMaterial(AESCCMXXF3_Object *object)
         if ((object->operationType == AESCCM_OP_TYPE_ONESTEP_DECRYPT) ||
             (object->operationType == AESCCM_OP_TYPE_AAD_DECRYPT) ||
             (object->operationType == AESCCM_OP_TYPE_DATA_DECRYPT) ||
-            (object->operationType == AESCCM_OP_TYPE_DATA_DECRYPT))
+            (object->operationType == AESCCM_OP_TYPE_FINALIZE_DECRYPT))
         {
             usage = KEYSTORE_PSA_KEY_USAGE_DECRYPT;
         }
@@ -3286,7 +3304,7 @@ static int_fast16_t AESCCMXXF3HSM_oneStepOperation(AESCCM_Handle handle,
                 return AESCCM_STATUS_RESOURCE_UNAVAILABLE;
             }
 
-            /* Use POLLING for intermediate tokens — avoids interrupt-state
+            /* Use POLLING for intermediate tokens -- avoids interrupt-state
              * side-effects with a NULL callback for BLOCKING-mode callers.
              * Same pattern as createTempAssetID / freeTempAssetID.
              */
@@ -3311,7 +3329,7 @@ static int_fast16_t AESCCMXXF3HSM_oneStepOperation(AESCCM_Handle handle,
             aadRemaining -= maxAADChunk;
         }
 
-        /* aadRemaining now fits in the bounce buffer (≤ auxBounce).
+        /* aadRemaining now fits in the bounce buffer (<= auxBounce).
          *
          * Run setupObjectMetaData(AAD_ENCRYPT) for this last chunk and submit
          * the token.  setupObjectMetaData buffers the trailing bytes that must
@@ -3476,7 +3494,7 @@ static int_fast16_t AESCCMXXF3HSM_oneStepOperation(AESCCM_Handle handle,
     {
         /* AAD-only operation (no payload, only chunked AAD in PSRAM).
          * All intermediate AAD chunks were submitted above.  The remaining
-         * AAD (aadRemaining ≤ auxBounce) was not yet submitted — manually
+         * AAD (aadRemaining <= auxBounce) was not yet submitted -- manually
          * split it into the block-aligned portion and the tail (which
          * setupObjectMetaData(FINALIZE) will pick up from aadFinalBlock via
          * totalAADLengthRemaining > 0).
@@ -3958,7 +3976,7 @@ int_fast16_t AESCCMXXF3HSM_addAAD(AESCCM_Handle handle, AESCCM_SegmentedAADOpera
         aadOp.aadLength   = aadRemaining;
         object->operation = (AESCCM_OperationUnion *)&aadOp;
 
-        /* Lock already held — submit remaining tail directly. */
+        /* Lock already held -- submit remaining tail directly. */
         return AESCCMXXF3HSM_submitAADTail(handle, &aadOp);
     }
     #endif /* DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX */
@@ -4281,7 +4299,7 @@ static int_fast16_t AESCCMXXF3HSM_freeAllAssets(AESCCM_Handle handle)
 /*
  *  ======== AESCCMXXF3HSM_freeAssetPostProcessing ========
  */
-static inline void AESCCMXXF3HSM_freeAssetPostProcessing(uintptr_t arg0)
+static void AESCCMXXF3HSM_freeAssetPostProcessing(uintptr_t arg0)
 {
     AESCCM_Handle handle      = (AESCCM_Handle)arg0;
     AESCCMXXF3_Object *object = AESCCMXXF3_getObject(handle);

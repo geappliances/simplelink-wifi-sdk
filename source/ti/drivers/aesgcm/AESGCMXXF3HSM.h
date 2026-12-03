@@ -52,7 +52,7 @@
  *  On CC35XX devices, AES-GCM input, output, and AAD buffers may reside in
  *  PSRAM. The driver object itself may also be placed in PSRAM. Bounce buffers
  *  must be configured via SysConfig (HSM module) large enough to hold the
- *  largest single-pass transfer. See #HSMXXF3_BounceBuffers.
+ *  largest single-pass transfer. See @ref HSMXXF3_BounceBuffers.
  *
  *  Callback return behavior (#AESGCM_RETURN_BEHAVIOR_CALLBACK) is not
  *  supported on CC35XX regardless of buffer location.
@@ -82,7 +82,7 @@
 #include <ti/drivers/cryptoutils/aes/AESCommonXXF3.h>
 
 #include <ti/devices/DeviceFamily.h>
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
     #include DeviceFamily_constructPath(driverlib/aes.h)
 #endif
 

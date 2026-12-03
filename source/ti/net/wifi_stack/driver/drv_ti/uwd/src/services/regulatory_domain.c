@@ -234,7 +234,6 @@ RegulatoryDomain_t RegulatoryDomain;
 ///********************************************************************************/
 ///*						Internal functions prototypes.							*/
 ///********************************************************************************/
-static void setWorldWideDomainSupportedChannels();
 static void sendRegDomainCmdToFw();
 static void verifyDfsChannelValidity(channelCapability_t *pSupportedChannels, uint8_t channelIndex);
 static int32_t getCountryIdInTable(uint8_t *pCountryStr, uint32_t *pCountryID);
@@ -290,7 +289,7 @@ Bool_e areSocialChannelsSupported()
 //
 //RETURN:       void
 //************************************************************************/
-int32_t regulatoryDomain_Init(WlanRole_e roleType, uint8_t *pCountryCode, uint8_t channel)
+int32_t regulatoryDomain_Init(RoleType_e roleType, uint8_t *pCountryCode, uint8_t channel)
 {
 	int32_t ret = 0;
 	Bool32 isDfsChannel = FALSE;
@@ -314,7 +313,11 @@ int32_t regulatoryDomain_Init(WlanRole_e roleType, uint8_t *pCountryCode, uint8_
 		return ret;
 	}
 
-	regulatoryDomain_SetChannels();
+	ret = regulatoryDomain_SetChannels();
+	if (ret < 0)
+	{
+		return ret;
+	}
 
 	if (ROLE_IS_TYPE_AP_BASED(roleType))
 	{
@@ -398,15 +401,17 @@ int32_t regulatoryDomain_Init(WlanRole_e roleType, uint8_t *pCountryCode, uint8_
 //RETURN:     OK on success,-1 otherwise
 //
 //************************************************************************/
-void regulatoryDomain_SetChannels()
+int32_t regulatoryDomain_SetChannels()
 {
     RegulatoryDomain_t *pRegulatoryDomain = &RegulatoryDomain;
+    int32_t ret;
 
     HOOK(HOOK_IN_REGULATORY_DOMAIN);
 
-	setSupportedChannelsAccording2Domain();
+	ret = setSupportedChannelsAccording2Domain();
 
 	pRegulatoryDomain->uNumOfCountriesInTable = REG_DOMAIN_NUM_OF_REGIONS;
+	return ret;
 }
 
 void regulatoryDomain_UpdateChannelValidity(uint8_t uChannel, Bool32 updateFw)
@@ -451,7 +456,7 @@ void regulatoryDomain_GetPowerCapability(powerCapability_t *pPowerCapability,
 
 	pPowerCapability->minTxPower = WLAN_MIN_TX_POWER_DBM;
 
-	if (TRUE == regulatoryDomain_getChMaxPower(channel, &maxTxPower))
+	if (TRUE == regulatoryDomain_getChMaxPower(channel, &maxTxPower, NULL))
 	{
 		pPowerCapability->maxTxPower = maxTxPower;
 	}
@@ -542,232 +547,6 @@ int32_t regulatoryDomain_IsChannelSupported(uint8_t channel, Bool32 *isDfsChanne
 	return pSupportedChannels[channelIndex].channelValidityActive;
 }
 
-/* Note!
- * For now the following function is deprecated.
- * currently when a beacon with Country IE is found, we override the
- * entire regulatory domain context block and rely solely on the
- * data we received in the beacon.
- * Moreover, we don't update the regulatory domain database accordingly,
- * we just set a flag there that says so.
- * For more info see: regulatoryDomain_handlePowerConstraint().
- */
-/***********************************************************************
- *                       setSupportedChannelsAccording2CountryIe	   *
- ***********************************************************************
-DESCRIPTION:	Called when beacon/Probe Response with Country IE
-				is found.
-				The function sets the local countryIE per band with the CountryIE
-				 that was detected in the last passive scan.
-				 It is assumed that only one Country IE per band is allowed.
-				 If Country is changed when the TNET is loaded, it should
-				 be re-loaded in order to re-config the new Country domain.
-
-INPUT:      hRegulatoryDomain	-	RegulatoryDomain handle.
-			pCountry	-	pointer to the detected country IE.
-
-OUTPUT:
-
-RETURN:     OK - New country code was set (or the same one was already configured)
-           -1 - The new country code could not be set
-
-************************************************************************/
-int32_t regulatoryDomain_setSupportedChannelsAccording2CountryIe(dot11_COUNTRY_t *pCountry,
-																   Bool32 band_2_4,
-																   Bool32 updateFw)
-{
-
-    RegulatoryDomain_t  *pRegulatoryDomain = &RegulatoryDomain;
-	channelCapability_t	*pSupportedChannels;
-	uint8_t	             channelIndex;
-	uint8_t              tripletChannelIndex, tripletChannelCnt;
-	uint8_t              channelStep, numberOfChannels, minChannelNumber, maxChannelNumber;
-	uint32_t			 baseFreq;
-	uint32_t 			 countryID = 0xFFFFFFFF;
-
-    HOOK(HOOK_IN_REGULATORY_DOMAIN);
-
-    /* If country override disabled - return*/
-	/* For now, pRegulatoryDomain->uDontOverride is always set */
-	if (pRegulatoryDomain->uDontOverride ||
-		(!pCountry->countryIE.CountryString[0] && !pCountry->countryIE.CountryString[1]))
-	{
-        if (pRegulatoryDomain->bFwUpdateRequired)
-			sendRegDomainCmdToFw();
-        return OK;
-	}
-
-	/* Find the country in internal tables*/
-	if (getCountryIdInTable(pCountry->countryIE.CountryString, &countryID) != OK)
-	{
-        /*New country not found in internal DB - Keep pervious country*/
-		GTRACE(GRP_GENERAL_ERROR, "ERROR: Trying to set country %c%c, but country not found in internal DB. Country wasn't saved",  pCountry->countryIE.CountryString[0],  pCountry->countryIE.CountryString[1]);
-		GTRACE(GRP_GENERAL_ERROR, "ERROR: Add the country to tiwlanRegDomain.ini");
-        return-1;
-	}
-
-    if( band_2_4 == TRUE )
-	{
-		/* If same country - Nothing to do */
-		if (!memcmp( (void *)&pCountry->countryIE,
-					 (void *)&pRegulatoryDomain->country24.countryIE,
-					 sizeof(dot11_countryIE_t)))
-		{
-            if (pRegulatoryDomain->bFwUpdateRequired)
-				sendRegDomainCmdToFw();
-			return OK;
-		}
-
-        /* New country for 2.4G - prepare for setting */
-		pSupportedChannels = pRegulatoryDomain->supportedChannels_band_2_4;
-        channelStep = BG_24G_BAND_CHANNEL_HOPS;
-		maxChannelNumber = NUM_OF_CHANNELS_24;
-		minChannelNumber = BG_24G_BAND_MIN_CHANNEL;
-		numberOfChannels = NUM_OF_CHANNELS_24;
-		baseFreq = BASE_FREQ_2_4;
-
-		/* save the country IE */
-		memcpy((void*)&pRegulatoryDomain->country24, (void *)pCountry, sizeof(dot11_COUNTRY_t));
-
-		/* Zero all the 2.4G channels configuration */
-		pRegulatoryDomain->fwRegDomainChannelBitField.chBitMap1 &= ~(FW_REG_DOMAIN_CHANNEL_BITMASK_2_4G);
-
-        GTRACE(GRP_REG_DOMAIN, "Country 2.4 =%c%c%c",pRegulatoryDomain->country24.countryIE.CountryString[0], pRegulatoryDomain->country24.countryIE.CountryString[1], pRegulatoryDomain->country24.countryIE.CountryString[2]);
-	}
-	else    /* band 5.0 */
-	{
-		/* If same country - Nothing to do */
-		if (!memcmp( (void *)&pCountry->countryIE,
-					 (void *)&pRegulatoryDomain->country5.countryIE,
-					 sizeof(dot11_countryIE_t)))
-		{
-			if (pRegulatoryDomain->bFwUpdateRequired)
-				sendRegDomainCmdToFw();
-			return OK;
-		}
-
-		/* New country for 5G - prepare for setting */
-		pSupportedChannels = pRegulatoryDomain->supportedChannels_band_5;
-        channelStep = A_5G_BAND_CHANNEL_HOPS;
-		maxChannelNumber = A_5G_BAND_MAX_CHANNEL;
-		minChannelNumber = A_5G_BAND_MIN_CHANNEL;
-		numberOfChannels = A_5G_BAND_NUM_CHANNELS;
-		baseFreq = BASE_FREQ_5_0;
-
-		/* save the country IE */
-		memcpy((void*)&pRegulatoryDomain->country5, (void*)pCountry, sizeof(dot11_COUNTRY_t));
-
-        /* Zero all the 5G channels configuration */
-        pRegulatoryDomain->fwRegDomainChannelBitField.chBitMap1 &= ~(FW_REG_DOMAIN_CHANNEL_LOW_BITMASK_5G);
-        pRegulatoryDomain->fwRegDomainChannelBitField.chBitMap2 &= ~(FW_REG_DOMAIN_CHANNEL_HIGH_BITMASK_5G);
-
-        GTRACE(GRP_REG_DOMAIN, "Country 5 =%c%c%c",pRegulatoryDomain->country5.countryIE.CountryString[0], pRegulatoryDomain->country5.countryIE.CountryString[1], pRegulatoryDomain->country5.countryIE.CountryString[2]);
-	}
-
-    /* 802.11k changes (to be used during the RRM) */
-    if ((pCountry->countryIE.CountryString[0] == 'U') && (pCountry->countryIE.CountryString[1] == 'S'))
-    {
-        pRegulatoryDomain->countryZone = REGULATORY_ZONE_USA;
-    }
-    else if ((pCountry->countryIE.CountryString[0] == 'J') && (pCountry->countryIE.CountryString[1] == 'P'))
-    {
-        pRegulatoryDomain->countryZone = REGULATORY_ZONE_JAPAN;
-    }
-    else /* Europe and the rest of the World */
-    {
-        pRegulatoryDomain->countryZone = REGULATORY_ZONE_RST;
-    }
-
-    GTRACE(GRP_REG_DOMAIN, "setSupportedChannelsAccording2CountryIe: Zone updated to %d (0=US, 1=JAPAN, 2=RestOfTheWorld)", pRegulatoryDomain->countryZone);
-
-
-	/* New Country IE was saved - update the supported channels and update FW */
-
-	/* Clear the validity of all channels */
-	for (channelIndex=0; channelIndex<numberOfChannels; channelIndex++)
-	{
-		pSupportedChannels[channelIndex].channelValidityActive = FALSE;
-		pSupportedChannels[channelIndex].channelValidityPassive = FALSE;
-		pSupportedChannels[channelIndex].uFlags = 0;
-		pSupportedChannels[channelIndex].uMaxTxPowerDomain = WLAN_MIN_TX_POWER_DBM;
-	}
-
-	/* Set validity of the channels according to triplets in IE */
-	tripletChannelCnt = (pCountry->hdr.eleLen - DOT11_COUNTRY_STRING_LEN) / 3;
-    for (tripletChannelIndex = 0; tripletChannelIndex < tripletChannelCnt ; tripletChannelIndex++)
-	{
-		uint8_t	firstChannelNumInTriplet;
-		uint32_t	minFreqInTriplet, maxFreqInTriplet;
-
-		firstChannelNumInTriplet = pCountry->countryIE.tripletChannels[tripletChannelIndex].firstChannelNumber;
-		minFreqInTriplet = firstChannelNumInTriplet*5 + baseFreq;
-		maxFreqInTriplet = (firstChannelNumInTriplet+((pCountry->countryIE.tripletChannels[tripletChannelIndex].numberOfChannels-1)*channelStep))*5 + baseFreq;
-        GTRACE(GRP_REG_DOMAIN, "firstChannelNumInTriplet=%d,channelStep=%d", firstChannelNumInTriplet, channelStep);
-
-		for (channelIndex=0; channelIndex<pCountry->countryIE.tripletChannels[tripletChannelIndex].numberOfChannels; channelIndex++)
-		{
-			uint16_t	channelNumber;
-
-			channelNumber = firstChannelNumInTriplet+(channelIndex*channelStep);
-            GTRACE(GRP_REG_DOMAIN, "setSupportedChannelsAccording2CountryIe of channel=%d", channelNumber);
-
-			if (channelNumber <= maxChannelNumber)
-			{
-				uint8_t 	channelIndex4Band;
-				uint32_t	channelFreq;
-
-				channelIndex4Band = (channelNumber-minChannelNumber);
-				channelFreq = channelNumber*5 + baseFreq;
-				if (channelIndex4Band < numberOfChannels)
-				{
-					pSupportedChannels[channelIndex4Band].channelValidityPassive = TRUE;
-
-                    /* If this is a DFS channel it is not valid for active yet */
-					if (!isDfsChannelInCountry(countryID, channelNumber))
-					{
-						pSupportedChannels[channelIndex4Band].channelValidityActive = TRUE;
-						if (setChannelAsFwBitmap(channelNumber, band_2_4, TRUE) == FALSE)
-						{
-							GTRACE(GRP_GENERAL_ERROR, "ERROR: Channel to index translation failed, received channel : = %d, channelIndex4Band = %d, CountryString = %c%c ",
-								  channelNumber, channelIndex4Band, pCountry->countryIE.CountryString[0], pCountry->countryIE.CountryString[1]);
-						}
-					}
-					else
-					{
-						pSupportedChannels[channelIndex4Band].uFlags |= TIW_REG_DOMAIN_DFS;
-					}
-
-					#if 0//we dont support HT40
-					/*Set HT40 attributes for the channel*/
-					if (channelNumber != 14)
-					{
-						if (channelFreq - 30 >= minFreqInTriplet && channelFreq - 10 <= maxFreqInTriplet)
-							pSupportedChannels[channelIndex4Band].uFlags |= TIW_REG_DOMAIN_HT40MINUS;
-						if (channelFreq + 10 >= minFreqInTriplet && channelFreq + 30 <= maxFreqInTriplet)
-							pSupportedChannels[channelIndex4Band].uFlags |= TIW_REG_DOMAIN_HT40PLUS;
-					}
-                    #endif
-					pSupportedChannels[channelIndex4Band].uMaxTxPowerDomain =
-						pCountry->countryIE.tripletChannels[tripletChannelIndex].maxTxPowerLevel;
-
-                    GTRACE(GRP_REG_DOMAIN, "channel = %d uMaxTxPowerDomain=%d", channelNumber, pSupportedChannels[channelIndex4Band].uMaxTxPowerDomain);
-				}
-				else
-				{
-					GTRACE(GRP_REG_DOMAIN, "setSupportedChannelsAccording2CountryIe index out of bounds=%d numberOfChannels = %d", channelIndex4Band, numberOfChannels);
-				}
-			}
-		}
-	}
-
-    /* Update fw with new configuration*/
-	if (updateFw)
-		sendRegDomainCmdToFw();
-	else
-		pRegulatoryDomain->bFwUpdateRequired = TRUE;
-
-	return OK;
-}
-
 int32_t regulatoryDomain_GetCapability(RadioBand_e band, uint16_t channel, channelCapability_t *ChannelCapability)
 {
     RegulatoryDomain_t  *pRegulatoryDomain = &RegulatoryDomain;
@@ -803,39 +582,18 @@ int32_t regulatoryDomain_GetCapability(RadioBand_e band, uint16_t channel, chann
 	ChannelCapability->channelValidityActive = pSupportedChannels[channelIndex].channelValidityActive;
 	ChannelCapability->channelValidityPassive = pSupportedChannels[channelIndex].channelValidityPassive;
 	ChannelCapability->timestamp = pSupportedChannels[channelIndex].timestamp;
-	ChannelCapability->uMaxTxPowerDomain = pSupportedChannels[channelIndex].uMaxTxPowerDomain;
-	//REG_DOMAIN_PRINT_REPORT("capability on 2.4/5G channel uFlags= %d,validityActive=%d,validityPassive=%d,timestamp=%d,MAxTx=%d\n",ChannelCapability->uFlags,ChannelCapability->channelValidityActive,ChannelCapability->channelValidityPassive ,ChannelCapability->timestamp,ChannelCapability->uMaxTxPowerDomain);
+	ChannelCapability->channelMaxTxPower = pSupportedChannels[channelIndex].channelMaxTxPower;
+	ChannelCapability->regulatoryMaxTxPower = pSupportedChannels[channelIndex].regulatoryMaxTxPower;
+	// REG_DOMAIN_PRINT_REPORT("capability on 2.4/5G channel uFlags= %d, "
+							// "validityActive=%d,validityPassive=%d, "
+							// "timestamp=%d,MAxTx=%d\n",
+							// ChannelCapability->uFlags,
+							// ChannelCapability->channelValidityActive,
+							// ChannelCapability->channelValidityPassive,
+							// ChannelCapability->timestamp,
+							// ChannelCapability->channelMaxTxPower);
 	
 	return OK;
-}
-
-
-void regulatoryDomain_GetCahnnelOnBand(RadioBand_e band, supportedChannels_t *supportedChannels)
-{
-    RegulatoryDomain_t  *pRegulatoryDomain = &RegulatoryDomain;
-//	channelCapability_t *pSupportedChannelsCap = NULL;
-	uint32_t i;
-
-    HOOK(HOOK_IN_REGULATORY_DOMAIN);
-
-    if (band == RADIO_BAND_2_4GHZ)
-	{
-		supportedChannels->listOfChannels = (uint8_t*)pRegulatoryDomain->supportedChannels_band_2_4;
-		supportedChannels->sizeOfList = NUM_OF_CHANNELS_24;
-//		pSupportedChannelsCap = pRegulatoryDomain->supportedChannels_band_2_4;
-	}
-	else
-	{
-		supportedChannels->listOfChannels = (uint8_t*)pRegulatoryDomain->supportedChannels_band_5;
-		supportedChannels->sizeOfList = A_5G_BAND_NUM_CHANNELS;
-//		pSupportedChannelsCap = pRegulatoryDomain->supportedChannels_band_5;
-
-        /* Varify activity of DFS channels*/
-		for (i=0; i<A_5G_BAND_NUM_CHANNELS; i++)
-		{
-			verifyDfsChannelValidity(pRegulatoryDomain->supportedChannels_band_5, i);
-		}
-	}
 }
 
 /*****************************************************************************
@@ -849,7 +607,7 @@ void regulatoryDomain_GetCahnnelOnBand(RadioBand_e band, supportedChannels_t *su
  ****************************************************************************/
 int16_t regulatoryDomain_GetCountryRegion(uint8_t *pCountryString)
 {
-    int8_t countryIndex = -1;
+    int16_t countryIndex = -1;   /* -1 == country not found in DB */
 	int8_t i, foundMatch = 0;
    
     HOOK(HOOK_IN_REGULATORY_DOMAIN);
@@ -861,14 +619,10 @@ int16_t regulatoryDomain_GetCountryRegion(uint8_t *pCountryString)
 					   			REG_DOMAIN_COUNTRY_STR_LEN);
         if (foundMatch)
         {
-			/* If the country is not a custom region, use its region index 
-			 * This helps avoiding overwriting the custom region with a new country code
-			 * without a custom region in the DB.
+			/* Return the region as-is, including REG_DOMAIN_CUSTOM_REGION.
+			 * -1 now means only "not found". Callers decide how to treat custom.
 			 */
-			if (gConfigCountryCompressedTable[i].region != REG_DOMAIN_CUSTOM_REGION)
-			{
-				countryIndex = gConfigCountryCompressedTable[i].region;
-			}
+			countryIndex = gConfigCountryCompressedTable[i].region;
 			break;
         }
     }
@@ -883,9 +637,9 @@ int32_t regulatoryDomain_SetCountry(uint8_t *pCountryStr)
 
 	countryIndex = regulatoryDomain_GetCountryRegion(pCountryStr);
 
-    if (countryIndex < 0)
+    if (countryIndex < 0 || countryIndex == REG_DOMAIN_CUSTOM_REGION)
     {
-        /* Country not found in internal DB - Keep in custom domain*/
+        /* Country not found in internal DB, or already the custom one - use custom domain */
 		GTRACE(GRP_REG_DOMAIN, "regulatoryDomain_SetCountry: Country code %c%c "
 							   "not found in DB. Setting it to custom entry",
 							   pCountryStr[0],  pCountryStr[1]);
@@ -936,100 +690,6 @@ int32_t regulatoryDomain_SetCountry(uint8_t *pCountryStr)
 /********************************************************************************/
 /*						Internal functions implementation.						*/
 /********************************************************************************/
-
-///************************************************************************
-// *      setSupportedChannelsAccording2ScanControlTable 					*
-// ************************************************************************/
-///**
-//*
-//*
-//* \b Description:
-//*
-//* This function is called in config and sets the supported channels according to
-//* the scan control table read from registry and reg domain read from the chip.
-//*
-//* \b ARGS:
-//*
-//*  I   - pRegulatoryDomain - pointer to the regDoamin SM context  \n
-//*
-//* \b RETURNS:
-//*
-//*  None.
-//*
-//*
-//*************************************************************************/
-static void setWorldWideDomainSupportedChannels()
-{
-    RegulatoryDomain_t  *pRegulatoryDomain = &RegulatoryDomain;
-	uint8_t 	channelIndex = 0;
-
-	uint8_t localDefaultABandChannels[A_5G_BAND_NUM_CHANNELS];
-
-	HOOK(HOOK_IN_REGULATORY_DOMAIN);
-
-	GTRACE_NVIC(GRP_REG_DOMAIN, "setWorldWideDomainSupportedChannels");
-	REG_DOMAIN_PRINT_REPORT("setWorldWideDomainSupportedChannels\n" );
-	//work on local copy so that original copy can reside in ROM
-	memcpy(localDefaultABandChannels, DefaultABandChannels, A_5G_BAND_NUM_CHANNELS);
-
-	/* If Japan channels are NOT supported - remove from default A band channel list*/
-	if (!pRegulatoryDomain->japanChannelsEnabled)
-	{
-		while (JapanABandChannels[channelIndex])
-		{
-		    localDefaultABandChannels[JapanABandChannels[channelIndex] - A_5G_BAND_MIN_CHANNEL] = 0;
-			channelIndex++;
-		}
-	}
-
-	/* Step 1: Set WW 2.4Ghz Active channels*/
-	for (channelIndex = 0; channelIndex < WORLD_WIDE_ACTIVE_2_4_CHANNEL; channelIndex++)
-	{
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].channelValidityActive = TRUE;
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].channelValidityPassive = TRUE;
-        #if 0//we dont support HT40
-		if (channelIndex < WORLD_WIDE_2_4_CHANNEL_HT40_MAX)
-			pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].uFlags |= TIW_REG_DOMAIN_HT40PLUS;
-		if (channelIndex > WORLD_WIDE_2_4_CHANNEL_HT40_MIN)
-			pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].uFlags |= TIW_REG_DOMAIN_HT40MINUS;
-        #endif
-		GTRACE_NVIC(GRP_REG_DOMAIN, "setWorldWideDomainSupportedChannels = %d", channelIndex);
-		/* Update FW channel bitmap */
-		setChannelAsFwBitmap ((TWD_CALIBRATION_CHANNEL_2_4_MIN + channelIndex), TRUE, TRUE);
-
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].uMaxTxPowerDomain = WLAN_MAX_TX_POWER_DBM;
-	}
-
-	/* Step 2: Set WW 2.4Ghz Passive channels*/
-	for (channelIndex = WORLD_WIDE_ACTIVE_2_4_CHANNEL; channelIndex < NUM_OF_CHANNELS_24; channelIndex++)
-	{
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].channelValidityActive = FALSE;
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].channelValidityPassive = TRUE;
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].uFlags = 0;
-	}
-	if (!pRegulatoryDomain->japanChannelsEnabled)
-	{
-		/* Japan channels are not supported - remove channel 14 from 2.4Ghz channel list*/
-		channelIndex--;
-		pRegulatoryDomain->supportedChannels_band_2_4[channelIndex].channelValidityPassive = FALSE;
-	}
-
-	/* Step 3: Set WW 5Ghz channels*/
-	for (channelIndex = 0; channelIndex < A_5G_BAND_NUM_CHANNELS; channelIndex++)
-	{
-		pRegulatoryDomain->supportedChannels_band_5[channelIndex].channelValidityActive = FALSE;
-		pRegulatoryDomain->supportedChannels_band_5[channelIndex].channelValidityPassive = (Bool32)localDefaultABandChannels[channelIndex];
-		pRegulatoryDomain->supportedChannels_band_5[channelIndex].uMaxTxPowerDomain = WLAN_MAX_TX_POWER_DBM;
-		if (pRegulatoryDomain->supportedChannels_band_5[channelIndex].channelValidityPassive)
-		{
-			pRegulatoryDomain->supportedChannels_band_5[channelIndex].uFlags = TIW_REG_DOMAIN_DFS;
-		}
-		else
-			pRegulatoryDomain->supportedChannels_band_5[channelIndex].uFlags = 0;
-	}
-
-}
-
 static void sendRegDomainCmdToFw()
 {
     HOOK(HOOK_IN_REGULATORY_DOMAIN);
@@ -1293,6 +953,7 @@ static int8_t setSupportedChannelsAccording2Domain(void)
     RegulatoryDomain_t  *pRegulatoryDomain = &RegulatoryDomain;
 	channelCapability_t *pSupportedChannels;
 	uint8_t              channelIndex = 0;
+	int16_t              region;
 	uint8_t              groupPatternIndex;
     uint8_t              chanPatternIndex;
 	uint32_t             channelBitmask;
@@ -1304,7 +965,17 @@ static int8_t setSupportedChannelsAccording2Domain(void)
     
     ConfigChanPattern_t *pChanPattern;
 
-    groupPatternIndex = regulatoryDomain_GetCountryRegion(gCountryDomainStr);
+    region = regulatoryDomain_GetCountryRegion(gCountryDomainStr);
+    if (region < 0 || region >= REG_DOMAIN_NUM_OF_REGIONS)
+    {
+        GTRACE(GRP_GENERAL_ERROR, "ERROR: no reg domain region for country %c%c (%d)",
+               gCountryDomainStr[0], gCountryDomainStr[1], region);
+		CME_PRINT_REPORT_ERROR("ERROR: no reg domain region for country %c%c (%d)",
+               gCountryDomainStr[0], gCountryDomainStr[1], region);
+        return -1;
+    }
+
+    groupPatternIndex = (uint8_t)region;
     pRegulatoryDomain->countryDomain = groupPatternIndex;
     pRegulatoryDomain->countryZone   = (RegulatoryZone_e)groupPatternIndex;
 
@@ -1400,8 +1071,9 @@ static int8_t setSupportedChannelsAccording2Domain(void)
                     pSupportedChannels[channelIndex].channelValidityActive = TRUE;
 					setChannelAsFwBitmap(channel, pChanPattern->band == RADIO_BAND_2_4GHZ ? TRUE : FALSE, TRUE);
                 }
-                pSupportedChannels[channelIndex].uMaxTxPowerDomain = (int8_t)MIN(pChanPattern->txPowerPerRegion[groupPatternIndex],
+                pSupportedChannels[channelIndex].channelMaxTxPower = (int8_t)MIN(pChanPattern->txPowerPerRegion[groupPatternIndex],
                                                                                    WLAN_MAX_TX_POWER_DBM);
+				pSupportedChannels[channelIndex].regulatoryMaxTxPower = pChanPattern->txPowerPerRegion[groupPatternIndex];
             }
             channelBitmask>>=1;
             channelbit++;
@@ -1423,36 +1095,41 @@ DESCRIPTION: Find the Max Tx power of selected channel.
 
 RETURN:      TRUE if valid channel TX power found, FALSE otherwise.
 ************************************************************************/
-Bool_e regulatoryDomain_getChMaxPower(uint16_t channel, int8_t *max_tx_power)
+Bool_e regulatoryDomain_getChMaxPower(uint16_t channel, int8_t *maxTxPower,
+									  int8_t *regulatoryMaxTxPower)
 {
     channelCapability_t channelCapability;
-    RadioBand_e temp_band;
+    RadioBand_e band;
     int32_t status;
 
     if (channel > 14)
     {
-        temp_band = RADIO_BAND_5GHZ;
+        band = RADIO_BAND_5GHZ;
     }
     else
     {
-        temp_band = RADIO_BAND_2_4GHZ;
+        band = RADIO_BAND_2_4GHZ;
     }
 
-    status = regulatoryDomain_GetCapability(temp_band,
+    status = regulatoryDomain_GetCapability(band,
                                             channel,
                                             &channelCapability);
 
     if (status == OK)
     {
-        *max_tx_power = channelCapability.uMaxTxPowerDomain;
-        GTRACE(GRP_REG_DOMAIN, "max_tx_power for channel %d = %d dbm",
-								channel,
-								*max_tx_power);
+		if (maxTxPower)
+		{
+			*maxTxPower = channelCapability.channelMaxTxPower;
+		}
+		if (regulatoryMaxTxPower)
+		{
+			*regulatoryMaxTxPower = channelCapability.regulatoryMaxTxPower;
+		}
         return TRUE;
     }
     else
     {
-        GTRACE(GRP_GENERAL_ERROR, "max_tx_power for channel ERROR!!!");
+        GTRACE(GRP_GENERAL_ERROR, "maxTxPower for channel ERROR!!!");
         return FALSE;
     }
 }
@@ -1802,7 +1479,7 @@ void regulatoryDomain_handlePowerConstraint(ti_driver_ifData_t *pDrv,
     pDrv->apPowerLevel = newApLevel;
 
     validChannelPower = regulatoryDomain_getChMaxPower((uint16_t )channel,
-													   &channelTxPower);
+													   &channelTxPower, NULL);
 	if (!validChannelPower)
 	{
 		return;

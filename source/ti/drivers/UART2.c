@@ -46,7 +46,7 @@
 
 #include <ti/devices/DeviceFamily.h>
 
-#if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <ti/drivers/xmem/XMEMWFF3.h>
     #include <ti/drivers/uart2/UART2WFF3.h>
 #endif
@@ -222,7 +222,7 @@ int_fast16_t UART2_readTimeout(UART2_Handle handle, void *buffer, size_t size, s
         return UART2_STATUS_EINVALID;
     }
 
-#if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 
     UART2WFF3_HWAttrs const *hwAttrs = handle->hwAttrs;
 
@@ -462,7 +462,7 @@ int_fast16_t UART2_readTimeout(UART2_Handle handle, void *buffer, size_t size, s
 
     HwiP_restore(key);
 
-#if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 
     if (XMEMWFF3_isAddrExternal((uintptr_t)buffer))
     {
@@ -710,7 +710,7 @@ int_fast16_t UART2_writeTimeoutBlocking(UART2_Handle handle,
         return UART2_STATUS_EINUSE;
     }
 
-#if DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 
     if (XMEMWFF3_isAddrExternal((uintptr_t)buffer))
     {

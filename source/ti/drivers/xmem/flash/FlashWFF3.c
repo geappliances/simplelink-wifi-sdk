@@ -66,8 +66,7 @@ static FlashStigStatus __attribute__((used, noinline, section(".TI.ramfunc")))
 FlashStigPostConfigOp_impl(uint8_t DeviceNum);
 static int __attribute__((noinline, section(".TI.ramfunc"))) FlashDeviceSwitchConfigOp(uint8_t DeviceNum, bool bEnter);
 static uint32_t FlashGetBound(uint8_t directionMode);
-static FlashUdmaJobStatus __attribute__((noinline, section(".TI.ramfunc")))
-FlashUDMAOperationStatus(uint32_t channelSelect);
+static FlashUdmaJobStatus __attribute__((noinline)) FlashUDMAOperationStatus(uint32_t channelSelect);
 static FlashUdmaJobStatus __attribute__((noinline)) FlashPartitioningUDMATransaction(uint32_t *srcAddr,
                                                                                      uint32_t *dstAddr,
                                                                                      uint32_t lengthBytes,
@@ -179,8 +178,7 @@ FlashUdmaJobStatus FlashRead(uint32_t *readFromAddr, uint32_t *writeToAddr, uint
     return status;
 }
 
-FlashUdmaJobStatus __attribute__((noinline, section(".TI.ramfunc")))
-FlashWrite(uint32_t *readFromAddr, uint32_t *writeToAddr, uint32_t length)
+FlashUdmaJobStatus FlashWrite(uint32_t *readFromAddr, uint32_t *writeToAddr, uint32_t length)
 {
     FlashUdmaJobStatus status;
 
@@ -589,8 +587,7 @@ static uint32_t FlashGetBound(uint8_t directionMode)
  * @return status FLASH_UDMA_JOB_DONE or FLASH_UDMA_JOB_ERROR
  *         after checking if UDMA job was completed.
  */
-static FlashUdmaJobStatus __attribute__((noinline, section(".TI.ramfunc")))
-FlashUDMAOperationStatus(uint32_t channelSelect)
+static FlashUdmaJobStatus __attribute__((noinline)) FlashUDMAOperationStatus(uint32_t channelSelect)
 {
     uint32_t jobStatus;
 

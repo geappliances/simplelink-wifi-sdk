@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2025, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -110,7 +110,7 @@ void Watchdog_init(void)
 /*
  *  ======== Watchdog_open ========
  */
-Watchdog_Handle Watchdog_open(uint_least8_t index, Watchdog_Params *params)
+Watchdog_Handle Watchdog_open(uint_least8_t index, const Watchdog_Params *params)
 {
     Watchdog_Handle handle = NULL;
 
@@ -120,7 +120,7 @@ Watchdog_Handle Watchdog_open(uint_least8_t index, Watchdog_Params *params)
         /* If params are NULL use defaults */
         if (params == NULL)
         {
-            params = (Watchdog_Params *)&Watchdog_defaultParams;
+            params = &Watchdog_defaultParams;
         }
 
         handle = (Watchdog_Handle) & (Watchdog_config[index]);

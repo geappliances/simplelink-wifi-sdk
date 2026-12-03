@@ -94,10 +94,10 @@
 #include <inttypes.h>
 #endif
 
-#include <DeviceFamily.h>
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#include <ti/devices/DeviceFamily.h>
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     #include <ti/drivers/xmem/XMEMWFF3.h>
-    #include <ti/devices/cc35xx/inc/hw_memmap.h>
+    #include DeviceFamily_constructPath(inc/hw_memmap.h)
 #endif
 
 static const uint8_t gl_PSA_ADLabelKeyblob[] = PSA_AS_KEYBLOB_ADLABEL;
@@ -105,9 +105,9 @@ static const uint8_t gl_PSA_ADLabelKeyblob[] = PSA_AS_KEYBLOB_ADLABEL;
 static Eip130Token_Command_t commandToken;
 static Eip130Token_Result_t resultToken;
 /*
- * CC35XX PSRAM bounce-buffer infrastructure
+ * WFF3 PSRAM bounce-buffer infrastructure
  *
- * On CC35XX the HSM can only access internal SRAM. Callers may supply buffers
+ * On WFF3 the HSM can only access internal SRAM. Callers may supply buffers
  * located in PSRAM, so each function that passes a user pointer directly to an
  * HSM token must stage the data through an internal-RAM bounce buffer first.
  *
@@ -127,7 +127,7 @@ static Eip130Token_Result_t resultToken;
  * the first call; this is safe because the HSM lock is always held at that
  * point.
  */
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 static uint8_t gl_assetLoadBounce[PSA_ASSET_SIZE_MAX] __attribute__((section(".internalRAM.bss"), aligned(4)));
 static uint8_t gl_keyBlobBounce[PSA_KEYBLOB_ADDITIONAL_BYTES + PSA_ASSET_SIZE_MAX] __attribute__((section(".internalRAM.bss"), aligned(4)));
 static XMEM_Handle gl_psramHandle = NULL;
@@ -220,7 +220,7 @@ psaInt_AssetAlloc(const PsaPolicyMask_t AssetPolicy,
                     Eip130Token_Result_AssetCreate(&resultToken, AssetId_p);
                     funcres = PSA_SUCCESS;
                 }
-                else if (tokenResult == EIP130TOKEN_RESULT_FULL_ERROR)
+                else if (Eip130Token_Result_StripFASvc(tokenResult) == EIP130TOKEN_RESULT_FULL_ERROR)
                 {
                     funcres = PSA_ERROR_ASSET_STORE_FULL;
                 }
@@ -336,7 +336,7 @@ psaInt_AssetLoadPlaintext(const PsaAssetId_t TargetAssetId,
         (void)memset(&commandToken, 0, sizeof(Eip130Token_Command_t));
         (void)memset(&resultToken, 0, sizeof(Eip130Token_Result_t));
 
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         /* Stage Data_p into internal RAM if it is in PSRAM. DataSize is
          * bounded by PSA_ASSET_SIZE_MAX (enforced by PSA_STRICT_ARGS), which
          * is also the size of gl_assetLoadBounce, so it always fits.
@@ -432,7 +432,7 @@ psaInt_AssetLoadPlaintextExport(const PsaAssetId_t TargetAssetId,
 
         const uint8_t *dataIn = Data_p;
         uint8_t *keyBlobDma = KeyBlob_p;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         /* Stage plaintext input into internal RAM if it is in PSRAM. DataSize
          * is bounded by PSA_ASSET_SIZE_MAX (enforced by PSA_STRICT_ARGS),
          * which is also the size of gl_assetLoadBounce, so it always fits.
@@ -494,7 +494,7 @@ psaInt_AssetLoadPlaintextExport(const PsaAssetId_t TargetAssetId,
                     else
                     {
                         *KeyBlobSize_p = outputSize;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
                         if (keyBlobDma != KeyBlob_p)
                         {
                             funcres = psaInt_xmemWrite(KeyBlob_p, gl_keyBlobBounce, outputSize);
@@ -561,7 +561,7 @@ psaInt_AssetLoadImport(const PsaAssetId_t TargetAssetId,
         (void)memset(&resultToken, 0, sizeof(Eip130Token_Result_t));
 
         const uint8_t *keyBlobIn = KeyBlob_p;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         /* Stage key blob input into internal RAM if it is in PSRAM. KeyBlobSize
          * is bounded by PSA_KEYBLOB_SIZE(PSA_ASSET_SIZE_MAX) (enforced by
          * PSA_STRICT_ARGS), which is also the size of gl_keyBlobBounce, so it
@@ -720,7 +720,7 @@ psaInt_AssetLoadRandomExport(const PsaAssetId_t TargetAssetId,
         (void)memset(&resultToken, 0, sizeof(Eip130Token_Result_t));
 
         uint8_t *keyBlobDma = KeyBlob_p;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         /* If KeyBlob_p is in PSRAM, redirect the HSM output to the internal
          * RAM bounce buffer and write back via XMEM after the operation. The
          * key blob size is bounded by PSA_KEYBLOB_SIZE(PSA_ASSET_SIZE_MAX)
@@ -766,7 +766,7 @@ psaInt_AssetLoadRandomExport(const PsaAssetId_t TargetAssetId,
                     else
                     {
                         *KeyBlobSize_p = outputSize;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
                         if (keyBlobDma != KeyBlob_p)
                         {
                             funcres = psaInt_xmemWrite(KeyBlob_p, gl_keyBlobBounce, outputSize);
@@ -853,7 +853,7 @@ psaInt_AssetLoadDerive(const PsaAssetId_t TargetAssetId,
                                              (uint32_t)AssociatedDataSize);
 
         const uint8_t *saltIn = Salt_p;
-#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
         /* Stage salt input into internal RAM if it is in PSRAM. Salt is
          * documented as at most 64 bytes, well within gl_keyBlobBounce.
          */

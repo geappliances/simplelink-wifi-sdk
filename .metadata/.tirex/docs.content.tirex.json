@@ -2,7 +2,7 @@
     {
         "name": "Release Notes",
         "resourceType": "file",
-        "location": "../../release_notes_simplelink_wifi_sdk_10_20_00_39.html",
+        "location": "../../release_notes_simplelink_wifi_sdk_10_30_00_18.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -394,7 +394,7 @@
     {
         "name": "CoreSDK Release Notes",
         "resourceType": "file",
-        "location": "../../docs/simplelink_mcu_sdk/release_notes_coresdk_wff3_10_10_00_35.html",
+        "location": "../../docs/simplelink_mcu_sdk/release_notes_coresdk_wff3_10_20_00_30.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -450,7 +450,7 @@
     {
         "name": "wifi_ble_uppermac Release Notes",
         "resourceType": "file",
-        "location": "../../docs/wifi_ble_uppermac/release_notes_wifi_ble_uppermac_10_20_00_xx.html",
+        "location": "../../docs/wifi_ble_uppermac/release_notes_wifi_ble_uppermac_10_30_00_xx.html",
         "devices": [
             "CC3500E",
             "CC3501E",
@@ -478,7 +478,7 @@
     {
         "name": "mbedtls Release Notes",
         "resourceType": "file",
-        "location": "../../docs/mbedtls/release_notes_mbedtls_3_06_06_07.html",
+        "location": "../../docs/mbedtls/release_notes_mbedtls_3_06_06_11_eng.html",
         "devices": [
             "CC3500E",
             "CC3501E",

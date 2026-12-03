@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2024, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -817,7 +817,7 @@ extern void I2C_init(void);
  *  @sa     I2C_init()
  *  @sa     I2C_close()
  */
-extern I2C_Handle I2C_open(uint_least8_t index, I2C_Params *params);
+extern I2C_Handle I2C_open(uint_least8_t index, const I2C_Params *params);
 
 /*!
  *  @brief  Initialize an #I2C_Params structure to its default values.

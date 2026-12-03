@@ -79,7 +79,7 @@
 #include <ti/drivers/cryptoutils/aes/AESCommonXXF3.h>
 
 #include <ti/devices/DeviceFamily.h>
-#if (DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX)
+#if ((DeviceFamily_PARENT != DeviceFamily_PARENT_CC35XX) && (DeviceFamily_PARENT != DeviceFamily_PARENT_CC37XX))
     #include DeviceFamily_constructPath(driverlib/aes.h)
 #endif
 
@@ -129,7 +129,7 @@ typedef struct
     uint8_t macLength;
     uint8_t nonceLength;
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
     uint8_t KeyStore_keyingMaterial[AESCommonXXF3_256_KEY_LENGTH_BYTES];
     uint8_t inputFinalBlock[AES_BLOCK_SIZE];
     uint8_t aadFinalBlock[AES_BLOCK_SIZE];
@@ -157,7 +157,7 @@ typedef struct
 } AESCCMXXF3_Object;
 
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || \
-    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
+    (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
 /*!
  *  @brief  Function to set the mac for an AES CCM segmented operation.
  *          This API needs to be called only when the subsequent #AESCCM_addData() operation is processing all of the

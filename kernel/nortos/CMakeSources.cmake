@@ -56,6 +56,14 @@ set(SOURCES_CC27XXX20_NS ${SOURCES_LPF3} dpl/HwiPCC27XX_nortos.c dpl/PowerCC27XX
                          startup/startup_cc27xx_${TI_TOOLCHAIN_NAME}.c
 )
 
+set(SOURCES_CC274X_CC276X ${SOURCES_LPF3} dpl/HwiPCC27XX_nortos.c dpl/PowerCC27XX_nortos.c
+                          startup/startup_cc274x_cc276x_${TI_TOOLCHAIN_NAME}.c
+)
+
+set(SOURCES_CC274X_CC276X_NS ${SOURCES_LPF3} dpl/HwiPCC27XX_nortos.c dpl/PowerCC27XX_nortos.c
+                             startup/startup_cc274x_cc276x_${TI_TOOLCHAIN_NAME}.c
+)
+
 set(SOURCES_CC283X ${SOURCES_COMMON} dpl/ClockPLPF3_nortos.c dpl/QueueP_nortos.c dpl/HwiPCC283X_nortos.c
                    dpl/PowerCC283X_nortos.c startup/startup_cc283x_${TI_TOOLCHAIN_NAME}.c
 )

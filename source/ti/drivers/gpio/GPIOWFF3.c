@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025, Texas Instruments Incorporated
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -69,15 +69,33 @@ extern const uint_least8_t GPIO_pinUpperBound;
 /* The size of each IO region in IOMUX id 4KB */
 #define IOMUX_IO_REGION_SIZE (4096U)
 
-#define IOMUX_CFG_ADDR(index) \
-    (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2CFG - IOMUX_O_GPIO2CFG))
-#define IOMUX_PULLCTL_ADDR(index) \
-    (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2PCTL - IOMUX_O_GPIO2CFG))
-#define IOMUX_CTL_ADDR(index) \
-    (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2CTL - IOMUX_O_GPIO2CFG))
-#define IOMUX_EVTCTL_ADDR(index) \
-    (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2ECTL - IOMUX_O_GPIO2CFG))
-#define IOMUX_PORTCFG_ADDR(index) (IOMUX_BASE + IOMUX_O_SCLKIPCFG + ((index) << 2))
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+
+    #define IOMUX_CFG_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2CFG - IOMUX_O_GPIO2CFG))
+    #define IOMUX_PULLCTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2PCTL - IOMUX_O_GPIO2CFG))
+    #define IOMUX_CTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2CTL - IOMUX_O_GPIO2CFG))
+    #define IOMUX_EVTCTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_SCLKICFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO2ECTL - IOMUX_O_GPIO2CFG))
+    #define IOMUX_PORTCFG_ADDR(index) (IOMUX_BASE + IOMUX_O_SCLKIPCFG + ((index) << 2))
+
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+
+    #define IOMUX_CFG_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_LFXTNCFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO3CFG - IOMUX_O_GPIO3CFG))
+    #define IOMUX_PULLCTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_LFXTNCFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO3PCTL - IOMUX_O_GPIO3CFG))
+    #define IOMUX_CTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_LFXTNCFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO3CTL - IOMUX_O_GPIO3CFG))
+    #define IOMUX_EVTCTL_ADDR(index) \
+        (IOMUX_BASE + IOMUX_O_LFXTNCFG + ((index)*IOMUX_IO_REGION_SIZE) + (IOMUX_O_GPIO3ECTL - IOMUX_O_GPIO3CFG))
+    #define IOMUX_PORTCFG_ADDR(index) (IOMUX_BASE + IOMUX_O_LFXTNPCFG + ((index) << 2))
+
+#else
+    #error Unsupported DeviceFamily
+#endif
 
 /*
  *  ======== GPIO_clearInt ========
@@ -94,7 +112,7 @@ void GPIO_clearInt(uint_least8_t index)
     registerAddr = IOMUX_EVTCTL_ADDR(index);
 
     key = HwiP_disable();
-    HWREG(registerAddr) |= IOMUX_GPIO2ECTL_CLR;
+    HWREG(registerAddr) |= IOMUX_GPIO3ECTL_CLR;
     HwiP_restore(key);
 }
 
@@ -197,7 +215,7 @@ void GPIO_hwiIntFxn(uintptr_t arg)
 
         /* Clear event */
         key = HwiP_disable();
-        HWREG(IOMUX_EVTCTL_ADDR(flagIndex)) |= IOMUX_GPIO2ECTL_CLR;
+        HWREG(IOMUX_EVTCTL_ADDR(flagIndex)) |= IOMUX_GPIO3ECTL_CLR;
         HwiP_restore(key);
 
         if (GPIO_config.callbacks[flagIndex] != NULL)
@@ -216,7 +234,7 @@ void GPIO_hwiIntFxn(uintptr_t arg)
 
         /* Clear event */
         key = HwiP_disable();
-        HWREG(IOMUX_EVTCTL_ADDR(flagIndex + 32)) |= IOMUX_GPIO2ECTL_CLR;
+        HWREG(IOMUX_EVTCTL_ADDR(flagIndex + 32)) |= IOMUX_GPIO3ECTL_CLR;
         HwiP_restore(key);
 
         if (GPIO_config.callbacks[flagIndex + 32] != NULL)
@@ -294,7 +312,7 @@ uint_fast8_t GPIO_read(uint_least8_t index)
 
     ctlRegAddr = IOMUX_CTL_ADDR(index);
 
-    return (HWREG(ctlRegAddr) & IOMUX_GPIO2CTL_PADVAL_M) >> IOMUX_GPIO2CTL_PADVAL_S;
+    return (HWREG(ctlRegAddr) & IOMUX_GPIO3CTL_PADVAL_M) >> IOMUX_GPIO3CTL_PADVAL_S;
 }
 
 /*
@@ -417,7 +435,7 @@ void GPIO_toggle(uint_least8_t index)
     /* Protect read-modify-write operation to toggle GPIO. */
     key       = HwiP_disable();
     tmpCtlReg = HWREG(ctlRegAddr);
-    tmpCtlReg ^= IOMUX_GPIO2CTL_OUT;
+    tmpCtlReg ^= IOMUX_GPIO3CTL_OUT;
     GPIO_setCtlReg(ctlRegAddr, tmpCtlReg);
     HwiP_restore(key);
 }
@@ -441,8 +459,8 @@ void GPIO_write(uint_least8_t index, unsigned int value)
     /* Protect read-modify-write operation to write to GPIO. */
     key       = HwiP_disable();
     tmpCtlReg = HWREG(ctlRegAddr);
-    tmpCtlReg &= ~IOMUX_GPIO2CTL_OUT_M;
-    tmpCtlReg |= (value & 0x1) << IOMUX_GPIO2CTL_OUT_S;
+    tmpCtlReg &= ~IOMUX_GPIO3CTL_OUT_M;
+    tmpCtlReg |= (value & 0x1) << IOMUX_GPIO3CTL_OUT_S;
     GPIO_setCtlReg(ctlRegAddr, tmpCtlReg);
     HwiP_restore(key);
 }
@@ -467,10 +485,11 @@ uint32_t GPIO_getMux(uint_least8_t index)
     cfgRegAddr     = IOMUX_CFG_ADDR(index);
 
     /* Read mux settings */
-    mux = (HWREG(portcfgRegAddr) & IOMUX_GPIO2PCFG_IOSEL_M) >> IOMUX_GPIO2PCFG_IOSEL_S;
+    mux = (HWREG(portcfgRegAddr) & IOMUX_GPIO3PCFG_IOSEL_M) >> IOMUX_GPIO3PCFG_IOSEL_S;
 
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) /* This feature is not currently supported on CC37XX */
     /* Check if analog switch is controlled by software */
-    swControlledAnalogSwitch = (HWREG(cfgRegAddr) & IOMUX_GPIO2CFG_ANASWOVREN_M) >> IOMUX_GPIO2CFG_ANASWOVREN_S;
+    swControlledAnalogSwitch = (HWREG(cfgRegAddr) & IOMUX_GPIO3CFG_ANASWOVREN_M) >> IOMUX_GPIO3CFG_ANASWOVREN_S;
 
     /* If analog switch is not controlled by software, it is controlled by the
      * analog IP, and it is assumed that the IO is muxed to the analog IP
@@ -479,6 +498,7 @@ uint32_t GPIO_getMux(uint_least8_t index)
     {
         mux |= GPIOWFF3_MUX_ANALOG_INTERNAL;
     }
+#endif
 
     return mux;
 }
@@ -521,7 +541,7 @@ int_fast16_t GPIO_setConfigAndMux(uint_least8_t index, GPIO_PinConfig pinConfig,
     tmpPullctlCfgReg = (pinConfig & GPIOWFF3_CFG_PULLCTL_M) >> GPIOWFF3_CFG_PULLCTL_S;
     tmpCtlReg        = (pinConfig & GPIOWFF3_CFG_CTL_M) >> GPIOWFF3_CFG_CTL_S;
     tmpEvtctlReg     = (pinConfig & GPIOWFF3_CFG_EVTCTL_M) >> GPIOWFF3_CFG_EVTCTL_S;
-    tmpPortcfgReg    = (mux << IOMUX_GPIO2PCFG_IOSEL_S) & IOMUX_GPIO2PCFG_IOSEL_M;
+    tmpPortcfgReg    = (mux << IOMUX_GPIO3PCFG_IOSEL_S) & IOMUX_GPIO3PCFG_IOSEL_M;
 
     /* If the IO is muxed to the analog IP for that IO, then the analog switch
      * must be controlled by the analog IP. If not, the analog switch must be
@@ -530,12 +550,14 @@ int_fast16_t GPIO_setConfigAndMux(uint_least8_t index, GPIO_PinConfig pinConfig,
      * controlled by the analog IP. So the value of tmpCfgReg needs to be
      * changed if the IO is not muxed to the analog IP.
      */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
     if (!(mux & GPIOWFF3_MUX_ANALOG_INTERNAL))
     {
         /* Enable analog switch control override, and set the analog switch to
          * be disabled (open) */
-        tmpCfgReg |= (IOMUX_GPIO2CFG_ANASWOVREN_ENABLE | IOMUX_GPIO2CFG_ANASW_DISABLE);
+        tmpCfgReg |= (IOMUX_GPIO3CFG_ANASWOVREN_ENABLE | IOMUX_GPIO3CFG_ANASW_DISABLE);
     }
+#endif
 
     if (mux == GPIO_MUX_GPIO)
     {
@@ -583,24 +605,25 @@ int_fast16_t GPIO_setConfigAndMux(uint_least8_t index, GPIO_PinConfig pinConfig,
  * To avoid a glitch when any of these fields are set, the value must be set
  * before the "override enable" field is set.
  */
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
 static void GPIO_setCfgReg(uint32_t cfgRegAddr, uint32_t tmpCfgReg)
 {
-    bool enableOverrideOutputPad = (tmpCfgReg & IOMUX_GPIO2CFG_OUTDISOVREN_M) == IOMUX_GPIO2CFG_OUTDISOVREN_ENABLE;
-    bool enableOverrideAnalogSwitchControl = (tmpCfgReg & IOMUX_GPIO2CFG_ANASWOVREN_M) ==
-                                             IOMUX_GPIO2CFG_ANASWOVREN_ENABLE;
+    bool enableOverrideOutputPad = (tmpCfgReg & IOMUX_GPIO3CFG_OUTDISOVREN_M) == IOMUX_GPIO3CFG_OUTDISOVREN_ENABLE;
+    bool enableOverrideAnalogSwitchControl = (tmpCfgReg & IOMUX_GPIO3CFG_ANASWOVREN_M) ==
+                                             IOMUX_GPIO3CFG_ANASWOVREN_ENABLE;
     uint32_t orMask = 0U;
 
     /* If the "override enable" is set, change it to disabled for the first write */
     if (enableOverrideOutputPad)
     {
-        tmpCfgReg &= ~IOMUX_GPIO2CFG_OUTDISOVREN_M;
-        orMask |= IOMUX_GPIO2CFG_OUTDISOVREN_ENABLE;
+        tmpCfgReg &= ~IOMUX_GPIO3CFG_OUTDISOVREN_M;
+        orMask |= IOMUX_GPIO3CFG_OUTDISOVREN_ENABLE;
     }
 
     if (enableOverrideAnalogSwitchControl)
     {
-        tmpCfgReg &= ~IOMUX_GPIO2CFG_ANASWOVREN_M;
-        orMask |= IOMUX_GPIO2CFG_ANASWOVREN_ENABLE;
+        tmpCfgReg &= ~IOMUX_GPIO3CFG_ANASWOVREN_M;
+        orMask |= IOMUX_GPIO3CFG_ANASWOVREN_ENABLE;
     }
 
     /* First write of the config register */
@@ -613,6 +636,32 @@ static void GPIO_setCfgReg(uint32_t cfgRegAddr, uint32_t tmpCfgReg)
         HWREG(cfgRegAddr) = tmpCfgReg;
     }
 }
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+static void GPIO_setCfgReg(uint32_t cfgRegAddr, uint32_t tmpCfgReg)
+{
+    /* TODO: Align this CC35 implementation after register renaming is complete */
+    bool enableOverrideOutputPad = (tmpCfgReg & IOMUX_GPIO3CFG_ODISOVEN_M) == IOMUX_GPIO3CFG_ODISOVEN_ENABLE;
+
+    uint32_t orMask = 0U;
+
+    /* If the "override enable" is set, change it to disabled for the first write */
+    if (enableOverrideOutputPad)
+    {
+        tmpCfgReg &= ~IOMUX_GPIO3CFG_ODISOVEN_M;
+        orMask |= IOMUX_GPIO3CFG_ODISOVEN_ENABLE;
+    }
+
+    /* First write of the config register */
+    HWREG(cfgRegAddr) = tmpCfgReg;
+
+    /* If overrides enabled, set enable and do second write */
+    if (enableOverrideOutputPad)
+    {
+        tmpCfgReg |= orMask;
+        HWREG(cfgRegAddr) = tmpCfgReg;
+    }
+}
+#endif
 
 /*
  *  ======== GPIO_setCtlReg ========
@@ -623,12 +672,22 @@ static void GPIO_setCfgReg(uint32_t cfgRegAddr, uint32_t tmpCfgReg)
  */
 static void GPIO_setCtlReg(uint32_t ctlRegAddr, uint32_t tmpCtlReg)
 {
-    bool enableOverrideOut = tmpCtlReg & IOMUX_GPIO2CTL_OUTOVREN_ENABLE;
+    bool enableOverrideOut = tmpCtlReg & IOMUX_GPIO3CTL_OUTOVREN_ENABLE;
+
+#if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
+    /* SLOW_CLOCK_IN is an input-only pad. Its control register only has
+     * read-only fields, so it must not be written.
+     */
+    if (ctlRegAddr == (IOMUX_BASE + IOMUX_O_SCLKICTL))
+    {
+        return;
+    }
+#endif
 
     /* If the "override enable" is set, change it to disabled for the first write */
     if (enableOverrideOut)
     {
-        tmpCtlReg &= ~IOMUX_GPIO2CTL_OUTOVREN_M;
+        tmpCtlReg &= ~IOMUX_GPIO3CTL_OUTOVREN_M;
     }
 
     /* Firs write of the control register */
@@ -637,7 +696,7 @@ static void GPIO_setCtlReg(uint32_t ctlRegAddr, uint32_t tmpCtlReg)
     /* If overrides enabled, set enable and do second write */
     if (enableOverrideOut)
     {
-        tmpCtlReg |= IOMUX_GPIO2CTL_OUTOVREN_ENABLE;
+        tmpCtlReg |= IOMUX_GPIO3CTL_OUTOVREN_ENABLE;
         HWREG(ctlRegAddr) = tmpCtlReg;
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, Texas Instruments Incorporated
+ * Copyright (c) 2023-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -111,7 +111,6 @@
  * The WFF3 I2C driver currently does not support:
  *  - Multi-controller mode
  *  - I2C target mode
- *  - DMA operation
  *
  ******************************************************************************
  */
@@ -189,12 +188,18 @@ typedef struct
      *  The higher the number, the higher the priority.
      */
     uint32_t swiPriority;
+    uint32_t rxDmaChannel;       /*!< DMA RX channel number */
+    uint32_t txDmaChannel;       /*!< DMA TX channel number */
+    uint32_t minDmaTransferSize; /*!< Minimum transfer size for DMA based
+                                  *   transfer */
     /* SDA pin index and mux */
     uint8_t sdaPin;
     uint8_t sdaPinMux;
     /* SCL pin index and mux */
     uint8_t sclPin;
     uint8_t sclPinMux;
+    uint8_t rxChannelEvtMux; /*!< DMA event mux ID for RX channel */
+    uint8_t txChannelEvtMux; /*!< DMA event mux ID for TX channel */
 } I2CWFF3_HWAttrs;
 
 /*!
@@ -221,6 +226,18 @@ typedef struct
     /* I2C power notification */
     void *i2cPostFxn;
     Power_NotifyObj i2cPostObj;
+
+    /* Length of the in-flight TX/RX DMA job. writeBuf/readBuf are only
+     * advanced on the TX_DONE/RX_DONE that ends the matching HW burst.
+     */
+    uint32_t txDmaJobSize;
+    uint32_t rxDmaJobSize;
+
+    /* Per-transaction DMA mode flags, set by I2CSupport_primeTransfer()
+     * based on writeCount/readCount vs HWAttrs minDmaTransferSize.
+     */
+    bool txUseDma;
+    bool rxUseDma;
 } I2CWFF3_Object;
 
 #ifdef __cplusplus

@@ -364,6 +364,7 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/I2C",
                         "/ti/drivers/I2CTarget",
                         "/ti/drivers/I2S",
+                        "/ti/drivers/PDM",
                         "/ti/drivers/ITM",
                         "/ti/drivers/SPI",
                         "/ti/drivers/UART2"
@@ -486,6 +487,52 @@ if (deviceId.match(/CC13.4|CC26.4|CC2653/)) {
                         "/ti/drivers/SD"
                     ]
                 },
+                {
+                    "displayName": "TI Driver Apps",
+                    "description": "TI Drivers Apps Configuration",
+                    "modules": [
+                        "/ti/drivers/apps/Button",
+                        "/ti/drivers/apps/LED"
+                    ]
+                }
+            ]
+        }
+    ];
+} else if (deviceId.match(/CC37.*/)) {
+    /* CC37XX */
+    topModules = [
+        {
+            displayName: displayName,
+            description: description,
+            modules: [
+                "/ti/display/Display",
+                "/ti/drivers/Board",
+                // "/ti/drivers/Capture",
+                "/ti/drivers/DMA",
+                "/ti/drivers/GPIO",
+                //"/ti/drivers/GPTimer",
+                "/ti/drivers/Power"
+                //"/ti/drivers/PWM",
+                //"/ti/drivers/Watchdog"
+            ],
+            "categories": [
+                {
+                    "displayName": "Serial Interfaces",
+                    "description": "Data Transmission on a Wire",
+                    "modules": [
+                        //"/ti/drivers/I2C",
+                        //"/ti/drivers/ITM",
+                        //"/ti/drivers/SPI",
+                        "/ti/drivers/UART2"
+                    ]
+                },
+                // {
+                //     "displayName": "Analog/Digital Conversion",
+                //     "description": "Signal Transformation",
+                //     "modules": [
+                //         "/ti/drivers/ADC"
+                //     ]
+                // },
                 {
                     "displayName": "TI Driver Apps",
                     "description": "TI Drivers Apps Configuration",

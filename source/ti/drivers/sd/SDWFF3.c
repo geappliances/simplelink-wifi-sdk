@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Texas Instruments Incorporated
+ * Copyright (c) 2025-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -373,7 +373,7 @@ void SDWFF3_init(SD_Handle handle)
 /*
  *  ======== SDWFF3_open ========
  */
-SD_Handle SDWFF3_open(SD_Handle handle, SD_Params *params)
+SD_Handle SDWFF3_open(SD_Handle handle, const SD_Params *params)
 {
     SDWFF3_param     = (SDWFF3_Param *)params;
     SDWFF3_hwAttrs_P = (SDWFF3_HwAttrs *)handle->hwAttrs;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015-2025, Texas Instruments Incorporated
+ * Copyright (c) 2015-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -1132,7 +1132,7 @@ extern void I2S_init(void);
  *  @sa     I2S_init()
  *  @sa     I2S_close()
  */
-extern I2S_Handle I2S_open(uint_least8_t index, I2S_Params *params);
+extern I2S_Handle I2S_open(uint_least8_t index, const I2S_Params *params);
 
 /*!
  *  @brief  Function to initialize the I2S_Params struct to its defaults

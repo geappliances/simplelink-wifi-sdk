@@ -156,6 +156,7 @@ void utilsDumpHex(const uint8_t *apBuff,
     if (NULL == apBuff)
     {
         GTRACE(GRP_DRIVER_CC33_DUMP, "ERROR: NULL buffer");
+        return;
     }
 
     lines = aLen / 8;
@@ -957,19 +958,22 @@ void getPeerRates(cmeScanCandidateDesc_t *apCandidateDesc,
         pNextIe += pEleHdr->eleLen + sizeof(dot11_eleHdr_t);
     }
 
-    if (NULL == pRatesEleHdr)
+    // Rates bit map
+    basicRateBM = 0;
+    supportedRateBM = 0;
+
+    if (NULL != pRatesEleHdr)
+    {
+        basicRateBM = convertBasicRatesIeToBitmap(pRatesEleHdr);
+
+        pRatesIe = (uint8_t *) pRatesEleHdr + sizeof(dot11_eleHdr_t);
+        supportedRateBM = convertNetRatesToBitmap(pRatesIe, pRatesEleHdr->eleLen);
+    }
+    else
     {
         GTRACE(GRP_GENERAL_ERROR, "ERROR: peer rates IE is missing");
-
-        apLinkRates->basicRatesBM = 0;
-        apLinkRates->supportedRatesBM = 0;
+        // basicRateBM and supportedRateBM stay 0
     }
-
-    // Rates bit map
-    basicRateBM = convertBasicRatesIeToBitmap(pRatesEleHdr);
-
-    pRatesIe = (uint8_t *) pRatesEleHdr + sizeof(dot11_eleHdr_t);
-    supportedRateBM = convertNetRatesToBitmap(pRatesIe, pRatesEleHdr->eleLen);
 
     // Extended rates bit map
     if (NULL != pExtRatesEleHdr)

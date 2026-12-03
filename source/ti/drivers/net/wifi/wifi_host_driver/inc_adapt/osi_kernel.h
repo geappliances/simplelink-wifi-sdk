@@ -695,6 +695,8 @@ OsiReturnVal_e osi_SyncObjClear(OsiSyncObj_t* pSyncObj);
  * @return OsiReturnVal_e The return value of the function.
  */
 OsiReturnVal_e osi_LockObjCreate(OsiLockObj_t* pLockObj);
+OsiReturnVal_e osi_LockObjRecursiveCreate(OsiLockObj_t* pLockObj);
+
 
 /**
  * @brief Deletes a locking object.
@@ -704,6 +706,8 @@ OsiReturnVal_e osi_LockObjCreate(OsiLockObj_t* pLockObj);
  * @return OsiReturnVal_e The return value of the function.
  */
 OsiReturnVal_e osi_LockObjDelete(OsiLockObj_t* pLockObj);
+OsiReturnVal_e osi_LockObjRecursiveDelete(OsiLockObj_t* pLockObj);
+
 
 /**
  * @brief Locks a locking object.
@@ -716,6 +720,8 @@ OsiReturnVal_e osi_LockObjDelete(OsiLockObj_t* pLockObj);
  * @return OsiReturnVal_e The return value of the function.
  */
 OsiReturnVal_e osi_LockObjLock(OsiLockObj_t* pLockObj, OsiTime_t Timeout);
+OsiReturnVal_e osi_LockObjRecursiveLock(OsiLockObj_t* pLockObj, OsiTime_t Timeout);
+
 
 /**
  * @brief Unlocks a locking object.
@@ -725,6 +731,8 @@ OsiReturnVal_e osi_LockObjLock(OsiLockObj_t* pLockObj, OsiTime_t Timeout);
  * @return OsiReturnVal_e The return value of the function.
  */
 OsiReturnVal_e osi_LockObjUnlock(OsiLockObj_t* pLockObj);
+OsiReturnVal_e osi_LockObjRecursiveUnlock(OsiLockObj_t* pLockObj);
+
 
 
 /*******************************************************************************
@@ -1115,6 +1123,19 @@ void os_free(void *ptr);
 #ifndef os_memcpy
 #define os_memcpy(d, s, n) (memcpy((d), (s), (n)))
 #endif
+
+/**
+ * volatile_memcpy - Copy from volatile-qualified shared memory
+ * @dst: Destination buffer (non-volatile, normal SRAM)
+ * @src: Source buffer in volatile shared memory (e.g. FW/host shared region)
+ * @n:   Number of bytes to copy
+ *
+ * memcpy() strips volatile on the source pointer, allowing the compiler to use
+ * wide load instructions that may capture a torn view of concurrent FW writes.
+ * This function reads src one byte at a time via a volatile pointer to prevent
+ * that, then assembles bytes into 32-bit words before writing dst for efficiency.
+ */
+void volatile_memcpy(void *dst, const volatile void *src, size_t n);
 
 
 /**

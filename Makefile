@@ -1,10 +1,21 @@
 include imports.mak
 
+# ARM_LLVM_INSTALL_DIR replaced TICLANG_ARMCOMPILER in ticlang 5.1.1. Keep both
+# in sync so older imports.mak files (TICLANG_ARMCOMPILER only) still work and
+# components that read the old name (e.g. erpc) see the same toolchain. An
+# explicitly empty value (used to disable the build) counts as set.
+ifeq ($(origin ARM_LLVM_INSTALL_DIR),undefined)
+ARM_LLVM_INSTALL_DIR := $(TICLANG_ARMCOMPILER)
+endif
+ifeq ($(origin TICLANG_ARMCOMPILER),undefined)
+TICLANG_ARMCOMPILER := $(ARM_LLVM_INSTALL_DIR)
+endif
+
 # Parallelisation is handled inside cmake --build
 .NOTPARALLEL:
 
 # These variables need to be environment variables for CMake
-export TICLANG_ARMCOMPILER
+export ARM_LLVM_INSTALL_DIR
 export GCC_ARMCOMPILER
 export IAR_ARMCOMPILER
 
@@ -13,7 +24,7 @@ GENERATOR="Unix Makefiles"
 build: build-ticlang build-gcc build-iar build-sdk-specific
 
 build-ticlang:
-ifdef TICLANG_ARMCOMPILER
+ifdef ARM_LLVM_INSTALL_DIR
 	@ $(CMAKE) -G$(GENERATOR) . -B build/ticlang --log-level=VERBOSE
 	@ $(CMAKE) --build build/ticlang
 	@ $(CMAKE) --install build/ticlang

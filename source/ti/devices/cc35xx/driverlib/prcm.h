@@ -71,14 +71,56 @@ extern "C" {
 
 //*****************************************************************************
 //
-//! \brief Enables and configures the LFXT
+//! \brief Enables the LFXT module
 //!
-//! This function sests the external crystal oscillator as the LFCLK source.
+//! The LFXT needs time to settle after it is enabled. The caller must wait
+//! for the worst-case settling time of 500 ms before selecting it as the
+//! LFCLK source with PRCMUseExternalLfClock().
+//!
+//! \pre PRCMSetLFXTTrims() must be called before this function.
 //!
 //! \return None
+//!
+//! \sa PRCMSetLFXTTrims()
 //
 //*****************************************************************************
 extern void PRCMEnableLFXT(void);
+
+//*****************************************************************************
+//
+//! \brief Bypasses the LFXT and uses an external slow clock
+//!
+//! This function bypasses the LFXT oscillator core, so that an external
+//! square wave on the SLOW_CLOCK_IN pin is forwarded as the LFXT/EXT/XTAL
+//! signal.
+//!
+//! \return None
+//!
+//! \sa PRCMSlowClockStatusGood()
+//
+//*****************************************************************************
+__STATIC_INLINE void PRCMBypassLFXT(void)
+{
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFXTCTL) |= PRCM_AON_LFXTCTL_BYPASS;
+}
+
+//*****************************************************************************
+//
+//! \brief Selects External Clock as LFCLK source
+//!
+//! This function selects the external clock source as the LFCLK source,
+//! either LFXT or External Clock, depending on if PRCMBypassLFXT() has been
+//! called or not.
+//!
+//! \return None
+//!
+//! \sa PRCMSetSlowClockGood()
+//
+//*****************************************************************************
+__STATIC_INLINE void PRCMUseExternalLfClock(void)
+{
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) |= PRCM_AON_SCLKCTL_LFOSCSEL;
+}
 
 //*****************************************************************************
 //
@@ -89,19 +131,27 @@ extern void PRCMEnableLFXT(void);
 //! \return None
 //
 //*****************************************************************************
-extern void PRCMDisableLFOSC(void);
+__STATIC_INLINE void PRCMDisableLFOSC(void)
+{
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_LFOSC) |= PRCM_AON_LFOSC_OVOSCSTOPEN;
+}
 
 //*****************************************************************************
 //
-//! \brief Sets the 'LFXT GOOD' bit
+//! \brief Sets the LFCLK 'GOOD' bit
 //!
-//! When the software has properly configured LFXT, this function tells the HW that
-//! the LFXT is operational.
+//! When the software has properly configured the LFCLK source, this function
+//! enables the LFCLK output and tells the HW that the LFCLK is operational.
 //!
 //! \return None
+//!
+//! \sa PRCMUseExternalLfClock(), PRCMSelectPLL32(), PRCMSlowClockStatusGood()
 //
 //*****************************************************************************
-extern void PRCMSetLFXTGood(void);
+__STATIC_INLINE void PRCMSetSlowClockGood(void)
+{
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) |= PRCM_AON_SCLKCTL_GOOD;
+}
 
 //*****************************************************************************
 //
@@ -109,34 +159,44 @@ extern void PRCMSetLFXTGood(void);
 //!
 //! Sets the LFXT ITRIM and RTRIM values.
 //!
+//! \param iTrim is the value written to the IBIASITRIM field, saturated to
+//! the field width.
+//!
 //! \return None
 //
 //*****************************************************************************
-extern void PRCMSetLFXTTrims(void);
+extern void PRCMSetLFXTTrims(uint32_t iTrim);
 
 //*****************************************************************************
 //
 //! \brief Reads the status of the 'Detection GOOD' bit
 //!
-//! Get the status of the LFXT/EXT/XTAL.
+//! Get the status of the slow clock (LFXT/EXT/XTAL) detection.
 //!
-//! \return Returns \c true if the HW has detected 5 clock cycles from LFXT
+//! \return Returns \c true if the HW has detected a good slow clock
 //! and returns \c false otherwise
 //
 //*****************************************************************************
-extern bool PRCMLFXTStatusGood(void);
+__STATIC_INLINE bool PRCMSlowClockStatusGood(void)
+{
+    return (HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) & PRCM_AON_SCLKCTL_DETGOOD_M) == PRCM_AON_SCLKCTL_DETGOOD;
+}
 
 //*****************************************************************************
 //
-//! \brief Select LFXT as LFCLK source
+//! \brief Select PLL32 as LFCLK source
 //!
-//! This function configures the HW to use LFXT/EXT/XTAL signal
-//! as source for the LFCLK
+//! This function selects the 32 kHz clock derived from the SOC PLL (PLL32)
+//! as source for the LFCLK. PLL32 is only available while the device is
+//! active.
 //!
 //! \return None
 //
 //*****************************************************************************
-extern void PRCMSelectLFXT(void);
+__STATIC_INLINE void PRCMSelectPLL32(void)
+{
+    HWREG(PRCM_AON_BASE + PRCM_AON_O_SCLKCTL) |= PRCM_AON_SCLKCTL_P32CLKSEL;
+}
 
 #ifdef __cplusplus
 }

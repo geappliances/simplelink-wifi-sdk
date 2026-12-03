@@ -1093,7 +1093,7 @@ typedef union heMuEdcaAcParams_s
         unsigned int          aifsn                  : 4 ; // bits: [ 3:   0 ]
         unsigned int          acm                    : 1 ; // bits: [ 4:   4 ]
         unsigned int          aci                    : 2 ; // bits: [ 6:   5 ]
-        unsigned int          reserved               : 1 ; // bits: [ 7:   6 ]
+        unsigned int          reserved               : 1 ; // bits: [ 7:   7 ]
         unsigned int          eCWmin                 : 4 ; // bits: [ 3:   0 ]
         unsigned int          eCWmax                 : 4 ; // bits: [ 7:   4 ]
         unsigned int          muEcaTimer             : 8 ; // bits: [ 7:   0 ]

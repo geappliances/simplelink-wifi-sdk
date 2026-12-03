@@ -570,8 +570,8 @@ EIP130_MailboxCanWriteToken(
 #ifdef EIP130_PERFORM_CRC24_OK_CHECK
 #if (DeviceFamily_PARENT == DeviceFamily_PARENT_CC27XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC23X1)
                 ((*ModuleStatus & BIT_9) == 0U) ||
-#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX)
-                /* No additional check for CC35XX.*/
+#elif (DeviceFamily_PARENT == DeviceFamily_PARENT_CC35XX) || (DeviceFamily_PARENT == DeviceFamily_PARENT_CC37XX)
+                /* No additional check for WFF3 */
 #else
     #error "Device family not currently supported"
 #endif

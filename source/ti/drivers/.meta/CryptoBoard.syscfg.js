@@ -44,6 +44,9 @@ let Common = system.getScript("/ti/drivers/Common.js");
 /* get device ID */
 let deviceId = system.deviceData.deviceId;
 
+/* Device families with an mbedTLS library (mbedtls_<family>.a) */
+const MBEDTLS_FAMILIES = ["cc23x1r10", "cc27xxx10", "cc27xxx20", "cc35xx"];
+
 /*
  *  ======== getLinkerDefs ========
  */
@@ -73,15 +76,6 @@ function getLinkerDefs()
                 }
             );
         }
-        else
-        {
-            linkerDefs.push(
-                {
-                    "name": "KEYSTORE_BASE",
-                    "value": ""
-                },
-            );
-        }
     }
 
     return linkerDefs;
@@ -98,6 +92,11 @@ function getLibs(mod)
     /* Get device information from DriverLib */
     var DriverLib = system.getScript("/ti/devices/DriverLib");
     let family = DriverLib.getAttrs(devId).libName;
+
+    /* TODO: Remove this when adding real CC37 support */
+    if (family == "cc37xx") {
+        family = "cc35xx";
+    }
 
     /* Get toolchain specific information from GenLibs */
     let GenLibs = system.getScript("/ti/utils/build/GenLibs");
@@ -136,7 +135,7 @@ function getLibs(mod)
     let libs = [];
 
     var mbedtls_crypto_suffix = "";
-    if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
+    if (family.match(/cc27/) || family.match(/cc3(5|7)/) || family.match(/cc23.1/)) {
         if (system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"]) {
             let keystoreModule = system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"];
             let inst = keystoreModule.$static;
@@ -192,13 +191,13 @@ function getLibs(mod)
 
     if (system.modules["/ti/drivers/CryptoBoard"]) {
         /* Add dependency on HSMDDK library for CC27XX, CC35XX and CC23X1 */
-        if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
+        if (family.match(/cc27/) || family.match(/cc3(5|7)/) || family.match(/cc23.1/)) {
             linkOpts.deps.push("/third_party/hsmddk");
         }
     }
 
     /* For HSM-enabled devices, determine which mbedTLS library to use for PSA implementation. */
-    if (family.match(/cc27/) || family.match(/cc35/) || family.match(/cc23.1/)) {
+    if (family.match(/cc27/) || family.match(/cc3(5|7)/) || family.match(/cc23.1/)) {
         /* Add PSA implementation only if PSA/KeyStore module is present */
         if (system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"]){
             let keystoreModule = system.modules["/ti/drivers/CryptoKeyKeyStore_PSA"];
@@ -207,7 +206,14 @@ function getLibs(mod)
              * SW Crypto cannot be enabled when TrustZone is enabled.
              */
             if (inst.useSWCrypto && !system.modules["/ti/utils/TrustZone"]) {
-                libs.push(libPath("third_party/mbedtls/ti", "mbedtls.a"));
+                /* mbedTLS embeds the TI PSA types by value, so the library must be built for this
+                 * family. Fail here rather than with a missing library at link time.
+                 */
+                if (!MBEDTLS_FAMILIES.includes(family)) {
+                    throw Error("getLibs: SW Crypto is not supported for device family ('" + family +
+                                "') for deviceId '" + devId + "'");
+                }
+                libs.push(libPath("third_party/mbedtls/ti", "mbedtls_" + family + ".a"));
             }
         }
     }
@@ -231,8 +237,8 @@ function addStaticModules(inst)
         /* LAES engine requires AES CommonXXF3 module */
         forcedModules.push(["cryptoutils/aes/AESCommonXXF3"]);
     }
-    if (deviceId.match(/CC35/)) {
-        /* HSM module provides PSRAM bounce buffer configuration for CC35xx */
+    if (deviceId.match(/CC3(5|7)/)) {
+        /* HSM module provides PSRAM bounce buffer configuration for WFF3 */
         forcedModules.push("HSM");
     }
     return Common.autoForceModules(forcedModules)();

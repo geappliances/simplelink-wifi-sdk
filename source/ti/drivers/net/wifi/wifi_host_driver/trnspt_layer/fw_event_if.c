@@ -115,7 +115,7 @@ ETxnStatus FwEvent_SmReadIntrInfo (TFwEvent *pFwEvent)
      *
      * Note: This structure actually includes two separate areas in the FW:
      *          1) Interrupt-Status register - a 32 bit register (clear on read).
-     *          2) FW-Status structure - 64 bytes memory area
+     *          2) FW-Status structure - sizeof(FwStatus_t) bytes (includes txResultQueue[108])
      *       The two areas are read in a single transaction thanks to a special memory
      *           partition that maps them as contiguous memory.
      */

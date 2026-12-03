@@ -31,7 +31,7 @@ This section will briefly explain the steps needed to setup and use the logger
 tool. For more details about each transport/output module, please refer to their
 respective sections in this document.
 
-Install Python (3.10.12) from [**python.org**][python-web], and if you want to
+Install Python (3.12.03) from [**python.org**][python-web], and if you want to
 use the Wireshark output module, install the application from
 [**wireshark.org**][wireshark-web].
 
@@ -42,10 +42,10 @@ Python install is not affected, or it can simply be installed to the global
 Python library.
 
 __NOTE:__ If you have several versions of Python installed, it is important that
-the tilogger is run with the correct version (3.10). On Windows, this can be
+the tilogger is run with the correct version (3.12). On Windows, this can be
 controlled via the py launcher. To see a list of installed versions, run `py
 -0p`. The instructions below will assume there are multiple versions available,
-but will also work if only 3.10 is available.
+but will also work if only 3.12 is available.
 
 The following commands must be run from `<SDK_INSTALL_DIR>/tools/log/tiutils/`.
 
@@ -53,7 +53,7 @@ The following commands must be run from `<SDK_INSTALL_DIR>/tools/log/tiutils/`.
 
 ```powershell
 # Create a virtualenv (local copy of python + packages)
-$ py -3.10 -m venv .venv
+$ py -3.12 -m venv .venv
 # Activate virtualenv.
 $ .\.venv\Scripts\activate.ps1 (or .bat)
 ```
@@ -85,7 +85,7 @@ If you wish to install the tilogger tool globally, use the following command
 
 ```powershell
 # Install the tilogger tool globally
-$ py -3.10 -m pip install [--proxy yourproxy.com] -r requirements.txt
+$ py -3.12 -m pip install [--proxy yourproxy.com] -r requirements.txt
 ```
 
 If you install globally, `python` must be available on PATH for these scripts to

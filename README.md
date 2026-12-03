@@ -7,25 +7,19 @@ comprehensive software package for developing 2.4 GHz applications.
 The WIFI SDK delivers components that enable engineers to develop applications
 on the Texas Instruments CC35xx Wi-Fi and BLE combo MCU devices. 
 
-This is version 10.20.00.39 of the SimpleLink Wi-Fi SDK.
+This is version 10.30.00.18 of the SimpleLink Wi-Fi SDK.
 
 ## What's New
 
-  - BL3
-  - IPv6
-  - P2P
-  - P2P aGo
-  - P2P and 802.11r certified
-  - Reading Application OTP
-  - PSRAM driver support
-  - STA role only mode
-  - Wi-Fi direct MR support STA-aGo
-  - PDM Driver Support
-  - SHA3 Driver
-  - Multi-Key Chaining
-  - AP TX Power
-  - Added Power\_Reset() API
-  - (BETA) Added support for Vendor + Wi-Fi firmware bundle
+  - Boya 3V Flash Support
+  - CC35xxE Module Beta Support
+  - Wi-Fi scan in Ap role
+  - BLE Repeat Pairing
+  - Optional UDID parameter to enable distributed PLT manufacturing
+  - PLT activation programming improvements
+  - OTA version downgrade in non-production scenarios
+  - BL2 memory consumption improvements
+  - Preliminary CC35xxEG device support
 ## About this Repository
 
 Although TI also offers this SDK via [a classic
@@ -45,7 +39,7 @@ it available as a Git repository to cater to various use cases:
 * **Simplified workflow for rebasing**: Git makes it simpler for you to rebase
   your changes to new releases.
 
-One temporary, notable difference in this WIFI 10.20.00.39 SDK GitHub
+One temporary, notable difference in this WIFI 10.30.00.18 SDK GitHub
 distribution when compared to the classic installer above, is the exclusion of
 the **tools/ble/ble_agent/ble_toolbox/** directory. This has been temporarily
 done as the ble_toolbox executable currently exceeds GitHub's file size limit.
@@ -112,8 +106,8 @@ Dependency download locations:
 
 Please consider creating a post on [TI's E2E forum](https://e2e.ti.com).
 
-[sdk release notes]: https://dev.ti.com/tirex/explore/node?a=ZlChU-m__10.20.00.39&isTheia=false&node=A__ADMjnimJ4C5BfFnmM3X-jg__com.ti.SIMPLELINK_WIFI_SDK__ZlChU-m__10.20.00.39
-[sdk docs]: https://dev.ti.com/tirex/explore/node?a=ZlChU-m__10.20.00.39&isTheia=false&node=A__AHaph7YfvcrVy2cDlmb4sQ__com.ti.SIMPLELINK_WIFI_SDK__ZlChU-m__10.20.00.39
+[sdk release notes]: https://dev.ti.com/tirex/explore/node?a=ZlChU-m__10.30.00.18&isTheia=false&node=A__ADMjnimJ4C5BfFnmM3X-jg__com.ti.SIMPLELINK_WIFI_SDK__ZlChU-m__10.30.00.18
+[sdk docs]: https://dev.ti.com/tirex/explore/node?a=ZlChU-m__10.30.00.18&isTheia=false&node=A__AHaph7YfvcrVy2cDlmb4sQ__com.ti.SIMPLELINK_WIFI_SDK__ZlChU-m__10.30.00.18
 [sysconfig download]: https://www.ti.com/tool/SYSCONFIG
 [ticlang download]: https://www.ti.com/tool/download/ARM-CGT-CLANG
 [gcc download]: https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads

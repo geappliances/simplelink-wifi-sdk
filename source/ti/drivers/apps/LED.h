@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2025, Texas Instruments Incorporated
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -408,7 +408,7 @@ extern void LED_init(void);
  *  @sa      LED_Params_init()
  *  @sa      LED_close()
  */
-LED_Handle LED_open(uint_least8_t index, LED_Params *params);
+LED_Handle LED_open(uint_least8_t index, const LED_Params *params);
 
 /*!
  *  @brief  Function to initialize a #LED_Params struct to its defaults

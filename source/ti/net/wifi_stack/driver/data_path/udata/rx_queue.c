@@ -597,7 +597,7 @@ static void RxQueue_DelBaTxResultCB(TMgmtPktReport *pTxResultInfo)
     uint8_t   uHlid    = pTxResultInfo->desc->link;
 
     /* Validate TID value */
-    if (uTid > MAX_NUM_OF_802_1d_TAGS)
+    if (uTid >= MAX_NUM_OF_802_1d_TAGS)
     {
        //GTRACE(1, "RxQueue_DelBaTxResultCB: FATAL ERROR: Could not get TID from packet's descID. Can't continue!!!\r\n"));
         return;
@@ -709,7 +709,9 @@ static uint32_t RxQueue_CfgRxBaPolicy(TRxQueueBaDataBase *pTidDataBase,
     CommandParamContol_t *cmd = NULL;
     Cfg_t cmdParams;
     RxBaSessionCfg_t baSessionCfg;
-    
+
+    os_memset(&baSessionCfg, 0x0, sizeof(baSessionCfg));
+
     cmd = os_malloc(sizeof(CommandParamContol_t));
     if (cmd == NULL)
     {
@@ -893,14 +895,25 @@ void RxQueue_CloseAllLinkBaSessions(uint8_t uHlid)
 static Bool_e RxQueue_CheckPnReplyAttack(void *pBuffer)
 {
     RxIfDescriptor_t *pRxParams = (RxIfDescriptor_t *)pBuffer;
-    dot11_header_t *pHdr;
-    uint16_t uQosControl;
-    uint8_t *pFrame;
+    dot11_header_t   *pHdr;
+    uint16_t         uQosControl;
+    uint8_t          *pFrame;
+    uint8_t          uFrameTid = 0;
+
+    ti_driver_ifData_t *pDrv = drv_getDriverFromDescriptor(pRxParams);
+
+    /* AP role already removed while its peer links are still being closed:
+     * no driver to deliver to, drop the stale frame (caller frees the buffer). */
+    if ((pDrv == NULL) &&
+        (pRxParams->hlid >= AP_UNICAST_LINK_FIRST) && (pRxParams->hlid <= AP_BROADCAST_LINK))
+    {
+        GTRACE(GRP_DRIVER_CC33, "RxQueue: no driver for AP hlid=%d, drop stale frame", pRxParams->hlid);
+        return TRUE;
+    }
 
     pFrame = RX_BUF_DATA(pBuffer);
     pHdr = (dot11_header_t *)pFrame;
 
-    uQosControl = pHdr->qosControl;
     /*
      * Check if packet has RSN header for PN replay detection 
      * Validate that PN number of the Rx frame higher that last frame with the same key ID
@@ -908,12 +921,15 @@ static Bool_e RxQueue_CheckPnReplyAttack(void *pBuffer)
     if ((pHdr->fc & PROTECTED_BIT_IN_80211HDR)) // Check protected bit on frame control 
     {
         dot11_rsn_header_t *pRsnHdr = NULL;
-        uint8_t uFrameTid = uQosControl & DOT11_QOS_CONTROL_FIELD_TID_BITS;
         uint8_t uFrameHlid = pRxParams->hlid;
 
-        /* Update pointer for RSN header (note: dot11_header_t has qosControl field) */
+        /* Update pointer for RSN header and extract TID.
+         * Non-QoS frames have no TID field; pHdr->qosControl overlaps the CCMP
+         * header at that offset, so uFrameTid must stay 0 (implicit TID for non-QoS). */
         if (IS_QOS_FRAME(*(uint16_t*)pFrame))
         {
+            uQosControl = pHdr->qosControl;
+            uFrameTid = uQosControl & DOT11_QOS_CONTROL_FIELD_TID_BITS;
             pRsnHdr = (dot11_rsn_header_t *)(pFrame + sizeof(dot11_header_t));
         }
         else
@@ -934,9 +950,6 @@ static Bool_e RxQueue_CheckPnReplyAttack(void *pBuffer)
             if (is_broadcast_ether_addr(pHdr->address1) ||
                 is_multicast_ether_addr(pHdr->address1))
             {
-                ti_driver_ifData_t *pDrv;
-
-                pDrv = drv_getDriverFromDescriptor(pRxParams);
                 if (pDrv == NULL)
                 {
                     GTRACE(GRP_DRIVER_CC33, "pDrv is NULL, dropping packet");
@@ -952,9 +965,31 @@ static Bool_e RxQueue_CheckPnReplyAttack(void *pBuffer)
             /* Unicast frame PN test */
             else
             {
+                /* In STA role, drop unicast PMF management frames whose BSSID does
+                 * not match the current AP. An old AP's protected Disassoc arriving
+                 * after a BTM roam carries a high PTK PN that contaminates the new
+                 * AP's data replay counter via the NEW_KEY path, dropping all QoS data.
+                 * Guard is skipped when currBssid is zero (AP role or disconnected). */
+                if ((pHdr->fc & DOT11_FC_TYPE_MASK) == DOT11_FC_TYPE_MGMT)
+                {
+                    if (pDrv != NULL &&
+                        !MAC_EQUAL(pDrv->currBssid, "\x0\x0\x0\x0\x0\x0") &&
+                        !MAC_EQUAL(pHdr->address3, pDrv->currBssid))
+                    {
+                        RX_PRINT("\n\rRxQueue: DROP mgmt from non-curr BSSID hlid=%d fc=0x%x\r\n",
+                               uFrameHlid, pHdr->fc);
+                        return TRUE;
+                    }
+                }
+
                 if ((wlanLinks_CheckLinkPn(uFrameHlid, pRsnHdr, uFrameTid, pRxParams->status & RX_DESC_STATUS_NEW_KEY)) == FALSE)
                 {
                     GTRACE(GRP_DRIVER_CC33, "RxQueue_CheckPnReplyAttack: BAD PN drop unicast packet");
+                    RX_PRINT("\n\rRxQueue PN DROP unicast: hlid=%d tid=%d keyID=%d status=0x%x NEW_KEY=%d\r\n",
+                           uFrameHlid, uFrameTid,
+                           (pRsnHdr->extIVkeyID & KEY_ID_BITS_IN_CCMP) >> KEY_ID_OFFSET_IN_CCMP,
+                           pRxParams->status,
+                           (pRxParams->status & RX_DESC_STATUS_NEW_KEY) ? 1 : 0);
                     return TRUE;
                 }
             }
@@ -1028,13 +1063,18 @@ static uint32_t RxQueue_PassPacket(uint32_t eStatus, void *pBuffer)
  */ 
 static Bool_e CheckBroadcastPn(ti_driver_ifData_t *pDRV, dot11_rsn_header_t *pRsnHdr, uint8_t frameTId, uint32_t uHlid)
 {
-    uint16_t pn0_15 = WPA_GET_LE16 (&(pRsnHdr->pn0));
-    uint32_t pn16_47 = WPA_GET_LE32 (&(pRsnHdr->pn2));
-    uint8_t keyID = ((pRsnHdr->extIVkeyID & KEY_ID_BITS_IN_CCMP) >> KEY_ID_OFFSET_IN_CCMP) - 1;
+    uint8_t pn0_1[sizeof(uint16_t)] = { pRsnHdr->pn0, pRsnHdr->pn1 };
+    uint8_t pn2_5[sizeof(uint32_t)] = { pRsnHdr->pn2, pRsnHdr->pn3, pRsnHdr->pn4, pRsnHdr->pn5 };
+    uint16_t pn0_15  = WPA_GET_LE16(pn0_1);
+    uint32_t pn16_47 = WPA_GET_LE32(pn2_5);
+    uint8_t keyID    = ((pRsnHdr->extIVkeyID & KEY_ID_BITS_IN_CCMP) >> KEY_ID_OFFSET_IN_CCMP) - 1;
 
     HOOK(HOOK_WLAN_LINKS);
 
     if (uHlid >= WLANLINKS_MAX_LINKS)
+        return FALSE;
+
+    if (keyID >= AES_NUM_BROADCAST_KEYS)
         return FALSE;
 
     if (pDRV->broadcastPn[keyID].rxPN32[frameTId] > pn16_47)

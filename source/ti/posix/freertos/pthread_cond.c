@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2022 Texas Instruments Incorporated - http://www.ti.com
+ * Copyright (c) 2016-2026 Texas Instruments Incorporated
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -138,6 +138,13 @@ int pthread_cond_broadcast(pthread_cond_t *cond)
         /* remove from the queue */
         condElem           = (CondElem *)(obj->waitList.next);
         obj->waitList.next = condElem->qElem.next;
+        if (obj->waitList.next != NULL)
+        {
+            obj->waitList.next->prev = &(obj->waitList);
+        }
+
+        /* mark as no longer on the list by linking it to itself */
+        condElem->qElem.next = condElem->qElem.prev = &(condElem->qElem);
 
         /* unblock the thread waiting on the condition variable */
         xSemaphoreGive(condElem->sem);
@@ -207,6 +214,13 @@ int pthread_cond_signal(pthread_cond_t *cond)
         /* remove from the queue */
         elem               = (CondElem *)(obj->waitList.next);
         obj->waitList.next = elem->qElem.next;
+        if (obj->waitList.next != NULL)
+        {
+            obj->waitList.next->prev = &(obj->waitList);
+        }
+
+        /* mark as no longer on the list by linking it to itself */
+        elem->qElem.next = elem->qElem.prev = &(elem->qElem);
 
         /* unblock the thread waiting on the condition variable */
         xSemaphoreGive(elem->sem);
@@ -292,16 +306,24 @@ static int condWait(pthread_cond_obj *cond, pthread_mutex_t *mutex, uint32_t tim
         /* disable the scheduler */
         vTaskSuspendAll();
 
-        if (condElem.qElem.next)
+        /*  A signal may have removed us between the timeout and
+         *  vTaskSuspendAll(). If so, it has already given the semaphore,
+         *  so treat this as a successful wakeup rather than a timeout.
+         *  Removed elements are linked to themselves.
+         */
+        if (condElem.qElem.next != &(condElem.qElem))
         {
-            condElem.qElem.next->prev = condElem.qElem.prev;
+            if (condElem.qElem.next)
+            {
+                condElem.qElem.next->prev = condElem.qElem.prev;
+            }
+            condElem.qElem.prev->next = condElem.qElem.next;
+
+            ret = ETIMEDOUT;
         }
-        condElem.qElem.prev->next = condElem.qElem.next;
 
         /* re-enable the scheduler */
         xTaskResumeAll();
-
-        ret = ETIMEDOUT;
     }
 
     vSemaphoreDelete(condElem.sem);

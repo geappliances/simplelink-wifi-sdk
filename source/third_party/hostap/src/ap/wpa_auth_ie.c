@@ -978,8 +978,12 @@ wpa_validate_wpa_ie(struct wpa_authenticator *wpa_auth,
 	}
 
 #ifdef CONFIG_SAE
+	// TI Compilation
+	/* Reject only when STA is attempting PMKSA caching (auth_alg==Open).
+	 * After a fresh SAE exchange the AP must accept the assoc regardless
+	 * of which (possibly random/unknown) PMKIDs the STA listed. */
 	if (sm->wpa_key_mgmt == WPA_KEY_MGMT_SAE && data.num_pmkid &&
-	    !sm->pmksa) {
+	    !sm->pmksa && sm->auth_alg == WLAN_AUTH_OPEN) {
 		wpa_auth_vlogger(wpa_auth, sm->addr, LOGGER_DEBUG,
 				 "No PMKSA cache entry found for SAE");
 		return WPA_INVALID_PMKID;
